@@ -3,7 +3,7 @@
 .survey-bar,.survey-counts,.survey-actions {display:flex;gap:4px;margin:10px 0;flex-wrap:wrap}
 .survey-bar {height:8px;overflow:hidden;border-radius:6px;gap:2px}
 .survey-sheet [data-status=confirmed] {--ink:#206c4b;--tint:#e0f2e7}
-.survey-sheet [data-status=partial] {--ink:#80590f;--tint:#faf0d7}
+.survey-sheet [data-status=partial], .survey-sheet [data-status=estimate] {--ink:#80590f;--tint:#faf0d7}
 .survey-sheet [data-status=ask] {--ink:#536273;--tint:#ebeff3}
 .survey-sheet [data-status=answered] {--ink:#126a79;--tint:#dff1f4}
 .survey-bar i {background:var(--ink)}
@@ -81,3 +81,14 @@
 .property-pair {display:grid;grid-template-columns:1fr 1fr;gap:.35em}
 .property-pair label {min-width:0;font-size:.85em}
 @media screen and (max-width:899px) {.land-form {min-width:0;max-width:100%}.sheet-grid{max-width:100%;overflow-x:auto}}
+.sheet-tabs,.survey-status {box-sizing:border-box;max-width:1100px;margin:0 auto;padding:.65rem 1rem;background:#fbfaf7;border-bottom:1px solid #abb9b5}
+.sheet-tabs button,.survey-status button {padding:.45em .8em;border:1px solid #abb9b5;border-radius:4px}
+.sheet-tabs button[aria-pressed=false],.survey-status button {background:white;color:inherit}
+.land-form {box-sizing:border-box;width:100%;min-width:0}
+@media screen and (min-width:900px) {.sheet-grid table {min-width:0}}
+.sheet-grid label {word-break:normal;overflow-wrap:anywhere}
+.sheet-grid input {box-sizing:border-box}
+@media print {.sheet-grid table {width:100%;min-width:0}.land-form {margin:0}.sheet-grid :is(th,td) {word-break:normal;overflow-wrap:anywhere}}
+.sheet-grid textarea {display:block;width:100%;min-width:0;resize:vertical;font:inherit}
+@media screen {.report-dialog:has(.land-form) {width:min(1132px,calc(100vw - 48px))}}
+@media print {.report-dialog:has(.land-form),.app-shell:has(.land-form) {min-width:0;max-width:100%}}

@@ -495,3 +495,32 @@ export async function loadLotCells(bounds: number[], knownInzai = false): Promis
   }))
   return parts.flat()
 }
+
+const prefectureNames = '北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ')
+export function fillPrefecture(code:string|undefined,address:string) {
+  if (code && /^(0[1-9]|[1-3]\d|4[0-7])\d{3}$/.test(code)) return code.slice(0,2)
+  const index = prefectureNames.findIndex(name=>address.trim().startsWith(name))
+  return index<0 ? undefined : String(index+1).padStart(2,'0')
+}
+type FillData = import('./engine/fillRegulation').FillData
+type FillIndex = {prefectures:Record<string,{municipalities:string[]}>}
+let fillIndex:Promise<FillIndex>|undefined
+const fillFiles = new Map<string,Promise<FillData>>()
+export async function loadFill(pp:string,code?:string) {
+  fillIndex ??= json<FillIndex>(dataUrl('fill/index.json')).catch(error=>{fillIndex=undefined;throw error})
+  const entry = (await fillIndex).prefectures[pp]
+  if (!entry || code && !entry.municipalities.includes(code)) return null
+  let file = fillFiles.get(pp)
+  if (!file) {
+    file = json<FillData>(dataUrl('fill/'+pp+'.json')).then(data=>{
+      if (data.type !== 'FeatureCollection' || !data.features.length) throw Error('Invalid fill data')
+      for (const feature of data.features) {
+        if (!['Polygon','MultiPolygon'].includes(feature.geometry.type) || !['1','2','9'].includes(feature.properties.k)) throw Error('Invalid fill zone')
+        feature.bbox = bbox(feature)
+      }
+      return data
+    }).catch(error=>{fillFiles.delete(pp);throw error})
+    fillFiles.set(pp,file)
+  }
+  return file
+}

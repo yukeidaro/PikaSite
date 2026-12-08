@@ -16,14 +16,14 @@ export function SurveyDeliverable({ state,onForm,assumptions, standalone, fronta
   const [feedback, setFeedback] = useState('')
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const [form,setForm] = useState(false)
-  const sources:Record<string,number[]> = {route:[12],offices:rows.map(r=>r.no),power:[3,12,13],roads:[3,10,12],hazards:[11],regulation:[1,9],site:[10]}
-  const pendingRows = state.allLoading ? rows.map(r=>r.no) : [...(state.roadLoading ? [10] : []),...state.pending.flatMap(s=>sources[s] ?? [])]
+  const sources:Record<string,number[]> = {fill:[6],route:[12],offices:rows.map(r=>r.no),power:[3,12,13],roads:[3,10,12],hazards:[11],regulation:[1,9],site:[10]}
+  const pendingRows = (state.allLoading ? rows.map(r=>r.no) : [...(state.roadLoading ? [10] : []),...state.pending.flatMap(s=>sources[s] ?? [])]).filter(no=>no !== 6 || rows[5].status !== 'answered')
   const counts = (Object.keys(statuses) as (keyof typeof statuses)[]).map(status => ({status, count: rows.filter(r => !pendingRows.includes(r.no) && r.status === status).length}))
   const busy = state.allLoading || state.roadLoading || !!state.pending.length
-  const status = busy ? <p role="status" className="no-print">{t('取得中… 完了後に書き出せます。','Loading… Export is available when retrieval finishes.')}</p>
-    : state.failed || frontage === undefined && !state.offline ? <p role="status" className="no-print">{t('取得できませんでした','Could not retrieve data')} <button onClick={state.retry}>{t('再試行','Retry')}</button></p> : state.offline && frontage === undefined ? <p>{t('前面道路は外部データをオンにして確認してください。','Enable external data to check frontage roads.')}</p> : null
+  const status = busy ? <p role="status" className="survey-status no-print">{t('取得中… 完了後に書き出せます。','Loading… Export is available when retrieval finishes.')}</p>
+    : state.failed || frontage === undefined && !state.offline ? <p role="status" className="survey-status no-print">{t('取得できませんでした','Could not retrieve data')} <button onClick={state.retry}>{t('再試行','Retry')}</button></p> : state.offline && frontage === undefined ? <p>{t('前面道路は外部データをオンにして確認してください。','Enable external data to check frontage roads.')}</p> : null
   const changeForm = (value:boolean) => {setForm(value);onForm?.(value)}
-  const tabs = standalone && <nav className="survey-actions no-print"><button aria-pressed={!form} onClick={()=>changeForm(false)}>{t('調査成果表','Survey results')}</button><button aria-pressed={form} onClick={()=>changeForm(true)}>{t('用地調査票（提出用）','Land survey sheet (submission)')}</button></nav>
+  const tabs = standalone && <nav className="sheet-tabs survey-actions no-print"><button aria-pressed={!form} onClick={()=>changeForm(false)}>{t('調査成果表','Survey results')}</button><button aria-pressed={form} onClick={()=>changeForm(true)}>{t('用地調査票（提出用）','Land survey sheet (submission)')}</button></nav>
   if (form) return <>{tabs}{status}<Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><SurveyForm pendingRows={pendingRows} key={site.id} site={site} assumptions={assumptions} result={result} rows={rows} lang={lang}/></Suspense></>
   const metadata = [[t('候補地名','Site name'),site.name[lang]],[t('住所・地番','Address and lot'),sitePlace(site,lang)],[t('座標','Coordinates'), coordinates(centroid(site.polygon).geometry.coordinates,lang)],[t('出力日','Export date'),jstDate(new Date().toISOString())]]
   return <article className="report-page survey-sheet">
@@ -41,6 +41,7 @@ export function SurveyDeliverable({ state,onForm,assumptions, standalone, fronta
       <b className="survey-no">{r.no}</b><strong>{r.label}</strong><span className="survey-chip" data-status={r.status}>{pendingRows.includes(r.no) ? t('取得中…','Loading…') : statuses[r.status][lang]}</span>
       <span className="survey-value">{!pendingRows.includes(r.no) && r.note && r.note + ' · '}{!pendingRows.includes(r.no) && r.value.replaceAll('\n', ' / ')}</span>{r.status === 'answered' && r.date && <small>{t('確認日','Date checked')} · {jstDate(r.date)}</small>}{r.status !== 'answered' && <small>{t('次に聞く相手','Next contact')} · {r.askWho}</small>}
     </summary><div className="survey-detail" hidden={pendingRows.includes(r.no)}>{[...new Set([r.status === 'answered' ? '' : r.value, r.basis, r.source])].filter(Boolean).map(v => <p key={v}>{v}</p>)}
+      {r.no === 6 && r.status !== 'answered' && result.fill?.state === 'failed' && <button onClick={state.retry}>{t('再試行','Retry')}</button>}
       {r.links.map(url => <a key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname} ↗ </a>)}
       {r.inquiryId && <button className="button secondary" onClick={() => open(r.inquiryId!)}>{t('照会を開く','Open inquiry')}</button>}
       {r.no === 15 && items.some(i => i.id === 'water') && <button className="button secondary" onClick={() => open('water')}>{t('水道の照会を開く','Open water inquiry')}</button>}

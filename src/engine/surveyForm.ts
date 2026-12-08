@@ -56,10 +56,10 @@ export function surveyForm(rows: SurveyRow[], lang: Lang) {
   const publicMethod = text('HP・公開地図','Website / public map')[lang]
   return { owner: '', columns:sheetColumns.map(c => c[lang]), rows:rows.map(r => {
     const answered = r.status === 'answered'
-    const published = r.status === 'confirmed' || (r.status === 'partial' && !!(r.sourceRefs?.length || r.date))
+    const published = r.status === 'estimate' || r.status === 'confirmed' || (r.status === 'partial' && !!(r.sourceRefs?.length || r.date))
     return [String(r.no), r.label, text('□有 □無','□Yes □No')[lang],
-      answered || published ? r.value : '', laws[r.no-1]?.[lang] ?? '', answered ? r.replyOffice || '' : '',
-      (answered || published) && r.date ? jstDate(r.date) : '', answered ? text('窓口・電話','Office / phone')[lang] : published ? publicMethod : '', r.note || '']
+      answered || published || r.no === 6 ? r.value : '', laws[r.no-1]?.[lang] ?? '', answered ? r.replyOffice || '' : '',
+      (answered || published) && r.date ? jstDate(r.date) : '', answered ? text('窓口・電話','Office / phone')[lang] : published ? publicMethod : '', r.no === 6 && published ? [text('公開データで確認（目安）','Public data checked (estimate)')[lang],r.basis,...r.links].join(' · ') : r.note || '']
   })}
 }
 

@@ -178,3 +178,23 @@ it('uses the same entered result, contact, date, method and note for sheet outpu
   expect(sheetValues(base,0,edits,['有','無'],methods)).toEqual(['1','用途地域','□有 ☑無','','','記録した担当','2026-12-08','窓口・電話 / 現地','記録した備考'])
   expect(sheetValues(base,1,edits,['有','無'],methods)[7]).toBe('HP・公開地図')
 })
+
+it('keeps measured road distance in results and missing width in notes', () => {
+  const road = deliverableRows(site,evaluation,{},{frontage:{metres:24}},'ja')[9]
+  expect(road.value).toBe('敷地境界から 24 m')
+  expect(road.note).toContain('幅員区分は未確認')
+})
+
+it('carries the fill estimate, public method and source into the sheet until an office answers',async()=>{
+  const {surveyForm} = await import('./surveyForm')
+  const fill = {state:'1',shares:{'1':1,'2':0,'9':0},outsideShare:0,notices:[],dates:[],metres:42} as const
+  const result = {...evaluation,fill:{...fill,notices:[],dates:[]}}
+  const survey = deliverableRows(site,result,{},{},'ja')
+  expect(survey[5]).toMatchObject({status:'estimate',inquiryId:'fill'})
+  expect(survey[5].value).toContain('区域の境界まで約42m。窓口で確認')
+  const sheet = surveyForm(survey,'ja').rows[5]
+  expect(sheet[7]).toBe('HP・公開地図')
+  expect(sheet[8]).toContain(survey[5].links[0])
+  const reply = {...emptyRecord(),status:'answered' as const,answer:'窓口の回答',appliesTo:[6]}
+  expect(deliverableRows(site,result,{fill:reply},{},'ja')[5]).toMatchObject({status:'answered',value:reply.answer})
+})

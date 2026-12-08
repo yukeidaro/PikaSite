@@ -1,9 +1,28 @@
-import { useEffect, useReducer, useState, type ReactNode } from 'react'
+import { useEffect, useReducer, useState, useLayoutEffect, type ReactNode } from 'react'
 import { text, type Lang } from '../types'
+import { startCloud, type SaveState } from './cloudStore'
 import { Account } from './account'
 import { getSession, isAllowed, observeSession, signInWithEmail, signOut } from './client'
 import { gateReducer } from './model'
 import { Feedback } from './launcher'
+
+function SignedIn({id,email,plan,logout,children}:{id:string;email:string;plan:string;logout:()=>void;children:ReactNode}) {
+  const [save,setSave]=useState<SaveState>('saving')
+  const [ready,setReady]=useState(false)
+  useLayoutEffect(()=>{
+    const stop=startCloud(id,setSave,key=>window.dispatchEvent(new CustomEvent('pika:projects',{detail:key})))
+    setReady(true)
+    return stop
+  },[id])
+  return <Account.Provider value={{id,email,plan,logout,save}}>{ready && children}</Account.Provider>
+}
+
+function LocalWorkspace({children}:{children:ReactNode}) {
+  // Read local storage after the previous account's layout-effect cleanup.
+  const [ready,setReady]=useState(false)
+  useLayoutEffect(()=>setReady(true),[])
+  return ready ? children : null
+}
 
 export default function Gate({children, required}: {children: ReactNode; required: boolean}) {
   const [lang, setLang] = useState<Lang>(() => {
@@ -11,6 +30,19 @@ export default function Gate({children, required}: {children: ReactNode; require
   })
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const [state, dispatch] = useReducer(gateReducer, {status: 'checking'})
+  const [login,showLogin]=useState(false)
+  useEffect(()=>{
+    const open=()=>showLogin(true)
+    window.addEventListener('pika:login',open)
+    return ()=>window.removeEventListener('pika:login',open)
+  },[])
+  const [userId,setUserId]=useState('')
+  const [remaining,setRemaining]=useState(0)
+  useEffect(()=>{
+    if (!remaining) return
+    const timer=setTimeout(()=>setRemaining(remaining-1),1000)
+    return ()=>clearTimeout(timer)
+  },[remaining])
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -29,6 +61,7 @@ export default function Gate({children, required}: {children: ReactNode; require
       const plan = await isAllowed()
       if (!current || id !== generation) return
       if (!plan.ok) return dispatch({type: 'error'})
+      setUserId(session.value.user.id)
       dispatch({type: 'signedIn', email: session.value.user.email || '', plan: required ? plan.value : plan.value ?? ''})
     }
     void check()
@@ -53,22 +86,30 @@ export default function Gate({children, required}: {children: ReactNode; require
     if (result.ok) dispatch({type: 'signedOut'})
   }
   const failure = <p role="alert">{t('通信できません。もう一度お試しください。', 'Connection failed. Please try again.')}</p>
-  if (state.status === 'allowed' || !required) return <Account.Provider value={state.status === 'allowed' ? {...state, logout} : null}>{children}{error && failure}</Account.Provider>
-  return <main className="login-page"><section className="login-card">
+  if (state.status === 'allowed') return <SignedIn key={userId} id={userId} email={state.email} plan={state.plan} logout={logout}>{children}{error && failure}</SignedIn>
+  if (!required && !login) return <LocalWorkspace>{children}{error && failure}</LocalWorkspace>
+  async function sendLink() {
+    if (busy || remaining) return
+    setBusy(true); setError(false)
+    const result=await signInWithEmail(email)
+    setBusy(false)
+    if (result.ok) {setRemaining(60);dispatch({type:'linkSent'})}
+    else setError(true)
+  }
+  return <main className="login-page" lang={lang}><section className="login-card">
     <button className="login-language" onClick={() => setLang(lang === 'ja' ? 'en' : 'ja')}>{t('English', '日本語')}</button>
     <h1><img src={import.meta.env.BASE_URL + 'pika.svg'} alt="" />PikaSite</h1>
+    <p>{t('地図と公開資料で、データセンターの候補地を調べます。','Screen data center sites using maps and public records.')}<br/>{t('確認が必要な項目を整理し、調査票にまとめます。','Track open questions and prepare a site survey sheet.')}</p>
     {state.status === 'checking' ? <p role="status">{t('確認中…','Checking…')}</p> :
       state.status === 'error' ? <>{failure}<button onClick={() => { dispatch({type: 'checking'}); retry() }}>{t('再試行','Retry')}</button></> :
-      state.status === 'notAllowed' ? <><p>{t('このメールアドレスはまだ招待されていません','This email address has not been invited yet.')}</p><button disabled={busy} onClick={logout}>{t('ログアウト','Sign out')}</button></> :
-      state.status === 'linkSent' ? <><p role="status">{t('メールを確認してください','Check your email.')}</p><button onClick={() => dispatch({type: 'signedOut'})}>{t('戻る','Back')}</button></> :
+      state.status === 'notAllowed' ? <><p>{t('招待制です。利用については管理者にお問い合わせください。','Access is by invitation. Contact the administrator.')}</p><button disabled={busy} onClick={logout}>{t('ログアウト','Sign out')}</button></> :
+      state.status === 'linkSent' ? <><p role="status">{t('メールを確認してください','Check your email.')}</p><button disabled={busy || remaining>0} onClick={sendLink}>{t('再送する','Resend')}{remaining>0 && ' ('+remaining+'s)'}</button></> :
       <form onSubmit={async event => {
-        event.preventDefault(); setBusy(true); setError(false)
-        const result = await signInWithEmail(email)
-        setBusy(false)
-        if (result.ok) dispatch({type: 'linkSent'})
-        else setError(true)
+        event.preventDefault(); await sendLink()
       }}><label>{t('メールアドレス','Email address')}<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
-        <button className="button primary" disabled={busy}>{t('ログイン用のリンクを送る','Send login link')}</button></form>}
+        <button className="button primary" disabled={busy}>{t('ログイン用リンクを送る','Send login link')}</button></form>}
+    {!required && <button onClick={()=>showLogin(false)}>{t('デモに戻る','Return to demo')}</button>}
+    <small>{t('この端末にだけ保存','Saved on this device only')}</small>
     {error && failure}
   </section><Feedback page="login" lang={lang} /></main>
 }

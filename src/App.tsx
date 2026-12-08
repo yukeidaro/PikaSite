@@ -1,5 +1,6 @@
 import { Feedback, FeedbackView } from './backend/launcher'
 import { recordUsage } from './backend/client'
+import { cloudAccount } from './backend/cloudStore'
 import { AccountHeader } from './backend/account'
 import { useLotEvaluation } from './components/useLotEvaluation'
 import { lotCaption, LotSource } from './components/LotSource'
@@ -7,6 +8,8 @@ import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } 
 import { area, centroid } from '@turf/turf'
 import type { Position } from 'geojson'
 import { DEFAULTS, HAZARD_CATALOG } from './config'
+import { useFillEvaluation } from './components/useFillEvaluation'
+import { fillBasis, fillKinds, fillSource } from './engine/fillRegulation'
 import { combinedAddressName, importedAddress, addressLots, sitePlace } from './engine/addressLots'
 import { collectEvidence, GSI_POWER_SOURCE, dataUrl, loadPower, mergeAssets, REGIONS, reverseAddress, samplePolygon, searchAddress, setExternalServices, SAMPLES } from './data'
 import { jstDate } from './format'
@@ -77,7 +80,7 @@ export default function App() {
   const [notice, setNotice] = useState<UiKey | null>(null)
   const [basemap, setBasemap] = useState<'pale' | 'std' | 'seamlessphoto'>('pale')
   const [lotsInView,setLotsInView] = useState(false)
-  const [layers, setLayers] = useState<Layers>({ lots: false, slope: false, flood: false, surge: false, tsunami: false, landslide: false, lines: true, gsiLines: false, substations: true, dc: true })
+  const [layers, setLayers] = useState<Layers>({ fillZones:false, lots: false, slope: false, flood: false, surge: false, tsunami: false, landslide: false, lines: true, gsiLines: false, substations: true, dc: true })
   const [discipline, setDiscipline] = useState<Discipline>('all')
   const [modal, setModal] = useState<'assumptions' | 'compare' | 'survey' | 'report' | 'sources' | 'answers' | 'seabed' | null>(null)
   const [snapshot, setSnapshot] = useState<string | null>(null)
@@ -104,8 +107,18 @@ export default function App() {
     document.addEventListener('keydown',escape)
     return () => { document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',escape) }
   },[])
+  const [agentVersion,setAgentVersion]=useState(0)
   const [initialStorage] = useState(readSaved)
   const [saved, setSaved] = useState(initialStorage.sites)
+  useEffect(() => {
+    const refresh = (event:Event) => {
+      const key=(event as CustomEvent<string>).detail
+      if (key.startsWith('site:')) setSaved(readSaved().sites)
+      if (key==='pika:agent-conversation') setAgentVersion(n=>n+1)
+    }
+    window.addEventListener('pika:projects',refresh)
+    return () => window.removeEventListener('pika:projects',refresh)
+  },[])
   const sequence = useRef(Math.max(0, ...initialStorage.sites.map(s => Number(s.site.name.en.match(/^Parcel (\d+)/)?.[1] ?? 0))) + 1)
   const [confirmClear, setConfirmClear] = useState(false)
   const [intake, setIntake] = useState<ReturnType<typeof addressLots>>(null)
@@ -126,6 +139,7 @@ export default function App() {
   const parcel = site?.polygon
   const routeAssets = external && parcel === roadExtras?.parcel ? roadExtras?.roads : undefined
   const siteId = site?.id, ocean = site?.ocean
+  const [fillRetry,setFillRetry] = useState(0)
   const localityCached = !!(site?.localityVerified && site.municipality && site.reverseLocality)
   useEffect(() => {
     if (!external || !siteId || !parcel || mode !== 'none' || localityCached) return
@@ -142,11 +156,13 @@ export default function App() {
       if (!abort.signal.aborted) setSite(current => current?.polygon === parcel ? {...current,localityVerified:false} : current)
     })
     return () => abort.abort()
-  }, [external,siteId,parcel,mode,localityCached])
+  }, [external,siteId,parcel,mode,localityCached,fillRetry])
   const baseEvaluation = useMemo(() => siteId && parcel && evidence
     ? evaluateSite({id:siteId, polygon:parcel, ocean}, assumptions, evidence, layout, routeAssets)
     : null, [siteId, parcel, ocean, assumptions, evidence, layout, routeAssets])
-  const result = useLotEvaluation(site, baseEvaluation)
+  const evaluated = useLotEvaluation(site, baseEvaluation)
+  const {pp,fill} = useFillEvaluation(site,!!evaluated && !ocean,fillRetry)
+  const result = useMemo(()=>evaluated && {...evaluated,fill},[evaluated,fill])
   const needsRoads = external && !loading && !evidence?.power.roadsPending && evidence?.power.state === 'bundled'
     && result?.candidates?.some(route => route.roadKm == null)
   const bundledAssets = evidence?.power.assets
@@ -171,6 +187,24 @@ export default function App() {
     const working = workingReplies && (workingReplies.site.id === site?.id || workingReplies.site.id === site?.parentSiteId) ? workingReplies : undefined
     return boundaryRecords(working ?? direct ?? parent, site)
   }, [site,saved,workingReplies])
+  useEffect(()=>{
+    function refresh(event:Event) {
+      const key=(event as CustomEvent<string>).detail
+      if (!site && key==='pika:working:'+new URLSearchParams(location.search).get('site')) {
+        restoreLocation()
+        return
+      }
+      if (!site || key !== 'pika:working:'+site.id) return
+      const restored=readWorkingSite(site.id)
+      if (!restored) return
+      const {assumptions:scenario,inquiries,...parcel}=restored
+      setSite(parcel)
+      if (scenario) setAssumptions(scenario)
+      setWorkingReplies({site:parcel,inquiries})
+    }
+    window.addEventListener('pika:projects',refresh)
+    return ()=>window.removeEventListener('pika:projects',refresh)
+  },[site])
   const savedEntry = saved.find(s=>s.site.id === site?.id)
   const dirty = useMemo(()=>!!(site && result && savedEntry && snapshotDiffers(savedEntry,{
     site, assumptions, evaluation:result, layout, inquiries:inquiryRecords,
@@ -286,7 +320,7 @@ export default function App() {
       if (id !== request.current) return
       setStages([...complete])
       publish(collected)
-      void recordUsage('evaluate', next.id)
+      void recordUsage('evaluate', next.id,abort)
       setBasemap('seamlessphoto')
     } catch {
       if (id === request.current && !abort.signal.aborted) { abort.abort(); setEvaluationError(true); setNotice('evaluateError') }
@@ -511,7 +545,7 @@ export default function App() {
     invalidate(revisedSite(site, makeCustom(polygon))); setBoundaryEdited(true); setNotice(null)
   }
   const persist = (next: SavedSite[]) => {
-    try { writeSaved(next); setSaved(next); setNotice(previous => previous === 'saveFailed' ? null : previous); return true }
+    try { writeSaved(next,saved); setSaved(next); setNotice(previous => previous === 'saveFailed' ? null : previous); return true }
     catch { setNotice('saveFailed'); return false }
   }
   const changeExternal = (enabled: boolean) => {
@@ -589,9 +623,10 @@ export default function App() {
     || evidence && Object.values(evidence.hazards).some(h=>h.state === 'error') || roadExtras?.parcel === parcel && roadExtras?.failed)
   const surveyState = {
     allLoading:loading, roadLoading, offline:!external,
-    pending:[...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
-    failed:evaluationFailed || municipal.error,
+    pending:[...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
+    failed:fill?.state === "failed" || evaluationFailed || municipal.error,
     retry: () => {
+      if (fill?.state === "failed") setFillRetry(n=>n+1)
       if (site && evaluationFailed) { map.current?.retryTiles(); void runEvaluation(site) }
       if (municipal.error) municipal.retry()
       if (frontage === undefined) void readFrontage()
@@ -626,7 +661,7 @@ export default function App() {
     page: inquiriesOpen ? 'inquiries' : 'map', siteName: site?.name[lang], position: feedbackPosition,
   }}><main className="app-shell">
     {!agent && <Feedback lang={lang} />}
-    {agent && <AgentHome lang={lang} onLang={toggleLanguage} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} />}
+    {agent && <AgentHome key={agentVersion} lang={lang} onLang={toggleLanguage} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} />}
     <header className="app-header" inert={agent || undefined} style={agent ? { display: 'none' } : undefined}><a className="brand" href={import.meta.env.BASE_URL} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a><nav className="workspace-nav" aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}><button data-testid="open-sites" aria-expanded={drawerOpen && leftTab === 'sites'} onClick={() => { setLeftTab('sites'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="pin" size={17} />{tr('sites', lang)}</button><button data-testid="open-layers" aria-expanded={drawerOpen && leftTab === 'layers'} onClick={() => { setLeftTab('layers'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="layers" size={17} />{tr('layers', lang)}</button></nav><div className="header-actions"><AccountHeader lang={lang} /><span className={`public-data ${external ? 'live' : ''}`} title={tr(external ? 'externalSummary' : 'bundledOnly', lang)}><span />{tr(external ? 'externalDataStatus' : 'dataStatus', lang)}</span><details className="mobile-agent-menu"><summary aria-label={text("メニュー","Menu")[lang]}>☰</summary><button onClick={e => { e.currentTarget.closest('details')!.open = false; openWorkspace(true) }}>{text("エージェント","Agent")[lang]}</button></details><button className="back-to-pika" data-testid="open-agent" onClick={() => openWorkspace(true)}>{lang === 'ja' ? 'エージェント' : 'Agent'}</button><button className="language-toggle" aria-label={text('英語に切り替え','Switch to Japanese')[lang]} onClick={() => {
       const next = lang === 'ja' ? 'en' : 'ja'
       setLang(next)
@@ -645,6 +680,7 @@ export default function App() {
           </> : <>
             <div className="section-label"><h3>{tr('basemap', lang)}</h3><Tip label={tr('aboutBasemap', lang)} placement="end" className="basemap-note">{tr('aerialFallback', lang)}</Tip></div><div className="basemap-options">{(['pale', 'std', 'seamlessphoto'] as const).map(key => <button className={basemap === key ? 'selected' : ''} key={key} aria-pressed={basemap === key} onClick={() => setBasemap(key)}><span className={`basemap-preview ${key}`} /><span>{tr(key, lang)}</span></button>)}</div>
             <div className="layer-list">{(Object.keys(layers) as (keyof Layers)[]).map(key => <div key={key}><label className="layer-row"><span className={`layer-swatch ${key}`} /><span>{tr(key === 'landslide' ? 'landslide' : key === 'substations' ? 'substations' : key, lang)}</span><input type="checkbox" disabled={key === 'gsiLines' && !external} checked={layers[key] && (key !== 'gsiLines' || external)} onChange={event => setLayers(previous => ({ ...previous, [key]: event.target.checked }))} /><span className="switch" /></label>
+              {key === 'fillZones' && layers.fillZones && <div className="line-legend">{(['1','2'] as const).map(k=><span key={k}><i style={{background:k==='1'?'#0072b2':'#e69f00'}}/>{fillKinds[k][lang]}</span>)}</div>}
               {key === 'lots' && <p className="small">{lotCaption(site,lotsInView)[lang]}</p>}
               {key === 'gsiLines' && <p className="small">{!external ? text('外部サービスをオンにすると表示できます。', 'Enable external services to show this layer.')[lang] : text('拡大すると表示されます。電圧の情報はありません。線の折れ点は鉄塔の位置とは限りません。', 'Zoom in to see the lines. Voltage is unknown. A bend in a line may not mark a tower.')[lang]}</p>}
               {key === 'lines' && layers.lines && <div className="line-legend"><span><i style={{ background: '#9b5b98' }} />≥154kV</span><span><i style={{ background: '#ac7121' }} />≥66kV</span><span><i style={{ background: '#718a8d' }} />&lt;66kV</span><span><i style={{ background: '#9ca5ac' }} />{tr('voltageUnknown', lang)}</span></div>}
@@ -674,7 +710,7 @@ export default function App() {
         {addresses.length > 0 && <div className="address-results">{addresses.map((address, i) => <button key={i} onClick={() => { setIntake(addressLots(searchInput) ?? {addressText:searchInput,lotText:''}); map.current?.flyTo(address.geometry.coordinates); setAddresses([]); setVertices([]); setParcelToolsOpen(false); setMode('rectangle') }}><Icon name="pin" size={14} />{address.properties.title}</button>)}</div>}
         </div>
         <Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
-        {!agent && <MapView lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={site} vertices={vertices} mode={mode} power={power} evaluation={result} lang={lang} layers={layers} basemap={basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
+        {!agent && <MapView fillPrefecture={pp} fillRetry={fillRetry} lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={site} vertices={vertices} mode={mode} power={power} evaluation={result} lang={lang} layers={layers} basemap={basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
         </Suspense>
         <div className="parcel-tools" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setParcelToolsOpen(false) }}>
           <span className="hover-tip japan-tip"><button className="map-tool" aria-label={tr('japanView', lang)} aria-describedby="national-coverage" onClick={japan}><Icon name="globe" size={16} />{tr('japanShort', lang)}</button><span id="national-coverage" role="tooltip" className="tip-bubble national-coverage">{tr('nationwideCoverage', lang)}</span></span>
@@ -741,11 +777,11 @@ export default function App() {
     {modal === 'report' && site && result && <Report surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} />}
     {modal === 'answers' && <AnswerLog saved={saved} lang={lang} onClose={() => setModal(null)} />}
     </Suspense>
-    {modal === 'sources' && <Modal title={tr('dataSources', lang)} lang={lang} onClose={() => setModal(null)} className="sources-dialog"><div className="dialog-content"><p>{tr('evidenceLed', lang)}</p><LotSource lang={lang} /><div className="source-links">{dataLinks.map(link => <a key={link.href} href={link.href} target="_blank" rel="noreferrer"><Icon name="report" />{tr(link.label, lang)}<Icon name="arrow" size={15} /></a>)}</div>
+    {modal === 'sources' && <Modal title={tr('dataSources', lang)} lang={lang} onClose={() => setModal(null)} className="sources-dialog"><div className="dialog-content"><p>{tr('evidenceLed', lang)}</p><LotSource lang={lang} /><p><a href={fillSource} target="_blank" rel="noreferrer">{text('国土数値情報 盛土規制区域データ（A56）','MLIT embankment regulation zones (A56)')[lang]}</a> · CC BY 4.0<br/>{fillBasis[lang]}</p><div className="source-links">{dataLinks.map(link => <a key={link.href} href={link.href} target="_blank" rel="noreferrer"><Icon name="report" />{tr(link.label, lang)}<Icon name="arrow" size={15} /></a>)}</div>
       {evidence && <div className="evidence-ledger">{Object.entries(evidence.hazards).map(([key, stats]) => <details key={key}><summary>{tr(key as 'flood' | 'surge' | 'tsunami' | 'debris' | 'steep' | 'landslip', lang)} · <span className="mono">{stats.known}/{stats.total}</span> · {tr(stats.state === 'ok' ? 'available' : stats.state === 'partial' ? 'partialData' : stats.state === 'outside' ? 'unpublished' : 'dataFailed', lang)}</summary>{stats.urls.map(url => <a key={url} href={url} target="_blank" rel="noreferrer">{url}</a>)}<p className="mono small">{stats.retrievedAt ? jstDate(stats.retrievedAt, lang) + ' JST' : text('未取得', 'Not retrieved')[lang]}</p></details>)}</div>}
-      <p className="small muted">{tr('disclaimer', lang)}</p><details className="local-data-controls"><summary>{tr('localData', lang)}</summary><p>{tr('clearDataWarning', lang)}</p>{confirmClear ? <button className="button secondary" onClick={() => {
+      <p className="small muted">{tr('disclaimer', lang)}</p><details className="local-data-controls"><summary>{cloudAccount() ? text('アカウントの保存データ','Saved account data')[lang] : tr('localData', lang)}</summary><p>{cloudAccount() ? text('候補地、調査票、会話をこのアカウントのすべての端末から削除します。','This deletes saved sites, sheets and conversations across devices for this account.')[lang] : tr('clearDataWarning', lang)}</p>{confirmClear ? <button className="button secondary" onClick={() => {
         try { clearLocalSiteData(); setSaved([]); setConfirmClear(false); setNotice('dataCleared') }
         catch { setNotice('saveFailed') }
-      }}>{tr('confirmClearData', lang)}</button> : <button className="button secondary" onClick={() => setConfirmClear(true)}>{tr('clearData', lang)}</button>}</details></div></Modal>}
+      }}>{cloudAccount() ? text('すべての端末から削除する','Confirm deletion across devices')[lang] : tr('confirmClearData', lang)}</button> : <button className="button secondary" onClick={() => setConfirmClear(true)}>{cloudAccount() ? text('保存データを削除','Delete saved data')[lang] : tr('clearData', lang)}</button>}</details></div></Modal>}
   </main></FeedbackView.Provider>
 }

@@ -1,3 +1,4 @@
+import { fillBasis,fillSource,fillValue } from './fillRegulation'
 import { jstDate } from '../format'
 import { gsiLineLabel, gsiFailure, gsiEmpty, gsiBasis } from '../engine/powerLabels'
 import { text, type Evaluation, type Nearest, type InquiryRecords, type Lang, type Metric, type Site } from '../types'
@@ -8,6 +9,7 @@ import type { Inquiry } from './inquiries'
 
 export const surveyTitle = text('調査成果表（15項目）', 'Survey deliverable (15 items)')
 export const statuses = {
+  estimate:text('公開データで確認（目安）','Public data checked (estimate)'),
   confirmed: text('公開データで確認', 'Public data confirmed'),
   partial: text('一部・目安', 'Partial / estimate'),
   ask: text('窓口に確認', 'Ask the office'),
@@ -63,6 +65,12 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   row('forest', t('都道府県・市町村の森林担当', 'Prefectural or municipal forestry office'), t('地域森林計画対象民有林・保安林か確認', 'Check regional forest plan and protected forest status'))
   for (const id of ['river', 'fill', 'heritage'] as const) {
     const item = surveyOffices[id]
+    if (id === 'fill' && e.fill) {
+      const published = 'shares' in e.fill
+      row(id,item.office[lang],fillValue(e.fill,lang),published ? 'estimate' : 'ask',undefined,fillBasis[lang],t('国土数値情報 盛土規制区域データ','MLIT embankment regulation zones'),[fillSource])
+      if (published) rows[5].sourceRefs = [{title:rows[5].source,url:fillSource,date:'2025-07-18'}]
+      continue
+    }
     row(id, item.office[lang], item.questions.map(q => q[lang]).join(' '), 'ask', undefined, '', '', id === 'fill' ? ['https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A56-2025.html'] : [])
   }
   row('ordinance', t('市町村の景観・自然環境担当', 'Municipal landscape and environment offices'), t('景観・自然保護の条例と対象区域を確認', 'Check local landscape and conservation restrictions'))
@@ -78,9 +86,10 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   if (frontage) {
     row('building', t('建築指導担当','Building control office'), [
       frontage.metres === 0 ? t('敷地に接する道路あり','A road touches the parcel boundary') : t('敷地境界から','From parcel boundary') + ' ' + Math.round(frontage.metres) + ' m',
-      frontage.width?.[lang] || t('幅員区分は取得できません','Width class unavailable'),
-      frontage.category?.[lang] || t('種別不明','Category unknown'),
-    ].join(' / '), 'partial', undefined, t('敷地周辺の地理院タイルで最寄りの道路。','Nearest road in GSI tiles near the parcel. ') + roadNote, t('国土地理院 ベクトルタイル','GSI vector tiles'), ['https://maps.gsi.go.jp/development/vt.html'])
+      frontage.width?.[lang],
+      frontage.category?.[lang],
+    ].filter(Boolean).join(' / '), 'partial', undefined, t('敷地周辺の地理院タイルで最寄りの道路。','Nearest road in GSI tiles near the parcel. ') + roadNote, t('国土地理院 ベクトルタイル','GSI vector tiles'), ['https://maps.gsi.go.jp/development/vt.html'])
+    rows[9].note = [!frontage.width && t('幅員区分は未確認','Width class unverified'), !frontage.category && t('道路種別は未確認','Road category unverified')].filter(Boolean).join(' / ') || undefined
   } else {
     const missing = frontage === null ? t('敷地周辺で道路を確認できません','No nearby road found in the retrieved tiles')
       : t('前面道路のデータを取得できませんでした','Frontage road data could not be retrieved')

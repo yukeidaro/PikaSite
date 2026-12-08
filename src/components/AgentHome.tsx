@@ -1,3 +1,4 @@
+import { projectRead, projectWrite } from '../backend/cloudStore'
 import { useMunicipalData } from './useMunicipalData'
 import { generateInquiries, municipalOfficeIds, officialOfficeName } from '../engine/inquiries'
 import { Feedback } from '../backend/launcher'
@@ -220,7 +221,7 @@ type ConversationSnapshot = {
 
 export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; onOpenSite: (sample: Sample, assumptions: Assumptions) => void; onSkip: () => void; onLang: () => void }) {
   const [restored] = useState<Partial<ConversationSnapshot> | null>(() => {
-    try { return JSON.parse(sessionStorage.getItem('pika:agent-conversation') || 'null') }
+    try { return JSON.parse(projectRead('pika:agent-conversation',sessionStorage) || 'null') }
     catch { return null }
   })
   const interrupted = restored?.phase === 'running'
@@ -242,7 +243,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
   const [clock, setClock] = useState(restored?.clock ?? 0)
   const snapshotClock = useEffectEvent(() => clock)
   useEffect(() => {
-    try { sessionStorage.setItem('pika:agent-conversation', JSON.stringify({phase, request, steps, states, metas, items, plan, findings, answer, aiNote, unlisted, result, error, clock:snapshotClock()})) }
+    try { projectWrite('pika:agent-conversation', phase === 'idle' ? null : JSON.stringify({phase, request, steps, states, metas, items, plan, findings, answer, aiNote, unlisted, result, error, clock:snapshotClock()}),sessionStorage) }
     catch { /* Storage may be unavailable. The conversation remains on screen. */ }
   }, [phase, request, steps, states, metas, items, plan, findings, answer, aiNote, unlisted, result, error])
   const run = useRef(0)
@@ -401,7 +402,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
       return
     }
     const done: Outcome = outcome
-    void recordUsage('evaluate', done.sample.id)
+    void recordUsage('evaluate', done.sample.id,done)
     setResult(done)
 
     // 4. Answer the question from the evaluation and the findings.

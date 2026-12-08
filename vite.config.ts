@@ -73,7 +73,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
         server.middlewares.use(async (request, response, next) => {
           for (const [header, value] of Object.entries(securityHeaders)) response.setHeader(header, value)
           const path = request.url?.split('?')[0]
-          if (!path || !/^\/data\/(?:(?:roads|features|lots)\/)?[a-z0-9-]+\.(geo)?json$/.test(path)) return next()
+          if (!path || !/^\/data\/(?:(?:roads|features|lots|fill)\/)?[a-z0-9-]+\.(geo)?json$/.test(path)) return next()
           response.setHeader('Vary', 'Accept-Encoding')
           if (!request.headers['accept-encoding']?.includes('gzip')) return next()
           try {

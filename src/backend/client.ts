@@ -3,31 +3,20 @@ import { hashSiteRef } from './model'
 
 type Session = { user: { id: string; email?: string } }
 type Reply<T> = PromiseLike<{data: T; error: {message: string} | null}>
-type Client = {
-  auth: {
-    getSession(): Reply<{session: Session | null}>
-    signInWithOtp(params: {email: string; options: {emailRedirectTo: string}}): Reply<unknown>
-    signOut(params: {scope: 'local'}): Reply<unknown>
-    onAuthStateChange(callback: (event: string, session: Session | null) => void): { data: { subscription: { unsubscribe(): void } } }
-  }
-  from(name: string): {
-    select(fields: 'plan'): { maybeSingle(): Reply<{plan: string} | null> }
-    insert(row: object): Reply<unknown>
-  }
-}
+type Client = import('@supabase/supabase-js').SupabaseClient
 type Result<T> = {ok: true; value: T} | {ok: false; error: 'unconfigured' | 'request'}
 export function backendConfigured(endpoint = import.meta.env.VITE_SUPABASE_URL, publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
   return Boolean(endpoint?.trim() && publishableKey?.trim())
 }
 let singleton: Promise<Client> | undefined
-async function withClient<T>(action: (client: Client) => Promise<T>): Promise<Result<T>> {
+export async function withClient<T>(action: (client: Client) => Promise<T>): Promise<Result<T>> {
   if (!backendConfigured()) return {ok: false, error: 'unconfigured'}
   try {
     if (!singleton) {
       const url = import.meta.env.VITE_SUPABASE_URL.trim()
       const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY.trim()
       singleton = import('@supabase/supabase-js')
-        .then(module => module.createClient(url, key) as unknown as Client)
+        .then(module => module.createClient(url, key))
         .catch(error => { singleton = undefined; throw error })
     }
     return {ok: true, value: await action(await singleton)}
@@ -38,11 +27,11 @@ async function unwrap<T>(reply: Reply<T>) {
   if (error) throw new Error(error.message)
   return data
 }
-export const getSession = () => withClient(async client => (await unwrap(client.auth.getSession())).session)
+export const getSession = () => withClient(async client => (await unwrap<{session:Session|null}>(client.auth.getSession())).session)
 export const signInWithEmail = (email: string) => withClient(async client => {
   await unwrap(client.auth.signInWithOtp({email: email.trim(), options: {emailRedirectTo: location.origin + import.meta.env.BASE_URL}}))
 })
-export const signOut = () => withClient(async client => { await unwrap(client.auth.signOut({scope: 'local'})) })
+export const signOut = () => withClient(async client => { const {error} = await client.auth.signOut({scope:'local'}); if (error) throw error })
 export const isAllowed = () => withClient(async client => (await unwrap(client.from('pikasite_allowed_emails').select('plan').maybeSingle()))?.plan ?? null)
 export const observeSession = (change: (session: Session | null) => void) => withClient(async client => {
   const {data} = client.auth.onAuthStateChange((event, session) => {
@@ -53,13 +42,36 @@ export const observeSession = (change: (session: Session | null) => void) => wit
 export const sendFeedback = (row: FeedbackRow) => withClient(async client => {
   await unwrap(client.from('pikasite_feedback').insert(row))
 })
-type UsageKind = 'evaluate' | 'import' | 'deliverable_open' | 'report_open' | 'export'
+type UsageKind = 'evaluate' | 'import' | 'deliverable_open' | 'report_open' | 'export' | 'inquiry_copy'
 export const logUsage = (kind: UsageKind, siteRef: string | null, meta: Record<string, unknown> | null) =>
   withClient(async client => {
-    const {session} = await unwrap(client.auth.getSession())
+    const {session} = await unwrap<{session:Session|null}>(client.auth.getSession())
     if (session) await unwrap(client.from('pikasite_usage').insert({kind, site_ref: siteRef, meta}))
   })
-export async function recordUsage(kind: UsageKind, siteId?: string) {
+const countedActions = new WeakSet<object>()
+export function firstUsage(action:object) {
+  if (countedActions.has(action)) return false
+  countedActions.add(action)
+  return true
+}
+export async function recordUsage(kind: UsageKind, siteId?: string, action?:object) {
+  if (action && !firstUsage(action)) return
   if (!backendConfigured()) return
   try { await logUsage(kind, siteId ? await hashSiteRef(siteId) : null, null) } catch { /* Telemetry is best effort. */ }
+}
+
+export const usageKinds = ['evaluate','import','deliverable_open','report_open','export','inquiry_copy'] as const
+export function monthlyUsage(user: string) {
+  return withClient(async client => {
+    const {session}=await unwrap<{session:Session|null}>(client.auth.getSession())
+    if (session?.user.id !== user) throw Error('session changed')
+    const now = new Date()
+    const start = new Date(now.getFullYear(),now.getMonth(),1).toISOString()
+    return Promise.all(usageKinds.map(async kind => {
+      const {count,error} = await client.from('pikasite_usage').select('id',{count:'exact',head:true})
+        .eq('user_id',user).eq('kind',kind).gte('created_at',start)
+      if (error || count === null) throw Error('usage')
+      return count
+    }))
+  })
 }

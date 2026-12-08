@@ -365,3 +365,23 @@ it('resolves a reverse code through the GSI table when locality search has no ma
     code:'13101',address:'東京都千代田区丸の内',municipality:{ja:'東京都千代田区'},
   })
 })
+
+it('loads fill coverage by prefecture and retries a failed file', async()=>{
+  const {loadFill,fillPrefecture} = await import('./data')
+  expect(fillPrefecture(undefined,'北海道札幌市中央区')).toBe('01')
+  expect(fillPrefecture(undefined,'住所未確認')).toBeUndefined()
+  const file = JSON.parse(readFileSync('public/data/fill/01.json','utf8'))
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(new Response(readFileSync('public/data/fill/index.json','utf8')))
+    .mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(new Response(JSON.stringify(file)))
+  vi.stubGlobal('fetch',fetcher)
+  expect(await loadFill('02')).toBeNull()
+  expect(await loadFill('01','01999')).toBeNull()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  await expect(loadFill('01','01101')).rejects.toThrow()
+  const data = await loadFill('01','01101')
+  expect(data?.features.length).toBe(file.features.length)
+  expect(await loadFill('01')).toBe(data)
+  expect(fetcher).toHaveBeenCalledTimes(3)
+})

@@ -1,3 +1,4 @@
+import { fillKinds } from './fillRegulation'
 import { utilitySubject } from './powerLabels'
 import { demand } from './project'
 import { lotNote } from './lots'
@@ -111,7 +112,9 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
     const office = city.ja !== '市町村' && entry.office.ja.startsWith('市町村の')
       ? text(city.ja+' '+entry.office.ja.slice(4), city.en+' '+entry.office.en.replace(/^Municipal /i,''))
       : entry.office
-    items.push({ id, ...entry, office, why: text('公開資料だけでは敷地への適用を確認できません。','The public records do not establish whether this applies to the parcel.'), documents: [drawing], law: entry.topic, rules: [] })
+    const inside = id === 'fill' && (result.fill?.state === '1' || result.fill?.state === '2') ? fillKinds[result.fill.state] : undefined
+    const questions = inside ? [text('計画している工事には許可や届出が必要ですか。対象となる面積や盛土・切土の高さを教えてください。','Does the planned work require a permit or notification? What area and cut or fill height thresholds apply?')] : entry.questions
+    items.push({ id, ...entry, questions, office, why: inside ? text('公開地図では'+inside.ja+'の内側です。','The public map places the parcel inside the '+inside.en+'.') : text('公開資料だけでは敷地への適用を確認できません。','The public records do not establish whether this applies to the parcel.'), documents: [drawing], law: entry.topic, rules: [] })
   }
   if (local) {
     const related: Record<string, string[]> = { building: ['development-O04', 'development-O05'], earthwork: ['development-O01', 'development-O06', 'development-O07'], water: ['utilities-O03', 'utilities-O08'] }
@@ -129,7 +132,7 @@ function citySubject(site: Site, lang: Lang) {
 export const undecidedScale = text("規模は未定（配置の検討前）","Capacity is undecided pending layout review")
 export function inquiryDraft(item: Inquiry, site: Site, result: Evaluation, a: Assumptions, lang: Lang, phone = false) {
   const requested = demand(result.fit, a, utilityRegion(site))
-  if (phone) return phoneInquiry(item.id, site, lang).script
+  if (phone) return phoneInquiry(item.id, site, lang, false, item.id === 'fill' ? item.questions : undefined).script
   const scale = (requested.itMw <= 0 ? text('規模は未定','Capacity is undecided') : requested.stated
     ? text(`希望IT ${requested.itMw} MW`, `Target IT ${requested.itMw} MW`)
     : text(`配置から算出したIT ${result.fit.itMw.toFixed(2)} MW（希望の規模は未入力）`, `IT from the layout ${result.fit.itMw.toFixed(2)} MW (no target entered)`))[lang]
@@ -159,7 +162,7 @@ export function inquiryDraft(item: Inquiry, site: Site, result: Evaluation, a: A
 }
 
 export function inquiryCallRequest(item: Inquiry, site: Site, result: Evaluation, lang: Lang): VoiceRequest {
-  const call = phoneInquiry(item.id, site, lang, true)
+  const call = phoneInquiry(item.id, site, lang, true, item.id === 'fill' ? item.questions : undefined)
   const reference = {
     fire: ['fire-3', text('蓄電池の容量によっては届出が必要です。', 'Larger battery systems may need to be reported.')],
     fuel: ['fire-15', text('燃料の種類によって対象となる量が変わります。', 'The amount allowed depends on the type of fuel.')],

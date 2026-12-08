@@ -14,6 +14,7 @@ import { checklist, marks } from '../engine/checklist'
 import { useEffect, useState } from 'react'
 import { centroid } from '@turf/turf'
 import type { Assumptions, Evaluation, Evidence, InquiryRecords, Lang, MunicipalData, Site } from '../types'
+import { fillBasis, fillSource } from '../engine/fillRegulation'
 import { FACILITY_LABELS, ASSUMPTION_FIELDS, PRIORITIES, priorityLabel, GSI_DEM_DOC, HAZARD_CATALOG, ZONING_CATALOG } from '../config'
 import { CATEGORY_LABELS, METRIC_VERDICTS, tr } from '../i18n'
 import { consultationDraft } from '../engine/draft'
@@ -50,7 +51,7 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
     return () => controller.abort()
   }, [site, lookup, external])
   const copy = async () => {
-    try { await navigator.clipboard.writeText(draft); setCopiedDraft(draft); void recordUsage('export', site.id); setCopyError(false) }
+    try { await navigator.clipboard.writeText(draft); setCopiedDraft(draft); void recordUsage('inquiry_copy', site.id); setCopyError(false) }
     catch { setCopyError(true) }
   }
   const unknownMetrics = result.categories.flatMap(c => c.metrics).filter(m => m.verdict === 'unknown' || m.partial)
@@ -58,6 +59,7 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
     { title: tr('gsiSource', lang), url: GSI_DEM_DOC, date: evidence?.terrain.retrievedAt },
     { title: tr('hazardSource', lang), url: HAZARD_CATALOG, date: evidence?.hazards.flood.retrievedAt },
     { title: '© OpenStreetMap contributors · ODbL', url: 'https://www.openstreetmap.org/copyright', date: evidence?.power.retrievedAt },
+    { title: fillBasis[lang]+' · CC BY 4.0', url: fillSource, date:'2025-07-18' },
     { title: tr('zoningSource', lang), url: ZONING_CATALOG, date: evidence?.zoning.retrievedAt },
   ]
   return <Modal title={tr('reportTitle', lang)} lang={lang} onClose={onClose} className="report-dialog">

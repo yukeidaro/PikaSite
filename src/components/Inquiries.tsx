@@ -32,7 +32,7 @@ export function Inquiries({ target, site, result, assumptions, records, saved, l
   const items = generateInquiries(site, result, assumptions, data)
   const previous = answerLog(saved, data).filter(entry => entry.candidate.site.id !== site.id && entry.officeKey === officeKey(entry.item.id, site))
   const copy = async (value: string) => {
-    try { await navigator.clipboard.writeText(value); void recordUsage('export', site.id); setFeedback(text('コピーしました', 'Copied')[lang]) }
+    try { await navigator.clipboard.writeText(value); void recordUsage('inquiry_copy', site.id); setFeedback(text('コピーしました', 'Copied')[lang]) }
     catch { setFeedback(text('コピー失敗。文面を選択して手動コピーしてください。', 'Copy failed. Select the draft and copy manually.')[lang]) }
   }
   return <section className="inquiries" data-testid="inquiries-tab">

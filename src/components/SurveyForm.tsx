@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { projectRead, projectWrite } from '../backend/cloudStore'
+import { recordUsage } from '../backend/client'
+import { useEffect, useState } from 'react'
 import { jstDate } from '../format'
 import { text, type Assumptions, type Evaluation, type Lang, type Site } from '../types'
 import { sitePlace } from '../engine/addressLots'
@@ -37,13 +39,17 @@ type Props = {pendingRows:number[];site:Site; result:Evaluation; rows:SurveyRow[
 function readFields(key: string): Fields {
   const defaults: Fields = {cells:{},date:jstDate(new Date().toISOString()), number:'', author:'', recipient:'', notes:'', sources:'', checked:[]}
   try {
-    const stored = JSON.parse(localStorage.getItem(key) || '{}')
+    const stored = JSON.parse(projectRead(key,localStorage) || '{}')
+    if (stored?.cells && Object.hasOwn(stored.cells,'property.4')) {
+      delete stored.cells['property.4']
+      projectWrite(key,JSON.stringify(stored),localStorage)
+    }
     for (const k of ['date','number','recipient','notes','sources'] as const) {
       if (typeof stored?.[k] === 'string') defaults[k] = stored[k]
     }
     if (Array.isArray(stored?.checked)) defaults.checked = stored.checked.filter((n:unknown) => Number.isInteger(n))
     if (stored.cells && typeof stored.cells === 'object') defaults.cells = Object.fromEntries(Object.entries(stored.cells).filter((entry): entry is [string,string] => typeof entry[1] === 'string'))
-    defaults.author = localStorage.getItem('pika:survey-author') || ''
+    defaults.author = projectRead('pika:survey-author',localStorage) || ''
   } catch { /* A fresh form can be filled in if storage is unavailable. */ }
   return defaults
 }
@@ -51,6 +57,11 @@ function readFields(key: string): Fields {
 export default function SurveyForm({pendingRows,site, result, rows, lang, assumptions}: Props) {
   const key = 'pika:survey:'+site.id
   const [fields,setFields] = useState(() => readFields(key))
+  useEffect(() => {
+    const refresh = (event:Event) => { if ([key,'pika:survey-author'].includes((event as CustomEvent<string>).detail)) setFields(readFields(key)) }
+    window.addEventListener('pika:projects',refresh)
+    return () => window.removeEventListener('pika:projects',refresh)
+  },[key])
   const [message,setMessage] = useState('')
   const t = (ja:string,en:string) => text(ja,en)[lang]
   const model = surveyForm(rows,lang)
@@ -61,8 +72,8 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
     setFields(next)
     try {
       const {author,...perSite} = next
-      localStorage.setItem(key,JSON.stringify(perSite))
-      if ('author' in patch) localStorage.setItem('pika:survey-author',author)
+      projectWrite(key,JSON.stringify(perSite),localStorage)
+      if ('author' in patch) projectWrite('pika:survey-author',author,localStorage)
     } catch { setMessage(t('入力はこの画面だけに保持します。','Changes are available in this view only.')) }
   }
 
@@ -119,7 +130,7 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
     1:[t('地目（登記）','Registered land category'),t('地目（現況）','Current land use')],
     2:[t('登記簿面積','Registered area'),t('実測面積','Surveyed area')],
   }
-  for (const i of [1,2,4,5]) {
+  for (const i of [1,2,5]) {
     const value = fields.cells['property.'+i] ?? ''
     if (paired[i]) {
       const pair = paired[i].map((_,n)=>fields.cells['property.'+i+'.'+n] ?? '')
@@ -127,9 +138,11 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
     } else property[i][1] = i === 5 ? options[Number(value || -1)] || '' : value
   }
   const procedure = procedureRows(rows,result)
-  const pending = rows.filter(r => !procedure.includes(r) && (r.status === 'ask' || r.status === 'partial'))
+  const fill = result.fill
+  const verifyFill = fill && 'shares' in fill && (fill.metres !== undefined || ['both','partial','unspecified'].includes(fill.state))
+  const pending = rows.filter(r => !procedure.includes(r) && (r.status === 'ask' || r.status === 'partial' || r.no === 6 && r.status === 'estimate' && verifyFill))
   const outstanding = pending.map(r => {
-    const reason = r.note || (r.status === 'ask' ? t('窓口未確認','Awaiting office confirmation') : t('公開資料は一部のみ','Partial public coverage'))
+    const reason = r.note || (r.no === 6 ? r.value : r.status === 'ask' ? t('窓口未確認','Awaiting office confirmation') : t('公開資料は一部のみ','Partial public coverage'))
     return '№'+r.no+' '+reason
   })
   const remarks = [
@@ -148,12 +161,13 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
     const filename = surveyFilename(site.name[lang]).replace(/^調査成果表_/,'用地調査票_').replace(/\.csv$/,'.xls')
     if (csv) downloadCsv(spreadsheet(cells),filename.replace(/\.xls$/,'.csv'))
     else downloadFile(surveyWorkbook(cells,lang),filename,'application/vnd.ms-excel;charset=utf-8')
+    void recordUsage('export',site.id)
     setMessage(t('用地調査票を書き出しました','Land survey sheet exported'))
   }
 
   return <article className="land-form">
     <div className="survey-actions no-print">
-      <button disabled={!!pendingRows.length} className="button secondary" onClick={() => window.print()}>{t('印刷','Print')}</button>
+      <button disabled={!!pendingRows.length} className="button secondary" onClick={() => {window.print(); void recordUsage('export',site.id)}}>{t('印刷','Print')}</button>
       <button disabled={!!pendingRows.length} className="button secondary" onClick={()=>exportSheet()}>{t('Excelで開ける形式で書き出す','Export for Excel')}</button>
       <button disabled={!!pendingRows.length} className="button secondary" onClick={()=>exportSheet(true)}>{t('CSVで書き出す','Export CSV')}</button>
       <span role="status">{message}</span>
@@ -164,7 +178,7 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
       {key==='recipient' && lang==='ja' && !fields.recipient.trimEnd().endsWith('殿') && <span>殿</span>}
     </label>)}</div>
     <h2>{titles[1]}</h2>
-    <dl>{property.map(([k,v],i) => <div key={k}><dt>{k}</dt><dd>{[1,2,4,5].includes(i) ? <><span className="print-field">{v}</span>{i === 5
+    <dl>{property.map(([k,v],i) => <div key={k}><dt>{k}</dt><dd>{[1,2,5].includes(i) ? <><span className="print-field">{v}</span>{i === 5
       ? <select className="no-print" aria-label={k} value={fields.cells['property.5'] ?? ''} onChange={e=>setCell('property.5',e.target.value)}><option value=""></option>{options.map((o,n)=><option key={n} value={n}>{o}</option>)}</select>
       : paired[i] ? <div className="property-pair no-print">{paired[i].map((label,n)=><label key={n}>{label}<input value={fields.cells['property.'+i+'.'+n] ?? ''} onChange={e=>setCell('property.'+i+'.'+n,e.target.value)}/></label>)}</div>
       : <input className="no-print" aria-label={k} value={v} onChange={e=>setCell('property.'+i,e.target.value)}/>}</> : v}</dd></div>)}</dl>
@@ -184,7 +198,8 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
             else setCell(key,methods.flatMap((_,m)=>(m === n ? e.target.checked : methodSelections(i)[m]) ? [m] : []).join(','))
           }}/>{name}</label>
         })
-        else if ([5,6,8].includes(j) || i >= body.length-2 && j > 0) control = <input aria-label={label} type={j === 6 ? 'date' : 'text'} value={value} onChange={e=>setCell(key,e.target.value)}/>
+        else if (j === 8) control = <textarea aria-label={label} rows={2} value={value} onChange={e=>setCell(key,e.target.value)}/>
+        else if ([5,6].includes(j) || i >= body.length-2 && j > 0) control = <input aria-label={label} type={j === 6 ? 'date' : 'text'} value={value} onChange={e=>setCell(key,e.target.value)}/>
         return <td key={j}>{control ? <><div className="no-print">{control}</div><span className="print-field">{value}</span></> : value}</td>
       })}</tr>)}</tbody>
     </table></div>

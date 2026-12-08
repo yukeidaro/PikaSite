@@ -162,6 +162,7 @@ export type ExistingFeatures = {
   reason?: Text
 }
 export type Evaluation = {
+  fill?: import("./engine/fillRegulation").FillResult
   siteLots?: import('./engine/lots').LotResult
   routeLots?: import('./engine/lots').LotResult[]
   candidates?: import('./engine/roadRoute').GridEstimate[]

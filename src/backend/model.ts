@@ -48,3 +48,7 @@ export function gateReducer(state: GateState, event: GateEvent): GateState {
   if (event.type === 'linkSent' && state.status !== 'signedOut') return state
   return { status: event.type }
 }
+
+export function planLabel(plan:string,lang:Lang) {
+  return plan === 'unlimited' ? text('無制限プラン（試用）','Unlimited plan (trial)')[lang] : plan || text('プラン未設定','No plan assigned')[lang]
+}

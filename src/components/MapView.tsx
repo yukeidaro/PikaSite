@@ -3,7 +3,7 @@ import { text } from '../types'
 import { aerialFallbackTiles, unavailableHazardTiles } from '../data'
 import { fittingTarget, capacityNote } from '../engine/project'
 import { boundsOverlap, lotCredit, lotSourceUrl } from '../engine/lots'
-import { loadLotCells } from '../data'
+import { loadFill, loadLotCells } from '../data'
 import { lotCaption } from './LotSource'
 import { candidateLines, straightLabel, routeNote, routeSummary } from '../engine/roadRoute'
 import { lazy, Suspense, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
@@ -34,9 +34,10 @@ function overviewPoints(evaluation?: Evaluation | null) {
 }
 
 export type DrawMode = 'none' | 'polygon' | 'rectangle' | 'edit' | 'block'
-export type Layers = { lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
+export type Layers = { fillZones:boolean; lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
 export type MapHandle = { capture: () => Promise<string | null>; center: () => Position; focus: (site?: Site) => void; flyTo: (location: Position) => void; retryTiles: () => void; resetJapan: () => void }
 type Props = {
+  fillPrefecture?:string;fillRetry:number
   lotsInView:boolean; onLotCoverage:(visible:boolean)=>void
   inquiryUpdate: InquiryMapUpdate | null
   initialFocus?: [number, number]
@@ -46,7 +47,7 @@ type Props = {
   lang: Lang; basemap: 'pale' | 'std' | 'seamlessphoto'; layers: Layers; assumptions: Assumptions; flood?: RasterStats; external: boolean
   discipline: Discipline; setDiscipline: (value: Discipline) => void; onAerial: () => void
   onClick: (point: Position) => void; onMoveVertex: (index: number, position: Position) => void
-  onCancel: () => void; onError: (message: 'tileError' | 'mapError') => void
+  onCancel: () => void; onError: (message: 'tileError' | 'mapError' | 'dataFailed') => void
   onSeabed?: () => void
 }
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -337,6 +338,8 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addLayer({ id: 'sample-outline', type: 'line', source: 'samples', paint: { 'line-color': '#19584f', 'line-width': 2 } })
       map.addLayer({ id: 'substation-area', type: 'fill', source: 'assets', filter: ['all', ['==', ['get', 'power'], 'substation'], ['==', ['geometry-type'], 'Polygon']], paint: { 'fill-color': '#c08e3c', 'fill-opacity': .23 } })
       map.addLayer({ id: 'power-lines', type: 'line', source: 'assets', filter: ['all', ['in', ['get', 'power'], ['literal', ['line', 'minor_line']]], ['==', ['geometry-type'], 'LineString']], paint: { 'line-color': ['case', ['>=', ['get', '_voltage'], 154000], '#9b5b98', ['>=', ['get', '_voltage'], 66000], '#ac7121', ['>', ['get', '_voltage'], 0], '#718a8d', '#9ca5ac'], 'line-width': 2.2, 'line-opacity': .85 } })
+      map.addSource('fill-zones',{type:'geojson',data:EMPTY})
+      map.addLayer({id:'fill-zones',source:'fill-zones',type:'fill',filter:['in','k','1','2'],paint:{'fill-color':['match',['get','k'],'1','#0072b2','#e69f00'],'fill-opacity':0.36}},'lot-fill')
       map.addSource('gsiLines', GSI_POWER_SOURCE)
       map.addLayer(GSI_POWER_LAYER)
       map.addLayer({id:'survey-roads', type:'line', source:'gsiLines', 'source-layer':'road', minzoom:14, layout:{visibility:'none'}, paint:{'line-opacity':0}})
@@ -435,14 +438,14 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addControl(navigation.current, 'bottom-right')
     }
     if (attribution.current) map.removeControl(attribution.current)
-    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
+    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.fillZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
     map.addControl(attribution.current, 'bottom-right')
     for (const [selector, key] of [['.maplibregl-ctrl-zoom-in', 'zoomIn'], ['.maplibregl-ctrl-zoom-out', 'zoomOut'], ['.maplibregl-ctrl-compass', 'resetBearing'], ['.maplibregl-ctrl-attrib-button', 'attribution']] as const) {
       const control = container.current?.querySelector(selector)
       control?.setAttribute('title', tr(key, props.lang)); control?.setAttribute('aria-label', tr(key, props.lang))
     }
     map.getCanvas().setAttribute('aria-label', tr('mapLabel', props.lang))
-  }, [ready, props.lang, props.basemap, props.layers.gsiLines, props.layers.lots, props.external])
+  }, [ready, props.lang, props.basemap, props.layers.gsiLines, props.layers.lots, props.layers.fillZones, props.external])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map || props.basemap === 'seamlessphoto') return
@@ -479,6 +482,16 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       return kind ? [{ ...pointOnFeature(asset), properties: { kind } }] : []
     }) })
   }, [ready, props.power])
+  useEffect(()=>{
+    const source = ready && mapRef.current?.getSource<GeoJSONSource>('fill-zones')
+    if (!source) return
+    let active = true
+    source.setData(EMPTY)
+    if (props.layers.fillZones && props.fillPrefecture) void loadFill(props.fillPrefecture).then(data=>{
+      if (active && data) source.setData(data)
+    }).catch(()=>{if (active) latest.current.onError('dataFailed')})
+    return ()=>{active=false}
+  },[ready,props.fillPrefecture,props.layers.fillZones,props.fillRetry])
   const hasEvaluation = !!props.evaluation
   useEffect(() => {
     if (ready && hasEvaluation && mapRef.current && !mapRef.current.loaded()) setMapBusy(true)

@@ -1,3 +1,4 @@
+import { clearProjects, cloudAccount, projectRead, projectWrite, savedProjects } from './backend/cloudStore'
 import samples from '../public/data/samples.json'
 import { restoreImport } from './engine/addressLots'
 import { UTILITIES } from './data/utilitySources'
@@ -64,10 +65,10 @@ function restoreSite(site:Site) {
   return restoreImport(site)
 }
 export function saveWorkingSite(site: Site, assumptions?: SavedSite["assumptions"], inquiries?: SavedSite["inquiries"]) {
-  sessionStorage.setItem(workingPrefix + site.id, JSON.stringify({ ...site, assumptions, inquiries }))
+  projectWrite(workingPrefix + site.id, JSON.stringify({ ...site, assumptions, inquiries }), sessionStorage)
 }
 export function readWorkingSite(id: string): (Site & Pick<Partial<SavedSite>, "assumptions" | "inquiries">) | null {
-  const stored: unknown = JSON.parse(sessionStorage.getItem(workingPrefix + id) || 'null')
+  const stored: unknown = JSON.parse(projectRead(workingPrefix + id, sessionStorage) || 'null')
   if (!isRecord(stored)) return null
   const { assumptions, inquiries, ...site } = stored
   if (!isWorkingSite(site) || site.id !== id) return null
@@ -75,9 +76,11 @@ export function readWorkingSite(id: string): (Site & Pick<Partial<SavedSite>, "a
   return { ...restoreSite(site), ...(isAssumptions(scenario) && {assumptions:scenario}), ...(isInquiries(inquiries) && {inquiries}) }
 }
 export function clearLocalSiteData() {
+  if (cloudAccount()) { clearProjects(); return }
+  localStorage.removeItem("pika:survey-author")
   if (typeof sessionStorage !== 'undefined') {
     const keys = Array.from({length:sessionStorage.length}, (_, i) => sessionStorage.key(i))
-    for (const key of keys) if (key?.startsWith(workingPrefix) || key === "pika:agent-conversation") sessionStorage.removeItem(key)
+    for (const key of keys) if (key?.startsWith(workingPrefix) || key === "pika:agent-conversation" || key === "pikasite:conversation:v1") sessionStorage.removeItem(key)
   }
   const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
   for (const key of keys) if (key === KEY || key?.startsWith(`${KEY}:recovery`) || key?.startsWith('pika:survey:')) localStorage.removeItem(key)
@@ -189,7 +192,7 @@ export function isSaved(value: unknown): value is SavedSite {
 }
 export function readSaved(): { sites: SavedSite[]; error: boolean } {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = cloudAccount() ? JSON.stringify({version:1,sites:savedProjects()}) : localStorage.getItem(KEY)
     if (!raw) return { sites: [], error: false }
     const parsed: unknown = JSON.parse(raw)
     if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.sites)) throw new Error('Unsupported or malformed shortlist')
@@ -214,7 +217,13 @@ export function readSaved(): { sites: SavedSite[]; error: boolean } {
     return { sites: [], error: true }
   }
 }
-export function writeSaved(sites: SavedSite[]) {
+export function writeSaved(sites: SavedSite[], previous?:SavedSite[]) {
+  if (cloudAccount()) {
+    const before:SavedSite[] = previous ?? savedProjects()
+    for (const old of before) if (!sites.some(s=>s.site.id === old.site.id)) projectWrite('site:'+old.site.id,null,localStorage)
+    for (const s of sites) if (!before.includes(s)) projectWrite('site:'+s.site.id,JSON.stringify(s),localStorage)
+    return
+  }
   const raw = localStorage.getItem(KEY)
   if (raw && readSaved().error) {
     const quarantine = `${KEY}:recovery`

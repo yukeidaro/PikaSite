@@ -124,7 +124,7 @@ const offices = {
 
 export type PhoneOffice = keyof typeof offices
 
-export function phoneInquiry(id: PhoneOffice, site: Site, lang: Lang, ai = false) {
+export function phoneInquiry(id: PhoneOffice, site: Site, lang: Lang, ai = false, override?:Text[]) {
   const office = offices[id]
   const clean = (name?: string) => name?.replace(/\([^)]*\)|（[^）]*）/g, '').trim()
   const place = (site.addressText && sitePlace(site,lang)) || [lang === 'en' && clean(site.location.en), clean(sitePlace(site,lang)), clean(site.municipality?.[lang]), clean(site.reverseLocality)]
@@ -135,7 +135,7 @@ export function phoneInquiry(id: PhoneOffice, site: Site, lang: Lang, ai = false
     ? text('こんにちは、データセンター開発会社の用地企画担当のAIアシスタントです。', 'Hello, I’m an AI assistant for a data center developer’s site planning team.')[lang]
     : text('こんにちは、データセンター開発会社で用地の企画を担当しています。', 'Hello, I work on the site planning team for a data center developer.')[lang]
   const purpose = text(`${place || 'そちらの地域'}でデータセンターを検討しており、先に${topic}について伺いたいです。`, `We’re considering a data center ${where} and want to check ${topic} before we go further.`)[lang]
-  const questions = office.questions.map(question => question[lang])
+  const questions = (override ?? office.questions).map(question => question[lang])
   const closing = text('お時間をいただき、ありがとうございます。', 'Thank you for your time.')[lang]
   return { greeting, purpose, questions, closing, topic, script: [greeting, purpose, ...questions, closing].join('\n') }
 }
