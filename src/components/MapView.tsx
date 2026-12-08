@@ -70,7 +70,10 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 
 const frameObstacles = '.map-bottom-stack,.map-message-row,.power-coverage-notice,.live-osm-loading,.maplibregl-ctrl-attrib,.site-ready-chip,.evaluation-panel'
 
+// The tilt the last frame() call asked for, so a resize during the opening flight keeps it.
+const tiltIntent = new WeakMap<GLMap, boolean>()
 function frame(map: GLMap, site: Site, tilted: boolean, duration = 850, overview?: Position[], maxZoom = 18.5) {
+  tiltIntent.set(map, tilted)
   map.stop()
   const [w, s, e, n] = bbox(site.polygon)
   const bounds = new maplibregl.LngLatBounds([w, s], [e, n])
@@ -582,7 +585,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
         const photo = latest.current.basemap === 'seamlessphoto'
         if (brief) frameBrief(map,props.site)
         else if (photo && props.discipline !== 'all' && props.discipline !== 'power') frameDiscipline(map, props.site, props.discipline)
-        else frame(map, props.site, !brief && photo && map.getPitch() > 1, 0, overview ? overviewPoints(props.evaluation) : undefined, photo ? 18.5 : 15)
+        else frame(map, props.site, !brief && photo && (map.getPitch() > 1 || (map.isMoving() && !!tiltIntent.get(map))), 0, overview ? overviewPoints(props.evaluation) : undefined, photo ? 18.5 : 15)
       }
     }
     const observer = new ResizeObserver(refit)
