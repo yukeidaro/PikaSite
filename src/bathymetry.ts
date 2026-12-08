@@ -80,7 +80,9 @@ export async function bathyGrid(center: Position, sizeKm: number, n: number): Pr
   const positions: Position[] = []
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) positions.push([west + (east - west) * c / (n - 1), north - (north - south) * r / (n - 1)])
   const m = await loadManifest()
-  return { n, west, south, east, north, cellM: sizeKm * 1000 / (n - 1), elevation: await elevationSampler(positions), retrievedAt: m?.retrievedAt ?? new Date().toISOString() }
+  const elevation = await elevationSampler(positions)
+  return { n, west, south, east, north, cellM: sizeKm * 1000 / (n - 1), elevation,
+    retrievedAt: elevation.some(value => value !== null) ? m?.retrievedAt ?? new Date().toISOString() : '' }
 }
 
 export type BathyStats = {
@@ -122,7 +124,7 @@ export async function bathyStats(site: Feature<Polygon>): Promise<BathyStats> {
   return {
     state: !samples || !depths.length ? 'unknown' : depths.length < samples ? 'partial' : 'ok',
     samples, sea: depths.length, meanDepth: mean(depths), minDepth: depths.length ? Math.min(...depths) : null, maxDepth: depths.length ? Math.max(...depths) : null,
-    meanSlope: mean(slopes), maxSlope: slopes.length ? Math.max(...slopes) : null, retrievedAt: m?.retrievedAt ?? new Date().toISOString(),
+    meanSlope: mean(slopes), maxSlope: slopes.length ? Math.max(...slopes) : null, retrievedAt: depths.length ? m?.retrievedAt ?? new Date().toISOString() : '',
   }
 }
 

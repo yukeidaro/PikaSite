@@ -1,4 +1,4 @@
-import type { AnswerComparison, CallTranscriptEntry, InquiryCall, InquiryRecord } from '../types'
+import type { AnswerComparison, CallTranscriptEntry, InquiryCall, InquiryRecord, Site, SavedSite } from '../types'
 import { text } from '../types'
 import { isRecord } from '../validation'
 
@@ -7,6 +7,7 @@ export const COMPARISONS = {
   differs: text('予測と異なる', 'Differs from prediction'),
   new_info: text('新情報（アプリに未収録）', 'New information not in the app'),
 }
+export const BEFORE_BOUNDARY = text('境界変更前の回答', 'Answered before the boundary change')
 export const RECORDED_ANSWER = text('記録した回答で確認', 'Confirmed by recorded answer')
 export const AGENT_REVIEW = text('AIエージェント通話による記録 — 利用前に内容を確認', 'Recorded by AI agent call — review before relying on it')
 export const PUBLIC_PREDICTIONS = text('公開データによる予測・一次検討（窓口の回答ではありません）', 'Public-data predictions and screening context (not an office reply)')
@@ -28,18 +29,24 @@ const hasManualContent = (record: InquiryRecord) => !!(record.answer.trim() || r
 export const hasAgentAnswers = (record: InquiryRecord) => !!record.agentCalls?.some(call => call.answers.length)
 
 export function hasRecordedAnswer(record?: InquiryRecord) {
-  return !!record && (hasAgentAnswers(record) || hasManualContent(record) && (!!record.comparison || record.status === 'answered'))
+  return record?.status === 'answered' && (hasAgentAnswers(record) || hasManualContent(record))
 }
 
 export function hasRecordedUtilityValues(record?: InquiryRecord) {
   return !!record && !!(record.capacityKva || record.energizationDate || record.contributionYen)
-    && (!!record.comparison || record.status === 'answered' && !hasAgentAnswers(record))
+    && record.status === 'answered' && (!!record.comparison || !hasAgentAnswers(record))
+}
+
+export function boundaryRecords(saved: Pick<SavedSite, 'site' | 'inquiries'> | undefined, site: Site | null) {
+  const records = saved?.inquiries ?? {}
+  if (!saved || saved.site.polygon === site?.polygon || JSON.stringify(saved.site.polygon.geometry) === JSON.stringify(site?.polygon.geometry)) return records
+  return Object.fromEntries(Object.entries(records).map(([id, record]) => [id, hasRecordedAnswer(record) ? { ...record, beforeBoundary: true } : record]))
 }
 
 export function updateReply(record: InquiryRecord, patch: Partial<InquiryRecord>, today: string): InquiryRecord {
   const next = { ...record, ...patch }
-  if (hasAgentAnswers(next) || next.comparison && hasManualContent(next)) {
-    return { ...next, status: 'answered', date: record.status === 'answered' && record.date ? record.date : today }
+  if (next.status === 'answered') {
+    return { ...next, status: 'answered', date: next.date || today }
   }
-  return next.status === 'answered' ? { ...next, status: 'asked' } : next
+  return next
 }

@@ -142,3 +142,14 @@ This is first-pass screening, not an engineering design, municipal determination
 - Usable/diverse fiber, geotechnics, route rights, construction permits, current zoning and land ownership require further investigation.
 
 [Screening method and limits](docs/SCREENING.md) explains each check and threshold. Delivery evidence, assumptions and acceptance status are in [`docs/STATUS.md`](docs/STATUS.md).
+
+### Optional invite-only login and feedback
+
+Leave the settings blank for the public demo. Feedback can be copied locally. It is sent remotely only when a visitor chooses Send on a configured deployment.
+
+1. Run `supabase/migrations/0001_pikasite.sql` in a new Supabase project. For existing tables, verify their schema, grants and row policies against the migration. As the owner, add each invited address in lowercase to `pikasite_allowed_emails`. The default plan is `unlimited`.
+2. Enable email magic links in Supabase Auth. Allow the deployed origin and base path (including the trailing slash, for example `https://your-host.invalid/PikaSite/`) as a redirect URL. If signups are disabled, provision invited Auth users first.
+3. Set `VITE_SUPABASE_URL` to the project URL and `VITE_SUPABASE_PUBLISHABLE_KEY` to its public publishable key. Set `VITE_REQUIRE_LOGIN=1` to require an invitation. With either connection setting missing, the demo opens directly. With both present and login optional, visitors can send anonymous feedback.
+4. For the included GitHub Pages workflow, set the three repository Actions variables with the same names. Rebuild and deploy. These variables are public build-time settings. Keep privileged keys out of the frontend. The Supabase browser SDK is bundled and loaded on demand. A hosting-level CSP must also allow connections to the configured project.
+
+The gate controls the browser workspace. Client data access follows the migration’s row policies. Feedback has no client read policy. Signed-in usage records carry a truncated SHA-256 site identifier. Feedback includes the displayed site name and view. The location checkbox adds the site point to the message.

@@ -1,6 +1,12 @@
 import type { Assumptions, CategoryKey, Text } from './types'
 import { text } from './types'
 
+export const FACILITY_LABELS = {
+  campus: text('建物キャンパス', 'Building campus'),
+  small: text('小規模建物（1–5MW級）', 'Small building (1–5 MW class)'),
+  container: text('コンテナ / モジュール', 'Container / modular'),
+}
+
 export const WEIGHTS: Record<CategoryKey, number> = { power: 35, hazards: 25, site: 15, regulation: 10, surroundings: 10, connectivity: 5 }
 export const PRIORITIES = { standard: text('標準','Standard'), power: text('電力重視','Power-first'), hazards: text('災害重視','Hazard-first') }
 export const priorityLabel = text('評価の重み','Scoring priorities')
@@ -52,7 +58,7 @@ export const DEFAULTS: Assumptions = {
   whiteSpace: 55, rackAreaM2: 2.5, rackKw: 10, pue: 1.3, powerFactor: .95,
   generatorMw: 3, transformerMva: 60, routeFactor: 1.3, roadWidthM: 8, hallShare: 55,
   generatorAreaM2: 100, transformerAreaM2: 180, switchgearM2PerMw: 12, coolingM2PerMw: 45,
-  targetMw: 30, supplyDate: '', phasing: '',
+  targetMw: 30, targetStated:false, supplyDate: '', phasing: '',
 }
 export type NumericAssumption = { [K in keyof Assumptions]-?: Assumptions[K] extends number ? K : never }[keyof Assumptions]
 export const ASSUMPTION_FIELDS: { key: NumericAssumption; label: Text; unit: string; min: number; max: number; step: number; basis: Text }[] = [
@@ -76,7 +82,7 @@ export const ASSUMPTION_FIELDS: { key: NumericAssumption; label: Text; unit: str
   { key: 'floorHeightM', label: text('階高', 'Floor-to-floor height'), unit: 'm', min: 4, max: 10, step: .5, basis: text('3D表示用の設計仮定。既定7m。', '3D massing assumption; default 7m per floor.') },
   { key: 'roadWidthM', label: text('構内道路幅', 'Internal road width'), unit: 'm', min: 4, max: 16, step: 1, basis: text('矩形モジュール間の道路。既定8m。', 'Design assumption; default 8m between module rows.') },
   { key: 'hallShare', label: text('ホール用モジュール比率', 'Hall module allocation'), unit: '%', min: 20, max: 65, step: 1, basis: text('12枠の等面積配置では55%、設備・管理用に最低4枠。小規模の5枠配置ではホール側の長さ比率。管理棟は最低100m²。探索限界であり物理上限ではありません。', '55% of the 12-slot grid, with ≥4 service/admin slots. In the compact five-module fallback this is the hall-side length share; admin ≥100m². Concept search limits, not physical limits.') },
-  { key: 'targetMw', label: text('目標IT容量', 'Target IT capacity'), unit: 'MW', min: 1, max: 500, step: 1, basis: text('同じ形状を拡縮し、固定セットバック・道路・設備・法規制を含む順算で目標を満たす敷地を探索。', 'Search scaled versions of this shape; verify target by forward packing with fixed setbacks, roads, plant and regulatory limits.') },
+  { key: 'targetMw', label: text('目標IT容量', 'Target IT capacity'), unit: 'MW', min: .1, max: 500, step: .1, basis: text('同じ形状を拡縮し、固定セットバック・道路・設備・法規制を含む順算で目標を満たす敷地を探索。', 'Search scaled versions of this shape; verify target by forward packing with fixed setbacks, roads, plant and regulatory limits.') },
   { key: 'generatorAreaM2', label: text('発電機1台の必要面積', 'Generator area per unit'), unit: 'm²', min: 50, max: 1000, step: 10, basis: text('仮定100m²/台（保守・離隔・アクセス含む）。機器仕様ではなく配置容量の上限条件。', 'Assumed 100m²/unit including maintenance, clearances and access; an accommodation cap, not vendor data.') },
   { key: 'transformerAreaM2', label: text('変圧器1台の必要面積', 'Transformer area per unit'), unit: 'm²', min: 50, max: 2000, step: 10, basis: text('仮定180m²/台（保守・防火離隔・アクセス含む）。メーカー設計要確認。', 'Assumed 180m²/unit including maintenance, fire clearances and access. Vendor design required.') },
   { key: 'switchgearM2PerMw', label: text('開閉設備面積 / 受電MW', 'Switchgear area / receiving MW'), unit: 'm²/MW', min: 5, max: 100, step: 1, basis: text('仮定12m²/ピーク受電MW。変圧器と同じ受電ヤード内に確保。', 'Assumed 12m²/peak receiving MW, reserved in the substation yard alongside transformers.') },

@@ -1,3 +1,4 @@
+import { version } from './package.json'
 import { defineConfig } from 'vitest/config'
 import { loadEnv } from 'vite'
 import { agentApi } from './server/agent-api'
@@ -8,22 +9,38 @@ import { gzipSync } from 'node:zlib'
 import { randomBytes } from 'node:crypto'
 
 export default defineConfig(({ mode, command, isPreview }) => {
-  const configured = loadEnv(mode, process.cwd(), 'VITE_VOICE_API_URL').VITE_VOICE_API_URL?.trim()
-  const configuredOrigin = configured ? new URL(configured).origin : ''
-  const extendCsp = (policy: string) => configuredOrigin ? policy.replace("connect-src 'self'", `connect-src 'self' ${configuredOrigin}`) : policy
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const origins = [env.VITE_VOICE_API_URL, env.VITE_SUPABASE_URL]
+    .filter(value => value?.trim()).map(value => new URL(value.trim()).origin)
+  const nonce = command === 'serve' && !isPreview ? randomBytes(24).toString('base64') : undefined
+  const connections = [
+    "'self'", ...origins,
+    'https://cyberjapandata.gsi.go.jp', 'https://disaportaldata.gsi.go.jp',
+    'https://raw.githubusercontent.com/gsi-cyberjapan/gsimaps/gh-pages/js/muni.js',
+    'https://msearch.gsi.go.jp', 'https://mreversegeocoder.gsi.go.jp',
+    'https://overpass-api.de', 'https://overpass.kumi.systems',
+    'https://s3.amazonaws.com', 'http://localhost:8787',
+    'http://127.0.0.1:8787', 'ws://localhost:7880',
+    'wss://localhost:7880', 'wss://*.livekit.cloud',
+    'https://*.livekit.cloud', 'https://pikasite-voice.fly.dev',
+  ]
+  const policy = [
+    "default-src 'self'", `script-src 'self'${nonce ? ` 'nonce-${nonce}'` : ''}`,
+    "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "worker-src 'self' blob:",
+    'connect-src ' + [...new Set(connections)].join(' '), "object-src 'none'", "base-uri 'none'",
+  ].join('; ')
   const securityHeaders = {
-    'Content-Security-Policy': extendCsp("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://cyberjapandata.gsi.go.jp https://disaportaldata.gsi.go.jp https://msearch.gsi.go.jp https://mreversegeocoder.gsi.go.jp https://overpass-api.de https://overpass.kumi.systems https://s3.amazonaws.com http://localhost:8787 http://127.0.0.1:8787 ws://localhost:7880 wss://localhost:7880 wss://*.livekit.cloud https://*.livekit.cloud https://pikasite-voice.fly.dev; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"),
+    'Content-Security-Policy': policy + "; frame-ancestors 'none'",
     'Referrer-Policy': 'no-referrer',
   }
-
-  // React Refresh needs an inline preamble in development. Keep production CSP unchanged.
-  const nonce = command === 'serve' && !isPreview ? randomBytes(24).toString('base64') : undefined
-  const withNonce = (html: string) => nonce ? html.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`) : html
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(version),
+    },
     html: { cspNonce: nonce },
     plugins: [react(), {
-      name: 'voice-api-csp',
-      transformIndexHtml: html => withNonce(extendCsp(html)),
+      name: 'workspace-csp',
+      transformIndexHtml: html => html.replace('__PIKA_CSP__', policy),
     }, {
       name: 'javascript-budgets',
       generateBundle(_options, bundle) {
@@ -37,7 +54,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
           const limit = file.isEntry ? 250000 : file.name === 'maplibre' ? 300000 : file.name === 'MapView' ? 20000 : Infinity
           if (bytes > limit) this.error(`${file.name} exceeds its gzip budget: ${bytes} > ${limit} bytes`)
         }
-        if (total > 700000) this.error(`Total JavaScript exceeds its gzip budget: ${total} > 700000 bytes`)
+        if (total > 760000) this.error(`Total JavaScript exceeds its gzip budget: ${total} > 760000 bytes`)
       },
     }, {
       name: 'compressed-public-data',
@@ -72,15 +89,19 @@ export default defineConfig(({ mode, command, isPreview }) => {
       },
     }, agentApi()],
     preview: { headers: securityHeaders },
-    server: { headers: { ...securityHeaders, 'Content-Security-Policy': withNonce(securityHeaders['Content-Security-Policy']) } },
+    server: { headers: securityHeaders },
     build: {
       minify: 'terser',
       terserOptions: { ecma: 2020, compress: { passes: 3 }, format: { comments: false } },
       rollupOptions: {
-        output: { onlyExplicitManualChunks: true, manualChunks: {
-          maplibre: ['maplibre-gl'],
-          workspace: ['./src/components/Inquiries.tsx', './src/components/FacilityEditor.tsx', './src/components/LayoutEditor.tsx', './src/components/Assumptions.tsx', './src/components/Comparison.tsx', './src/components/Report.tsx', './src/engine/inquiries.ts'],
-        } },
+        output: {
+          onlyExplicitManualChunks: true,
+          manualChunks(id) {
+            // MapLibre and React both use the CommonJS helper. Keep login independent of the map.
+            if (id.includes('commonjsHelpers.js') || /[/]node_modules[/](?:react|react-dom|scheduler)[/]/.test(id)) return 'react-runtime'
+            if (id.endsWith('/maplibre-gl/dist/maplibre-gl.js')) return 'maplibre'
+          },
+        },
       },
     },
     test: { include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'shared/**/*.test.ts'] },

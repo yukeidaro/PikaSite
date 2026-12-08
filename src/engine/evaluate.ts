@@ -1,7 +1,7 @@
 import { lotNote } from './lots'
 import { lotsLabel, registryCheck } from './checklist'
 import { gridEstimate, routeNote, routeSummary, straightLabel } from './roadRoute'
-import { area, bbox, booleanIntersects, centroid, distance, featureCollection, intersect, nearestPointOnLine, pointOnFeature, union } from '@turf/turf'
+import { area, bbox, booleanIntersects, centroid, distance, featureCollection, intersect, lineString, pointToLineDistance, nearestPointOnLine, pointOnFeature, union } from '@turf/turf'
 import type { Feature, Geometry, MultiPolygon, Polygon } from 'geojson'
 import { GSI_DEM_DOC, HAZARD_CATALOG, SCORE_CAP_EXPLANATION, SCREENING, scoringWeights, WEIGHTS, WORST_METRIC_CAP, ZONING_CATALOG, ZONING_POLICY } from '../config'
 import type { Assets, Assumptions, Category, CategoryKey, Evaluation, Evidence, Finding, LayoutInput, Metric, Nearest, RasterStats, Text, Verdict, ZoningData } from '../types'
@@ -11,7 +11,7 @@ import { orientedBounds } from './geometry'
 import { zoningProperties } from '../validation'
 import { checkExistingFeatures, FEATURE_LIMITATION } from './features'
 
-export const routeScoring = text('接続距離は道路沿いの最短候補を使用。未算定なら重心から最寄り変電所までの直線距離を使用。5 km以内で受電電圧の目安に合えば良好。', 'Score the shortest available road route. If none is available, use the straight distance from the site centre to the nearest substation. Pass within 5 km when the voltage matches the receiving guide.')
+export const routeScoring = text('接続距離は道路沿いの最短候補を使用。未算定なら敷地境界から最寄り変電所までの直線距離を使用。5 km以内で受電電圧の目安に合えば良好。', 'Score the shortest available road route. If none is available, use the straight distance from the parcel boundary to the nearest substation. Pass within 5 km when the voltage matches the receiving guide.')
 export function parseVoltages(value: unknown): number[] {
   if (typeof value !== 'string' && typeof value !== 'number') return []
   const parsed = String(value).split(';').map(part => {
@@ -42,11 +42,12 @@ export function nearestAsset(origin: Feature, assets: Assets['features'], receiv
     const anchor = geometry.type === 'LineString' || geometry.type === 'MultiLineString'
       ? nearestPointOnLine(geometry, pointOnFeature(origin))
       : pointOnFeature(asset)
-    const km = distance(pointOnFeature(origin), anchor, { units: 'kilometers' })
+    const km = origin.geometry.type === 'Polygon' ? Math.min(...origin.geometry.coordinates.map(ring => pointToLineDistance(anchor,lineString(ring)))) : distance(pointOnFeature(origin), anchor, { units: 'kilometers' })
     if (!best || km < best.km) {
       const voltages = parseVoltages(asset.properties.voltage)
       const matched = receiving?.find(voltage => voltages.includes(voltage))
       best = {
+        registeredName: typeof asset.properties.name === 'string' ? asset.properties.name : null,
         id: String(asset.id ?? asset.properties.id ?? ''), name: String(asset.properties.name ?? asset.properties.ref ?? asset.id ?? asset.properties.id ?? ''),
         km, voltage: matched ?? parseVoltage(asset.properties.voltage), voltages, maxVoltage: parseVoltage(asset.properties.voltage), coordinates: anchor.geometry.coordinates,
         operator: typeof asset.properties.operator === 'string' ? asset.properties.operator : undefined,
@@ -127,8 +128,8 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const lines = all.filter(f => ['line', 'minor_line'].includes(f.properties.power ?? ''))
   const substations66 = substations.filter(f => (parseVoltage(f.properties.voltage) ?? 0) >= 66000)
   const substations154 = substations.filter(f => (parseVoltage(f.properties.voltage) ?? 0) >= 154000)
-  const nearest66 = nearestAsset(origin, substations66)
-  const nearest154 = nearestAsset(origin, substations154)
+  const nearest66 = nearestAsset(site, substations66)
+  const nearest154 = nearestAsset(site, substations154)
   const nearestDc = nearestAsset(origin, all.filter(f => isExistingDc(f, evidence.sampledAt)))
   const nearestRoad = nearestAsset(origin, all.filter(f => ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'track'].includes(String(f.properties.highway)) && f.properties.access !== 'private'))
   const count5km = substations.filter(f => distance(origin, pointOnFeature(f)) <= 5).length
@@ -144,13 +145,13 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   )
   const receiving = receivingVoltages(fit.supplyKw, power.region?.utilityArea)
   const nearestLine = nearestAsset(origin, lines, receiving)
-  const nearestSupply = nearestAsset(origin, substations, receiving)
+  const nearestSupply = nearestAsset(site, substations, receiving)
   const yard = fit.features.features.find(f => f.properties.role === 'substation')
   const yardPoint = yard && centroid(yard)
   const tapLines = lines.filter(f => f.geometry.type === 'LineString' || f.geometry.type === 'MultiLineString')
   const knownLines = tapLines.filter(f => (parseVoltage(f.properties.voltage) ?? 0) >= 66000)
   const endpoints = yardPoint ? [
-    { kind: 'substation' as const, asset: nearestAsset(yardPoint, substations66, receiving) },
+    { kind: 'substation' as const, asset: nearestAsset(site, substations66, receiving) },
     { kind: 'tap' as const, asset: nearestAsset(yardPoint, knownLines.length ? knownLines : tapLines.filter(f => parseVoltage(f.properties.voltage) === null), receiving) },
   ] : []
   const candidates = endpoints.flatMap(({ kind, asset }) => {
@@ -158,7 +159,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     const voltage = asset.maxVoltage ? `${asset.maxVoltage / 1000} kV` : null
     const label = kind === 'tap' ? text(`送電線への引き込み候補（${voltage ?? '電圧不明'}）`, `Line tap (${voltage ?? 'voltage unknown'})`)
       : text(asset.name || '変電所', asset.name || 'Substation')
-    return [{ ...gridEstimate(yardPoint.geometry.coordinates, asset.coordinates, routeAssets ?? power.assets), kind, label, candidateName: asset.name || asset.id, outsideGuide: asset.outsideGuide }]
+    return [{ ...gridEstimate(yardPoint.geometry.coordinates, asset.coordinates, routeAssets ?? power.assets), ...(kind === 'substation' ? {km:asset.km} : {}), kind, label, candidateId: asset.id, voltage:asset.maxVoltage ?? asset.voltage, candidateName: asset.name || asset.id, outsideGuide: asset.outsideGuide }]
   })
   const connection = candidates.slice().sort((a,b) => (a.roadKm ?? Infinity) - (b.roadKm ?? Infinity) || a.km - b.km)[0]
   const roadDistance = connection?.roadKm
@@ -194,12 +195,12 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     categories.push({ id, metrics, weight, score, verdict })
   }
   const assetMetric = (id: string, label: Text, asset: Nearest | null, threshold: number) => metric(
-    id, label, asset ? text(`${fmt(asset.km, 2)} km`, `${fmt(asset.km, 2)} km`) : UNKNOWN,
+    id, label, id === "substation154" && asset?.name ? text(asset.name+" · "+fmt(asset.km,2)+" km",asset.name+" · "+fmt(asset.km,2)+" km") : asset ? text(`${fmt(asset.km, 2)} km`, `${fmt(asset.km, 2)} km`) : UNKNOWN,
     !asset ? 'unknown' : asset.km <= threshold && !asset.outsideGuide ? 'pass' : 'caution',
     asset
       ? text(`${asset.name || asset.id}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000}kV` : '電圧不明'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}。利用・接続可能性は未確認。${asset.outsideGuide ? '需要電圧目安外の候補ですが除外しません。電圧・容量・接続条件は電力会社に確認。' : ''}`, `${asset.name || asset.id}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000}kV` : 'voltage unknown'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}. Usability / connectability unverified.${asset.outsideGuide ? ' Candidate outside the indicative demand-voltage guide, not excluded. Confirm voltage, capacity and connection conditions with the utility.' : ''}`)
       : power.reason ?? text('条件に合うOSM設備が収録範囲にありません。実際の不存在を示しません。', 'No matching OSM asset in the available extract; this does not prove absence.'),
-    text(`敷地重心→設備代表点の測地線距離（線は最近接点）。目安${threshold}km以下。`, `Geodesic from site centroid to asset representative point (nearest point on lines). Screening threshold ≤${threshold}km.`),
+    id.startsWith("substation") ? text("敷地境界から変電所代表点までの直線距離。","Straight-line distance from the parcel boundary to the substation representative point.") : text(`敷地重心→設備代表点の測地線距離（線は最近接点）。目安${threshold}km以下。`, `Geodesic from site centroid to asset representative point (nearest point on lines). Screening threshold ≤${threshold}km.`),
     { sourceUrl: asset?.id ? `https://www.openstreetmap.org/${asset.id}` : 'https://www.openstreetmap.org/copyright' },
   )
   const withinCoverage = power.region ? (() => {
@@ -211,10 +212,10 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     ? Math.min(nearestSupply?.km ?? Infinity, nearestLine?.km ?? Infinity)
     : nearestSpecialHv?.km ?? Infinity
   const gridUnconfirmed = supplyDistance > a.maxPowerKm
-  if (gridUnconfirmed && !landUnverified) evidenceWarnings.push({ ...text(
+  if (gridUnconfirmed && !landUnverified) evidenceWarnings.push({ ...(power.state === 'unavailable' ? power.reason ?? text('電力設備のデータを取得できませんでした。','Power data could not be retrieved.') : text(
     `近傍の${fit.supplyKw < 2000 ? '電力' : '特別高圧'}設備が${a.maxPowerKm}km以内に確認できません。電圧目安は候補の除外条件ではありません。OSMは不完全なため不存在の足切りには使わず、電力会社確認を要します。`,
     `No nearby ${fit.supplyKw < 2000 ? 'power' : 'special-HV'} asset confirmed within ${a.maxPowerKm}km. The indicative voltage guide does not exclude candidates. Incomplete OSM is not proof of absence: utility confirmation required.`,
-  ), code: 'grid-unconfirmed', category: 'power', metricId: 'route' })
+  )), code: 'grid-unconfirmed', category: 'power', metricId: 'route' })
   add('power', [
     assetMetric('substation66', text('最寄り変電所 ≥66kV', 'Nearest substation ≥66kV'), nearest66, 5),
     assetMetric('substation154', text('最寄り変電所 ≥154kV', 'Nearest substation ≥154kV'), nearest154, 10),
@@ -298,17 +299,21 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const shapeRatio = Math.min(1, areaM2 / boxArea)
   if (areaM2 < a.minAreaHa * 10000) knockouts.push({ ...text(`敷地面積が最小${a.minAreaHa}ha未満です。`, `Site area is below the ${a.minAreaHa}ha minimum.`), code: 'area', category: 'site', metricId: 'area' })
   const terrain = evidence.terrain
+  const noneMapped = power.state === 'live' && !existing.crossings.length && !existing.buildings.features.length
+  const noneMappedLabel = text('見つからず（要現地確認）', 'None found (verify on site)')
+  const lowLand = !terrain.count || (!!terrain.requested && ((terrain.noData ?? 0) + (terrain.points ?? []).filter(p => p.elevation !== null && p.elevation <= 1).length) / terrain.requested >= .9)
+  if (lowLand) evidenceWarnings.push({ ...text('標高データなし/低地 — 現況確認', 'Missing elevation or low land — check on site'), code: 'low-land', category: 'site' })
   add('site', [
     metric('existingFeatures', text('敷地内の既存道路・建物等', 'Existing features inside parcel'),
       existing.state === 'unknown' ? text('不明 — 航空写真・現地で確認', 'Unknown — check aerial photo / on site')
-        : text(`道路等 ${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m · 建物${existing.buildings.features.length}件 / ${existing.buildingAreaM2.toFixed(0)}m²`,
+        : noneMapped ? noneMappedLabel : text(`道路等 ${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m · 建物${existing.buildings.features.length}件 / ${existing.buildingAreaM2.toFixed(0)}m²`,
           `Crossings ${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m · ${existing.buildings.features.length} buildings / ${existing.buildingAreaM2.toFixed(0)}m²`),
-      existing.state === 'unknown' ? 'unknown' : existing.crossings.length || existing.buildings.features.length ? 'caution' : 'pass',
-      text(`${existing.reason?.ja ?? ''}${existing.crossings.length ? '既存道路・鉄道・水路が敷地を横断 — 廃止・移設には管理者との協議が必要、現地確認。' : ''}${existing.buildings.features.length ? '既存建物 — 取得・解体が必要。' : ''}コリドー控除${existing.corridorAreaM2.toFixed(0)}m²。${existing.crossings.map(f => `${f.class}: ${f.lengthM.toFixed(0)}m / 仮定幅${f.widthM}m`).join('、')}。${FEATURE_LIMITATION.ja}`,
+      existing.state === 'unknown' || noneMapped ? 'unknown' : existing.crossings.length || existing.buildings.features.length ? 'caution' : 'pass',
+      existing.state === 'unknown' ? text('敷地内の道路・建物は未確認。仮の容量です。', 'Roads and buildings on site were not checked. Capacity is provisional.') : text(`${existing.reason?.ja ?? ''}${existing.crossings.length ? '既存道路・鉄道・水路が敷地を横断 — 廃止・移設には管理者との協議が必要、現地確認。' : ''}${existing.buildings.features.length ? '既存建物 — 取得・解体が必要。' : ''}コリドー控除${existing.corridorAreaM2.toFixed(0)}m²。${existing.crossings.map(f => `${f.class}: ${f.lengthM.toFixed(0)}m / 仮定幅${f.widthM}m`).join('、')}。${FEATURE_LIMITATION.ja}`,
         `${existing.reason?.en ?? ''}${existing.crossings.length ? 'Existing road / railway / waterway crosses the site — closure or relocation needs the administrator; confirm on site. ' : ''}${existing.buildings.features.length ? 'Existing buildings — acquisition / demolition required. ' : ''}Corridor subtraction ${existing.corridorAreaM2.toFixed(0)}m². ${existing.crossings.map(f => `${f.class}: ${f.lengthM.toFixed(0)}m / assumed width ${f.widthM}m`).join('; ')}. ${FEATURE_LIMITATION.en}`),
       text('OSM線を敷地でクリップして測地線長を集計。クラス別仮定幅をバッファして差集合（分断はMultiPolygonとして維持）。建物の交差面積も配置から除外。未取得はゼロとしません。', 'Clip OSM lines to parcel and sum geodesic length. Buffer stated class widths and subtract, retaining split MultiPolygon components. Intersecting building footprints excluded from fit too. Unavailable is never zero.'),
-      { source: text('OpenStreetMap / Overpass 現況抽出', 'OpenStreetMap / Overpass existing-feature extract'), sourceUrl: 'https://www.openstreetmap.org/copyright', retrievedAt: power.retrievedAt,
-        confidence: existing.state === 'known' ? 'estimated' : 'unknown', reportValue: existing.state === 'unknown' ? text('現況不明 — 航空写真・現地確認', 'Existing features unknown — aerial / site check') : text(`横断${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m、建物${existing.buildings.features.length}件 / ${existing.buildingAreaM2.toFixed(0)}m²。管理者・取得/解体確認、OSM網羅性未保証。`, `${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m crossings, ${existing.buildings.features.length} buildings / ${existing.buildingAreaM2.toFixed(0)}m². Administrator / acquisition / demolition checks; incomplete OSM.`) }),
+      { source: text('OpenStreetMap / Overpass 現況抽出', 'OpenStreetMap / Overpass existing-feature extract'), sourceUrl: 'https://www.openstreetmap.org/copyright', retrievedAt: existing.state === 'unknown' ? '' : power.retrievedAt,
+        confidence: existing.state === 'known' ? 'estimated' : 'unknown', reportValue: noneMapped ? noneMappedLabel : existing.state === 'unknown' ? text('現況不明 — 航空写真・現地確認', 'Existing features unknown — aerial / site check') : text(`横断${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m、建物${existing.buildings.features.length}件 / ${existing.buildingAreaM2.toFixed(0)}m²。管理者・取得/解体確認、OSM網羅性未保証。`, `${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m crossings, ${existing.buildings.features.length} buildings / ${existing.buildingAreaM2.toFixed(0)}m². Administrator / acquisition / demolition checks; incomplete OSM.`) }),
     metric('landValidity', text('陸地・水域の確認', 'Land / water validity'),
       landUnverified ? (terrain.noData ?? 0) > 0 ? text('公式DEM no-data · 陸地未確認', 'Official DEM no-data · land unverified') : text('取得失敗・地形不明', 'Request failed / terrain unknown') : terrain.count ? text('標高データあり（現況確認要）', 'Elevation sampled (verify site conditions)') : UNKNOWN,
       landUnverified || !terrain.count ? 'unknown' : 'pass',
@@ -340,7 +345,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     `住居専用系の重複${fmt(zoning.residentialFraction * 100, 2)}%（既知区域内${fmt(zoning.residentialKnownFraction * 100, 2)}%、既知敷地${fmt(zoning.knownFraction * 100, 2)}%）。${ZONING_POLICY.ja}`,
     `Exclusive-residential overlap ${fmt(zoning.residentialFraction * 100, 2)}% (${fmt(zoning.residentialKnownFraction * 100, 2)}% of known zoning; coverage ${fmt(zoning.knownFraction * 100, 2)}%). ${ZONING_POLICY.en}`,
   ), summary: text('住居専用系の部分重複：足切りせず条件つき。自治体に過半用途地域ルールの適用を確認。', 'Partial residential overlap: Conditional, not rejected. Confirm majority-zone rule with the municipality.'), code: 'residential', category: 'regulation', metricId: 'zoning' })
-  if (zoning.knownFraction < .999) evidenceWarnings.push({ ...text(`用途地域は${zoningStatus.ja}（不明${fmt((1 - zoning.knownFraction) * 100, 2)}%）。自治体で用途・建蔽率・容積率を確認。`, `Zoning ${zoningStatus.en.toLowerCase()} (${fmt((1 - zoning.knownFraction) * 100, 2)}% unknown). Confirm designation, coverage and FAR with municipality.`), code: 'zoning-unknown', category: 'regulation', metricId: 'zoning' })
+  if (zoning.knownFraction < .999) evidenceWarnings.push({ ...(zoning.knownFraction === 0 ? text('用途地域は不明です（収録データなし）。','Zoning is unknown (no mapped coverage).') : text(`用途地域は${zoningStatus.ja}（不明${fmt((1 - zoning.knownFraction) * 100, 2)}%）。自治体で用途・建蔽率・容積率を確認。`, `Zoning ${zoningStatus.en.toLowerCase()} (${fmt((1 - zoning.knownFraction) * 100, 2)}% unknown). Confirm designation, coverage and FAR with municipality.`)), code: 'zoning-unknown', category: 'regulation', metricId: 'zoning' })
   add('regulation', [
     metric('zoning', text('用途地域', 'Zoning'), text(`${zoningStatus.ja} · ${zoning.codes.length ? zoning.names.ja : UNKNOWN.ja} · ${zoningCoverage.ja}`, `${zoningStatus.en} · ${zoning.codes.length ? zoning.names.en : UNKNOWN.en} · ${zoningCoverage.en}`),
       zoningVerdict,
@@ -383,7 +388,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     text('農業委員会で現況・登記・農地法の許可/届出を確認。OSMの未収録は農地なしの証明ではありません。', 'Confirm current / registered status and Agricultural Land Act permit / notification with the agricultural committee. Missing OSM tags do not prove absence.'),
     text('OSM landuse=farmland/farm/orchardと敷地の正の交差。法的農地台帳ではない。採点対象外。', 'Positive parcel overlap with OSM landuse=farmland/farm/orchard. Not a legal farmland register; unscored.'), { scored: false }))
   categories.find(c => c.id === 'site')!.metrics.push(metric('earthwork', text('造成許可の可能性', 'Earthwork permit likelihood'),
-    platformAdverse ? text(mountainous ? '山地・急傾斜：造成許可の可能性あり' : '造成許可の可能性あり：窓口確認', mountainous ? 'Mountainous / steep terrain: earthwork permit may apply' : 'Earthwork permit may apply: confirm with office') : text('地形の閾値未満。許可要否は未確認', 'Below terrain screening threshold; permit applicability unconfirmed'),
+    landUnverified ? text('標高データ不足', 'No usable terrain data') : platformAdverse ? text(mountainous ? '山地・急傾斜：造成許可の可能性あり' : '造成許可の可能性あり：窓口確認', mountainous ? 'Mountainous / steep terrain: earthwork permit may apply' : 'Earthwork permit may apply: confirm with office') : text('地形の閾値未満。許可要否は未確認', 'Below terrain screening threshold; permit applicability unconfirmed'),
     platformAdverse ? 'caution' : 'unknown',
     text('盛土規制法の適用は造成計画・区域で確認。DEM高低差を切土/盛土の高さとみなしません。', 'Confirm embankment-law applicability from works plan and regulated area. DEM relief is not cut / fill height.'),
     text(`スクリーニング仮定：傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM}m。法定閾値ではない。採点対象外。`, `Screening assumption: slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM}m, not a statutory threshold; unscored.`),
@@ -403,7 +408,9 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     `Insufficient hazard evidence: any of the six layers is unassessed or ≥${SCREENING.criticalHazardUnknownFraction * 100}% unknown. This could hide material overlap; Conditional, never offset by averaging other layers.`,
   ), summary: text(`災害の根拠不足：各層の未評価・不明≥${SCREENING.criticalHazardUnknownFraction * 100}%は条件つき。他層の平均で相殺しません。`, `Insufficient hazard evidence: any layer unassessed / ≥${SCREENING.criticalHazardUnknownFraction * 100}% unknown is Conditional; no cross-layer offset.`), code: 'hazards-insufficient', category: 'hazards', metricId: 'flood' })
   const verdict: Verdict = knockouts.length || score < 50 ? 'fail' : score >= 70 && adverseCount < 3 && !categories.some(c => c.verdict === 'fail') && completeness >= 50 && !insufficientHazards && !gridUnconfirmed && !landUnverified && !platformAdverse && !inundationConstraint && !residentialReview && fit.itMw > 0 && !evidence.pending?.length ? 'pass' : 'caution'
-  return { candidates, gridEstimate: connection, residentialOverlap: zoning.codes.some(code => code <= 7 || code === 13), score, verdict, completeness, hazardCompleteness, evidenceWarnings, knockouts, categories, fit, nearest66, nearest154, nearestLine, nearestSupply, nearestDc, nearestRoad: power.roadsUnknown ? null : nearestRoad, existing, areaM2, evaluatedAt: evidence.sampledAt, farmland, earthworkLikely: platformAdverse, mountainous }
+  const nearestTower = nearestAsset(origin, all.filter(f => f.properties.power === 'tower' && f.geometry.type === 'Point'))
+  return { powerFailed: !!power.failure, gsiRetrievedAt:power.gsiRetrievedAt, gsiLineKm: power.gsiLineKm, gsiFailed: power.gsiFailed, nearestTower, zoningLimits: { coverage: zoning.coverage, far: zoning.far }, farmlandChecked: power.state !== 'unavailable' && !power.featuresUnknown,
+    candidates, gridEstimate: connection, residentialOverlap: zoning.codes.some(code => code <= 7 || code === 13), score, verdict, completeness, hazardCompleteness, evidenceWarnings, knockouts, categories, fit, nearest66, nearest154, nearestLine, nearestSupply, nearestDc, nearestRoad: power.roadsUnknown ? null : nearestRoad, existing, areaM2, evaluatedAt: evidence.sampledAt, farmland, earthworkLikely: platformAdverse, mountainous }
 }
 
 export const SCORING_EXPLANATION = text(

@@ -1,3 +1,4 @@
+import { Feedback } from '../backend/launcher'
 import { Component, useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Lang } from '../types'
@@ -80,11 +81,11 @@ export function Modal({ title, children, onClose, lang, className = '', initialF
     const dialog = ref.current
     const previous = document.activeElement
     dialog?.showModal()
-    if (initialFocus) dialog?.querySelector<HTMLElement>(initialFocus)?.focus()
+    dialog?.querySelector<HTMLElement>(initialFocus ?? '.dialog-heading h2')?.focus()
     return () => { dialog?.close(); if (previous instanceof HTMLElement) previous.focus() }
   }, [initialFocus])
   return <dialog ref={ref} className={`dialog ${className}`} onCancel={event => { event.preventDefault(); onClose?.() }} aria-label={title}>
-    <div className="dialog-heading no-print"><h2>{title}</h2>{onClose && <button className="icon-button" aria-label={tr('close', lang)} onClick={onClose}><Icon name="close" /></button>}</div>
+    <div className="dialog-heading no-print"><h2 tabIndex={-1}>{title}</h2>{!className.includes('report-dialog') && <Feedback inline lang={lang} />}{onClose && <button className="icon-button" aria-label={tr('close', lang)} onClick={onClose}><Icon name="close" /></button>}</div>
     {children}
   </dialog>
 }

@@ -1,5 +1,11 @@
+import { useMunicipalData } from './useMunicipalData'
+import { generateInquiries, municipalOfficeIds, officialOfficeName } from '../engine/inquiries'
+import { Feedback } from '../backend/launcher'
+import { recordUsage } from '../backend/client'
+import { AccountHeader } from '../backend/account'
+import { targetMiss, capacityNote } from '../engine/project'
 import { UTILITIES } from '../data/utilitySources'
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { area } from '@turf/turf'
 import { DEFAULTS, FACILITY_MIN_HA } from '../config'
 import { collectEvidence, REGIONS, samplePolygon, SAMPLES } from '../data'
@@ -11,12 +17,19 @@ import type { OceanInfo } from '../engine/ocean'
 import { agentApiStatus, interpretWithAgentApi, researchAnswer, researchItem, researchPlan } from '../engine/agentApi'
 import { validateAnswer, validateItem, validatePlan } from '../../shared/agent-research'
 import type { Check, Inquiry, ItemFinding, ResearchAnswer, ResearchItem, ResearchPlan } from '../../shared/agent-research'
-import recordedExamples from '../data/agent-examples.json'
+import examplesUrl from '../data/agent-examples.json?url'
 import type { Assumptions, Evaluation, Evidence, Lang, Nearest, Sample, Text, Verdict } from '../types'
 import { text } from '../types'
 import { PikaAvatar } from './PikaAvatar'
 import { SiteBackdrop } from './SiteBackdrop'
 import '../agent.css'
+
+const officeRoles: [string,RegExp][] = [
+  ['fire',/消防|fire department/i], ['planning',/都市計画|city planning|zoning/i],
+  ['hazards',/防災|disaster/i], ['farmland',/農業|farmland/i],
+  ['building',/建築|building control/i], ['water',/水道|water utility/i],
+  ['utility',/電力|power grid|electric utility/i],
+]
 
 type Phase = 'idle' | 'running' | 'done' | 'error'
 type SiteKind = 'land' | 'ocean'
@@ -25,7 +38,7 @@ type AgentKey = 'grid' | 'hazard' | 'land' | 'outreach'
 /** One line of the run card. `item` points into the research items. */
 type Step = { id: string; agent: AgentKey | null; running: string; done: string; item?: number }
 type StepState = 'todo' | 'active' | 'done'
-type Outcome = { evaluation: Evaluation & { ocean?: OceanInfo }; evidence: Evidence; sample: Sample; assumptions: Assumptions }
+type Outcome = { evaluation: Evaluation & { ocean?: OceanInfo }; evidence: {power:Pick<Evidence["power"],"region">}; sample: Sample; assumptions: Assumptions }
 
 const AGENTS: { key: AgentKey; name: Text; x: number; y: number }[] = [
   { key: 'grid', name: text('電力', 'Grid'), x: 46, y: 34 },
@@ -37,11 +50,11 @@ const CHECK_AGENT: Record<Check, AgentKey> = { grid: 'grid', hazards: 'hazard', 
 /** Which evidence stage of the engine settles a check (land); everything else waits for the full evaluation. */
 const CHECK_STAGE: Partial<Record<Check, string>> = { grid: 'power', hazards: 'hazards', terrain: 'site', zoning: 'regulation' }
 const REGION_WORDS: [string, RegExp][] = [
-  ['ishikari', /hokkaido|ishikari|sapporo|北海道|石狩|札幌/i],
-  ['inzai', /chiba|inzai|shiroi|千葉|印西|白井/i],
-  ['tama', /tokyo|tama|sagamihara|東京|多摩|相模原/i],
-  ['osaka', /osaka|ibaraki|keihanna|kyoto|大阪|茨木|京阪奈|京都/i],
-  ['kitakyushu', /kyushu|fukuoka|kitakyushu|九州|福岡|北九州/i],
+  ['ishikari', /\b(?:hokkaido|ishikari|sapporo)\b|北海道|石狩|札幌|홋카이도|이시카리|삿포로/i],
+  ['inzai', /\b(?:chiba|inzai|shiroi)\b|千葉|印西|白井|지바|치바|인자이|시로이/i],
+  ['tama', /\b(?:tokyo|tama|sagamihara)\b|東京|多摩|相模原|도쿄|타마|사가미하라/i],
+  ['osaka', /\b(?:osaka|ibaraki|keihanna|kyoto)\b|大阪|茨木|京阪奈|京都|오사카|이바라키|교토/i],
+  ['kitakyushu', /\b(?:kyushu|fukuoka|kitakyushu|hibikinada)\b|九州|福岡|北九州|響灘|규슈|후쿠오카|기타큐슈/i],
 ]
 /** Sea, offshore or underwater, but not 北海道, 海外 (abroad) or a seaside plot on land (海岸, 海沿い, 海辺). */
 const OCEAN_WORDS = /(?<!北)海(?!道|外|岸|沿|辺|老)|洋上|offshore|underwater|subsea|seabed|floating|\bocean\b|\bat sea\b|바다|해상|해저/i
@@ -50,29 +63,50 @@ const SUGGESTIONS: Text[] = [
   text('千葉の印西付近でコンテナ型データセンター', 'A container data center near Inzai, Chiba'),
   text('大阪近郊に30MWのAIデータセンター', 'A 30 MW AI data center near Osaka'),
 ]
+const hazardPass = text('公表想定区域外（自治体で要確認）','Outside published hazard zones (confirm with municipality)')
 const VERDICT: Record<Verdict, Text> = { pass: text('問題なし', 'Clear'), caution: text('要確認', 'Check'), fail: text('懸念あり', 'Issue'), unknown: text('不明', 'Unknown') }
+function categoryVerdict(id: string, verdict: Verdict = 'unknown') {
+  return id === 'hazards' && verdict === 'pass' ? hazardPass : VERDICT[verdict]
+}
 const STATUS_LABEL: Record<ResearchAnswer['findings'][number]['status'], Text> = { answered: text('分かった', 'Answered'), partial: text('一部', 'Partial'), open: text('要問い合わせ', 'Ask an office') }
 const OCEAN_SAMPLE = SAMPLES.find(sample => sample.kind === 'ocean')
 /** Real research-agent runs recorded by scripts/record-agent-examples.mjs, replayed at once for the example questions. */
 type Replay = { plan: ResearchPlan; findings: (ItemFinding | null)[]; answer: ResearchAnswer; recordedAt: string }
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[\s、。,.!?！？「」"'()（）]/g, '')
-const EXAMPLES: (Replay & { key: string })[] = (recordedExamples as unknown[]).flatMap(raw => {
-  const entry = raw as { prompt?: unknown; recordedAt?: unknown; plan?: unknown; findings?: unknown; answer?: unknown }
-  const plan = validatePlan(entry.plan)
-  const answer = plan ? validateAnswer(entry.answer, plan.items.length) : null
-  if (!plan || !answer || typeof entry.prompt !== 'string' || typeof entry.recordedAt !== 'string' || !Array.isArray(entry.findings)) return []
-  const findings = plan.items.map((_, index) => validateItem((entry.findings as unknown[])[index]))
-  return [{ key: normalize(entry.prompt), plan, findings, answer, recordedAt: entry.recordedAt }]
-})
+function parseExamples(value: unknown): (Replay & {key:string})[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap(raw => {
+    const entry = raw as { prompt?: unknown; recordedAt?: unknown; plan?: unknown; findings?: unknown; answer?: unknown }
+    const plan = validatePlan(entry.plan)
+    const answer = plan ? validateAnswer(entry.answer, plan.items.length) : null
+    if (!plan || !answer || typeof entry.prompt !== 'string' || typeof entry.recordedAt !== 'string' || !Array.isArray(entry.findings)) return []
+    const findings = plan.items.map((_, index) => validateItem((entry.findings as unknown[])[index]))
+    return [{ key: normalize(entry.prompt), plan, findings, answer, recordedAt: entry.recordedAt }]
+  })
+}
+let exampleCache: ReturnType<typeof parseExamples> | undefined
 /** The recorded run for a question typed exactly like an example (spacing and punctuation ignored); never while recording. */
-function exampleFor(prompt: string): Replay | null {
+async function exampleFor(prompt: string,signal:AbortSignal): Promise<Replay | null> {
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('record')) return null
-  return EXAMPLES.find(example => example.key === normalize(prompt)) ?? null
+  if (!exampleCache) {
+    try {
+      const response = await fetch(examplesUrl,{signal})
+      if (!response.ok) return null
+      exampleCache = parseExamples(await response.json())
+    } catch { return null }
+  }
+  return exampleCache.find(example => example.key === normalize(prompt)) ?? null
 }
 const THEME_KEY = 'pikasite:agent-theme:v1'
 type Theme = 'light' | 'dark'
 const readTheme = (): Theme => { try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light' } catch { return 'light' } }
 const CATEGORY_NAMES: Record<string, Text> = { power: text('電力', 'grid'), hazards: text('災害リスク', 'hazards'), site: text('地形・敷地', 'terrain'), regulation: text('用途地域', 'zoning'), surroundings: text('周辺環境', 'surroundings'), connectivity: text('通信', 'connectivity') }
+
+export function requestedPlace(prompt: string) {
+  return prompt.match(/^(.+?)(?:で(?=\s*[0-9０-９])|で探|を探|で検索|の(?:海底|候補地|土地|データセンター))/)?.[1]
+    || prompt.match(/\b(?:near|in)\s+(.+?)[.!?]*$/i)?.[1]
+    || prompt
+}
 
 export function parseRequest(prompt: string): Request {
   const number = (pattern: RegExp) => { const m = prompt.replace(/,/g, '').match(pattern); return m ? Number(m[1]) : null }
@@ -83,9 +117,12 @@ export function parseRequest(prompt: string): Request {
     ?? ((v => v === null ? null : v / 1000)(number(/(\d+(?:\.\d+)?)\s*kw/i)))
   const ocean = OCEAN_WORDS.test(prompt) && !!OCEAN_SAMPLE
   const hit = REGION_WORDS.find(([, pattern]) => pattern.test(prompt))
+  // A named coast must match the bundled sea area. Only a place-free sea request can use the generic demo.
+  const seaOnly = /^(?:(?:an?\s+)?(?:underwater|offshore|subsea|floating|seabed)\s+(?:data\s*cent(?:er|re)|site)|(?:海|海上|海底|洋上)(?:に|で|の)?(?:[0-9.]+\s*MWの?)?(?:データセンター)?(?:を?建てたい(?:です)?)?)[。.!！?？\s]*$/i.test(prompt.trim())
+  const region = ocean ? hit?.[0] === 'kitakyushu' || seaOnly ? 'kitakyushu' : '' : hit?.[0] ?? ''
   return {
     prompt, mw: mw && mw > 0 ? Math.min(500, Math.round(mw * 10) / 10) : DEFAULTS.targetMw, mwStated: !!mw && mw > 0,
-    region: ocean ? 'kitakyushu' : hit?.[0] ?? 'ishikari', matched: ocean || !!hit,
+    region, matched: !!region,
     facilityType: /container|modular|コンテナ|モジュール/i.test(prompt) ? 'container' : /small|小規模/i.test(prompt) ? 'small' : 'campus',
     siteKind: ocean ? 'ocean' : 'land', note: null,
   }
@@ -118,7 +155,7 @@ const oceanMw = (ocean: OceanInfo) => ocean.pods * ocean.podKw / 1000
 /** What PikaSite's own engine found for one check, as a short line. */
 function engineLine(check: Check, outcome: Outcome, lang: Lang): string {
   const { evaluation } = outcome
-  const verdict = (id: string) => VERDICT[evaluation.categories.find(c => c.id === id)?.verdict ?? 'unknown'][lang]
+  const verdict = (id: string) => categoryVerdict(id, evaluation.categories.find(c => c.id === id)?.verdict)[lang]
   const ocean = evaluation.ocean
   switch (check) {
     case 'grid': {
@@ -164,22 +201,50 @@ async function runEngine(sample: Sample, assumptions: Assumptions, kind: SiteKin
   return { evidence, evaluation: evaluate(polygon, assumptions, evidence) as Evaluation & { ocean?: OceanInfo } }
 }
 
+type ConversationSnapshot = {
+  phase: Phase
+  request: Request | null
+  steps: Step[]
+  states: Record<string, StepState>
+  metas: Record<string, string>
+  items: ResearchItem[]
+  plan: ResearchPlan | null
+  findings: Record<number, ItemFinding | null>
+  answer: ResearchAnswer | null
+  aiNote: string | null
+  unlisted: string[]
+  result: Outcome | null
+  error: boolean
+  clock: number
+}
+
 export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; onOpenSite: (sample: Sample, assumptions: Assumptions) => void; onSkip: () => void; onLang: () => void }) {
-  const [phase, setPhase] = useState<Phase>('idle')
+  const [restored] = useState<Partial<ConversationSnapshot> | null>(() => {
+    try { return JSON.parse(sessionStorage.getItem('pika:agent-conversation') || 'null') }
+    catch { return null }
+  })
+  const interrupted = restored?.phase === 'running'
+  const [phase, setPhase] = useState<Phase>(interrupted ? restored.result ? 'done' : 'error' : restored?.phase ?? 'idle')
   const [input, setInput] = useState('')
-  const [request, setRequest] = useState<Request | null>(null)
-  const [steps, setSteps] = useState<Step[]>([])
-  const [states, setStates] = useState<Record<string, StepState>>({})
-  const [metas, setMetas] = useState<Record<string, string>>({})
-  const [items, setItems] = useState<ResearchItem[]>([])
-  const [plan, setPlan] = useState<ResearchPlan | null>(null)
-  const [findings, setFindings] = useState<Record<number, ItemFinding | null>>({})
-  const [answer, setAnswer] = useState<ResearchAnswer | null>(null)
-  const [aiNote, setAiNote] = useState<string | null>(null)
+  const [request, setRequest] = useState<Request | null>(restored?.request ?? null)
+  const [steps, setSteps] = useState<Step[]>(restored?.steps ?? [])
+  const [states, setStates] = useState<Record<string, StepState>>(restored?.states ?? {})
+  const [metas, setMetas] = useState<Record<string, string>>(restored?.metas ?? {})
+  const [items, setItems] = useState<ResearchItem[]>(restored?.items ?? [])
+  const [plan, setPlan] = useState<ResearchPlan | null>(restored?.plan ?? null)
+  const [findings, setFindings] = useState<Record<number, ItemFinding | null>>(restored?.findings ?? {})
+  const [answer, setAnswer] = useState<ResearchAnswer | null>(restored?.answer ?? null)
+  const [aiNote, setAiNote] = useState<string | null>(restored?.aiNote ?? null)
   const [theme, setTheme] = useState<Theme>(readTheme)
-  const [result, setResult] = useState<Outcome | null>(null)
-  const [error, setError] = useState(false)
-  const [clock, setClock] = useState(0)
+  const [unlisted, setUnlisted] = useState<string[]>(restored?.unlisted ?? [])
+  const [result, setResult] = useState<Outcome | null>(restored?.result ?? null)
+  const [error, setError] = useState(interrupted && !restored.result || (restored?.error ?? false))
+  const [clock, setClock] = useState(restored?.clock ?? 0)
+  const snapshotClock = useEffectEvent(() => clock)
+  useEffect(() => {
+    try { sessionStorage.setItem('pika:agent-conversation', JSON.stringify({phase, request, steps, states, metas, items, plan, findings, answer, aiNote, unlisted, result, error, clock:snapshotClock()})) }
+    catch { /* Storage may be unavailable. The conversation remains on screen. */ }
+  }, [phase, request, steps, states, metas, items, plan, findings, answer, aiNote, unlisted, result, error])
   const run = useRef(0)
   const activeRun = useRef<AbortController | null>(null)
   const started = useRef(0)
@@ -193,18 +258,21 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
     const timer = setInterval(() => setClock(performance.now() - started.current), 100)
     return () => clearInterval(timer)
   }, [phase])
-  useEffect(() => { thread.current?.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [states, phase, result, answer])
+  useEffect(() => { thread.current?.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [states, phase, result, answer, unlisted])
 
   const start = async (prompt: string) => {
     const trimmed = prompt.trim()
     if (!trimmed) return
+    setInput('')
+    let parsed = parseRequest(trimmed)
+    if (!parsed.matched) { setUnlisted(previous => [...previous, trimmed]); return }
+    setUnlisted([])
     activeRun.current?.abort()
     const id = ++run.current
     const live = () => id === run.current
     const abort = new AbortController()
     activeRun.current = abort
     const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(240_000)])
-    let parsed = parseRequest(trimmed)
     const read: Step = { id: 'read', agent: null, running: ja ? '質問を読んでいます…' : 'Reading your question…', done: ja ? '依頼を読み取りました' : 'Read your request' }
     setRequest(parsed); setInput(''); setPhase('running'); setSteps([read]); setStates({ read: 'active' }); setMetas({}); setItems([]); setPlan(null); setFindings({}); setAnswer(null); setAiNote(null); setResult(null); setError(false)
     started.current = performance.now()
@@ -212,7 +280,8 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
     const meta = (stepId: string, value: string) => { if (live()) setMetas(previous => ({ ...previous, [stepId]: value })) }
 
     // 1. Understand the question: the research agent's plan, else the team's interpreter, else the rules.
-    const replay = exampleFor(trimmed)
+    const replay = await exampleFor(trimmed,signal)
+    if (!live()) return
     const status = replay ? null : await agentApiStatus(signal)
     if (status && !status.enabled && status.reason === 'missing_key' && live()) setAiNote(ja ? 'AIは未接続です。~/.config/pikasite/openai.env に OPENAI_API_KEY を書いてサーバーを再起動すると、AIが質問ごとに調べて答えます。' : 'The AI is not connected. Put OPENAI_API_KEY in ~/.config/pikasite/openai.env and restart the server to have the AI research and answer each question.')
     const begin = performance.now()
@@ -228,13 +297,13 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
         const requestedSample = selected?.type === 'sample' ? SAMPLES.find(sample => sample.id === selected.id) : undefined
         const interpretedRegion = screen?.type === 'screen' ? screen.region : region?.type === 'region' ? region.id : requestedSample?.region
         if (interpretedRegion) parsed = { ...parsed, region: interpretedRegion, matched: true, siteKind: requestedSample?.kind === 'ocean' ? 'ocean' : parsed.siteKind }
-        if (screen?.type === 'screen' && screen.mw) parsed = { ...parsed, mw: screen.mw, mwStated: true }
+        if (!parsed.mwStated && screen?.type === 'screen' && screen.mw) parsed = { ...parsed, mw: screen.mw, mwStated: true }
         if (live()) setAiNote(ja ? 'すみません、AIで質問を読み取れなかったため、決まった項目で調べました。' : 'Sorry, the AI couldn\'t read the question, so PikaSite checked its standard items.')
       }
     }
     if (!live()) return
     if (planned) {
-      parsed = { ...parsed, siteKind: planned.siteKind, region: planned.region ?? parsed.region, matched: !!planned.region || parsed.matched, mw: planned.mw ?? parsed.mw, mwStated: planned.mw !== null || parsed.mwStated, facilityType: planned.facility ?? parsed.facilityType, note: planned.regionNote }
+      parsed = { ...parsed, siteKind: planned.siteKind, region: planned.region ?? parsed.region, matched: !!planned.region || parsed.matched, mw: parsed.mwStated ? parsed.mw : planned.mw ?? parsed.mw, mwStated: planned.mw !== null || parsed.mwStated, facilityType: planned.facility ?? parsed.facilityType, note: planned.regionNote }
       setPlan(planned)
     }
     if (parsed.siteKind === 'ocean' && !OCEAN_SAMPLE) parsed = { ...parsed, siteKind: 'land' }
@@ -248,8 +317,9 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
     mark('read', 'done')
 
     // 2. Pick the site and lay out the run card.
-    const sample = parsed.siteKind === 'ocean' ? OCEAN_SAMPLE! : SAMPLES.find(s => s.region === parsed.region && s.kind !== 'ocean') ?? SAMPLES[0]
-    const assumptions = { ...DEFAULTS, targetMw: parsed.mw, facilityType: parsed.facilityType, minAreaHa: FACILITY_MIN_HA[parsed.facilityType] }
+    const sample = parsed.siteKind === 'ocean' ? OCEAN_SAMPLE! : SAMPLES.find(s => s.region === parsed.region && s.kind !== 'ocean')
+    if (!sample) { setUnlisted(previous => [...previous, trimmed]); setInput(''); setPhase('idle'); return }
+    const assumptions = { ...DEFAULTS, targetMw: parsed.mw, targetStated: parsed.mwStated, facilityType: parsed.facilityType, minAreaHa: FACILITY_MIN_HA[parsed.facilityType] }
     const ai = !!planned
     const all: Step[] = [
       read,
@@ -275,7 +345,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
     let outcome: Outcome | null = null
     let failed = false
     const engine = runEngine(sample, assumptions, parsed.siteKind, stage => stages.add(stage), signal)
-      .then(({ evidence, evaluation }) => { outcome = { evaluation, evidence, sample, assumptions }; stages.add('eval') })
+      .then(({ evidence, evaluation }) => { outcome = { evaluation, evidence:{power:{region:evidence.power.region}}, sample, assumptions }; stages.add('eval') })
       .catch(() => { failed = true })
     const found: Record<number, ItemFinding | null> = {}
     const search = (item: ResearchItem, index: number) => replay ? wait(500 + index * 350).then(() => replay.findings[index] ?? null) : researchItem(trimmed, planned!, item, signal)
@@ -331,6 +401,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
       return
     }
     const done: Outcome = outcome
+    void recordUsage('evaluate', done.sample.id)
     setResult(done)
 
     // 4. Answer the question from the evaluation and the findings.
@@ -356,10 +427,22 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
     if (!live()) return
     setPhase('done'); setClock(performance.now() - started.current)
   }
-  const reset = () => { activeRun.current?.abort(); run.current++; setPhase('idle'); setRequest(null); setResult(null); setSteps([]); setStates({}); setAnswer(null); setPlan(null) }
+  const reset = () => { setUnlisted([]); activeRun.current?.abort(); run.current++; setPhase('idle'); setRequest(null); setResult(null); setSteps([]); setStates({}); setAnswer(null); setPlan(null) }
 
   const evaluation = result?.evaluation
   const ocean = evaluation?.ocean
+  const sample = result?.sample
+  const officeSite = useMemo(()=>sample ? {id:sample.id,name:text(sample.ja,sample.en),location:text(sample.locationJa,sample.locationEn),polygon:samplePolygon(sample)} : null,[sample])
+  const municipal = useMunicipalData(officeSite)
+  const localItems = useMemo(()=>officeSite && result && municipal.data ? generateInquiries(officeSite,result.evaluation,result.assumptions,municipal.data) : [],[officeSite,result,municipal.data])
+  const officeName = (key:string,fallback?:Text) => {
+    const id = key === 'zoning' ? 'planning' : key === 'power' ? 'utility' : key
+    const match = localItems.find(i=>i.id === id)
+    if (match) return match.office[lang]
+    const officialId = municipalOfficeIds[id as keyof typeof municipalOfficeIds]
+    const official = officialId && municipal.data?.offices.find(o=>o.id === officialId)
+    return official && fallback ? officialOfficeName(official,fallback)[lang] : undefined
+  }
   const aiInquiries = answer?.inquiries.length ? answer.inquiries : null
   const asks = result && !aiInquiries ? (request?.siteKind === 'ocean' ? oceanOutreach() : outreach(result.evaluation, result.evidence, result.assumptions)) : []
   const region = REGIONS.find(r => r.id === request?.region)
@@ -373,11 +456,16 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
   const fallbackAnswer = result && evaluation ? ruleAnswer(result, request!, lang) : ''
 
   const toggleTheme = () => setTheme(previous => { const next = previous === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(THEME_KEY, next) } catch { /* per-viewer convenience only */ } return next })
+  const replies = unlisted.map((prompt, index) => {
+    const place = requestedPlace(prompt)
+    return <div key={index}><p className="agent-bubble">{prompt}</p><p className="agent-say">{text(`${place}はまだ収録していません。地図で区画を描くか、ファイルを読み込むと評価できます。`, `${place} is outside the sample areas. Draw or import a parcel on the map to evaluate it.`)[lang]}</p><button className="agent-primary" onClick={onSkip}>{text('地図を開く','Open map')[lang]}</button></div>
+  })
   return <div className={`agent-home agent-${phase} theme-${theme}`} data-testid="agent-home">
+    <Feedback page="map" lang={lang} siteName={result?.sample[lang]} position={result?.sample.center} />
     <SiteBackdrop quiet={phase !== 'idle'} />
     <header className="agent-top">
       <a className="agent-brand" href={import.meta.env.BASE_URL}><PikaAvatar />PikaSite</a>
-      <div className="agent-top-actions">
+      <div className="agent-top-actions"><AccountHeader lang={lang} />
         {phase !== 'idle' && <button className="agent-ghost" onClick={reset}>{ja ? '＋ 新しい調査' : '+ New search'}</button>}
         <button className="agent-ghost" data-testid="agent-theme" aria-pressed={theme === 'dark'} onClick={toggleTheme}>{theme === 'dark' ? (ja ? 'ライト' : 'Light') : (ja ? 'ダーク' : 'Dark')}</button>
         <button className="agent-ghost agent-open-map" data-testid="agent-open-map" onClick={onSkip}>{ja ? '地図を開く →' : 'Open map →'}</button>
@@ -388,6 +476,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
     {phase === 'idle' ? <section className="agent-hero">
       <PikaAvatar size="hero" />
       <h1>{ja ? '次のデータセンターを、どこに建てますか？' : 'Where will you build your next data center?'}</h1>
+      {replies}
       <Composer value={input} onChange={setInput} onSubmit={() => void start(input)} lang={lang} big placeholder={t(SUGGESTIONS[0])} />
     </section> : <>
       <section className="agent-thread" ref={thread} aria-live="polite">
@@ -398,7 +487,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
             ? `${placeName}で${request?.mw} MWの${request?.siteKind === 'ocean' ? '海底データセンター' : '用地'}を、電力・災害・土地・規制の4エージェントで調べます。オンラインにない情報は、問い合わせを作成します。`
             : `I'll screen ${request?.siteKind === 'ocean' ? 'an underwater data center site' : 'land'} for ${request?.mw} MW in ${placeName} with four agents: grid, hazards, land and zoning, and outreach. For missing information, I'll prepare questions for the offices. Nothing is sent.`}
           {request?.note && <em> {request.note}</em>}
-          {request && !request.matched && !plan && <em> {ja ? '（地域名が見つからなかったため北海道から始めます）' : '(No region named, so starting with Hokkaido.)'}</em>}</p>
+</p>
 
         <div className={`agent-run ${phase}`}>
           <div className="agent-run-head"><span className={`agent-spinner ${phase}`} /><strong>{request?.siteKind === 'ocean' ? (ja ? '海底データセンター' : 'Underwater data center') : ja ? 'データセンター用地' : 'Data center sites'}{request?.mwStated ? ` · ${request.mw} MW` : ''}</strong><span className="agent-clock">{elapsed(clock)}</span></div>
@@ -422,7 +511,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
         {phase === 'done' && result && evaluation && request && <>
           <div className="agent-section-head"><h2>{ja ? '回答' : 'Answer'}</h2><span className="agent-count">{answer ? 'AI' : ja ? '要約' : 'Summary'}</span></div>
           <div className="agent-answer" data-testid="agent-answer">
-            <p>{answer?.answer ?? fallbackAnswer}</p>
+            <strong>{request.mwStated && targetMiss(evaluation,request.mw,lang)}</strong><small>{capacityNote(evaluation, lang)}</small><p>{answer?.answer ?? fallbackAnswer}</p>
             {aiNote && <p className="agent-aside">{aiNote}</p>}
             {!plan && !aiNote && <p className="agent-aside">{ja ? 'AIに接続していないため、PikaSiteの評価結果から要約しています。' : 'Not connected to the AI, so this summary comes from PikaSite\'s evaluation.'}</p>}
           </div>
@@ -451,9 +540,9 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
               <div><dt>{ja ? '漁業権・海域利用' : 'Fisheries & sea use'}</dt><dd className={category('regulation')?.verdict}>{t(VERDICT[category('regulation')?.verdict ?? 'unknown'])}</dd></div>
             </dl> : <dl className="agent-facts">
               <div><dt>{ja ? '電力' : 'Grid'}</dt><dd>{km(supply) ? `${km(supply)} ${ja ? 'の変電所・送電線' : 'to nearest supply'}${kv(supply) ? ` (${kv(supply)})` : ''}` : t(VERDICT.unknown)}</dd></div>
-              <div><dt>{ja ? '災害' : 'Hazards'}</dt><dd className={category('hazards')?.verdict}>{t(VERDICT[category('hazards')?.verdict ?? 'unknown'])}</dd></div>
+              <div><dt>{ja ? '災害' : 'Hazards'}</dt><dd className={category('hazards')?.verdict}>{t(categoryVerdict('hazards', category('hazards')?.verdict))}</dd></div>
               <div><dt>{ja ? '用途地域' : 'Zoning'}</dt><dd className={category('regulation')?.verdict}>{t(VERDICT[category('regulation')?.verdict ?? 'unknown'])}</dd></div>
-              <div><dt>{ja ? '配置' : 'Fit'}</dt><dd className={evaluation.fit.targetFits ? 'pass' : 'caution'}>{ja ? `最大 ${evaluation.fit.itMw.toFixed(1)} MW（目標 ${request.mw} MW ${evaluation.fit.targetFits ? '達成' : '未達'}）` : `Up to ${evaluation.fit.itMw.toFixed(1)} MW (${request.mw} MW target ${evaluation.fit.targetFits ? 'fits' : 'does not fit'})`}</dd></div>
+              <div><dt>{ja ? '配置' : 'Fit'}</dt><dd className={evaluation.fit.targetFits ? 'pass' : 'caution'}>{!result?.assumptions.targetStated ? evaluation.fit.itMw.toFixed(1)+' MW' : ja ? `最大 ${evaluation.fit.itMw.toFixed(1)} MW（目標 ${request.mw} MW ${evaluation.fit.targetFits ? '達成' : '未達'}）` : `Up to ${evaluation.fit.itMw.toFixed(1)} MW (${request.mw} MW target ${evaluation.fit.targetFits ? 'fits' : 'does not fit'})`}</dd></div>
             </dl>}
             <button className="agent-primary" data-testid="agent-open-site" onClick={() => onOpenSite(result.sample, result.assumptions)}>{ja ? '地図で詳しく見る' : 'Open on the map'} →</button>
           </article>
@@ -462,14 +551,14 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
           {aiInquiries ? <ul className="agent-outreach">{aiInquiries.map((o: Inquiry, index) => <li key={index} data-testid={`agent-ask-ai-${index}`}>
             <div className="agent-ask-head"><span className={`agent-channel ${o.channel === 'phone' ? 'call' : 'email'}`}>{o.channel === 'phone' ? (ja ? '電話' : 'Call') : (ja ? 'メール' : 'Email')}</span><span className="agent-state drafted">{t(STATE.drafted)}</span></div>
             <dl className="agent-ask">
-              <dt>{ja ? '誰に' : 'Who'}</dt><dd><strong>{o.who}</strong></dd>
+              <dt>{ja ? '誰に' : 'Who'}</dt><dd><strong>{officeName(officeRoles.find(([,pattern])=>pattern.test(o.who))?.[0] ?? '',text(o.who,o.who)) || o.who}</strong></dd>
               <dt>{ja ? '趣旨' : 'Why'}</dt><dd>{o.purpose}</dd>
               <dt>{ja ? '聞くこと' : 'Ask'}</dt><dd><ol>{o.questions.map(q => <li key={q}>{q}</li>)}</ol></dd>
             </dl>
           </li>)}</ul> : <ul className="agent-outreach">{asks.map(o => <li key={o.key} data-testid={`agent-ask-${o.key}`}>
             <div className="agent-ask-head"><span className={`agent-channel ${o.channel}`}>{o.channel === 'call' ? (ja ? '電話' : 'Call') : (ja ? 'メール' : 'Email')}</span><span className={`agent-state ${o.state}`}>{t(STATE[o.state])}</span></div>
             <dl className="agent-ask">
-              <dt>{ja ? '誰に' : 'Who'}</dt><dd><strong>{t(o.who)}</strong></dd>
+              <dt>{ja ? '誰に' : 'Who'}</dt><dd><strong>{officeName(o.key,o.who) || t(o.who)}</strong></dd>
               <dt>{ja ? '趣旨' : 'Why'}</dt><dd>{t(o.purpose)}</dd>
               <dt>{ja ? '聞くこと' : 'Ask'}</dt><dd><ol>{o.questions.map(q => <li key={q.en}>{t(q)}</li>)}</ol></dd>
             </dl>
@@ -484,6 +573,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
             <li><button onClick={reset}>↳ {ja ? '別の地域で探す' : 'Search another region'}</button></li>
           </ul>
         </>}
+        {replies}
       </section>
       <div className="agent-dock">
         {status && <p className="agent-status"><span className={`agent-spinner ${phase}`} />{status}</p>}
@@ -501,7 +591,7 @@ function ruleAnswer(outcome: Outcome, request: Request, lang: Lang): string {
 }
 function baseAnswer(outcome: Outcome, request: Request, lang: Lang): string {
   const { evaluation, sample } = outcome
-  const verdict = (id: string) => VERDICT[evaluation.categories.find(c => c.id === id)?.verdict ?? 'unknown'][lang]
+  const verdict = (id: string) => categoryVerdict(id, evaluation.categories.find(c => c.id === id)?.verdict)[lang]
   const score = Math.round(evaluation.score)
   const ocean = evaluation.ocean
   if (ocean) return lang === 'ja'
@@ -537,11 +627,12 @@ export function oceanOutreach(): Outreach[] {
       questions: [text('陸揚げ候補の近くの変電所で受電できる空き容量はありますか。', 'Is there spare capacity at substations near the landing candidate?'), text('受電できる最短の時期と、接続検討の申込方法を教えてください。', 'What is the earliest energization date, and how do we apply for a connection study?')] },
   ]
 }
-export function outreach(evaluation: Evaluation, evidence: Evidence, assumptions: Assumptions): Outreach[] {
+export function outreach(evaluation: Evaluation, evidence: Outcome["evidence"], assumptions: Assumptions): Outreach[] {
   const supply = supplyOf(evaluation)
   const area = evidence.power.region?.utilityArea
   const utility = area ? UTILITIES[area] : text('一般送配電事業者', 'the transmission and distribution utility')
-  const mva = (assumptions.targetMw * assumptions.pue / assumptions.powerFactor).toFixed(1)
+  const mw = assumptions.targetStated ? assumptions.targetMw : evaluation.fit.itMw
+  const mva = (mw * assumptions.pue / assumptions.powerFactor).toFixed(1)
   const supplyJa = supply ? `地図上で最寄りの受電候補「${supply.name || '名称不明の設備'}」（${kv(supply) || '電圧不明'}、約${km(supply)}）またはその周辺の変電所` : '最寄りの変電所'
   const supplyEn = supply ? `the nearest supply candidate on the map, "${supply.name || 'unnamed asset'}" (${kv(supply) || 'voltage unknown'}, about ${km(supply)} away), or substations near it` : 'the nearest substation'
   const zoning = VERDICT[evaluation.categories.find(c => c.id === 'regulation')?.verdict ?? 'unknown']
@@ -549,8 +640,8 @@ export function outreach(evaluation: Evaluation, evidence: Evidence, assumptions
   const list: Outreach[] = [
     { key: 'power', channel: 'email', state: 'drafted',
       who: text(`${utility.ja}（系統連系の事前相談窓口）`, `${utility.en} (grid connection pre-consultation desk)`),
-      purpose: text(`公開の系統図では、変電所の空き容量と受電できる時期は分かりません。ここが決まらないと、この区画で${assumptions.targetMw} MW（受電 約${mva} MVA）を動かせるか判断できません。`,
-        `Public grid maps don't show spare substation capacity or when power can be delivered. Until that is known, we can't tell whether ${assumptions.targetMw} MW (about ${mva} MVA of supply) can run on this parcel.`),
+      purpose: mw <= 0 ? text("受電できる容量と時期を確認します。","Check available supply capacity and timing.") : text(`公開の系統図では、変電所の空き容量と受電できる時期は分かりません。ここが決まらないと、この区画で${mw} MW（受電 約${mva} MVA）を動かせるか判断できません。`,
+        `Public grid maps don't show spare substation capacity or when power can be delivered. Until that is known, we can't tell whether ${mw} MW (about ${mva} MVA of supply) can run on this parcel.`),
       questions: [
         text(`${supplyJa}で、約${mva} MVAを受電できる空き容量はありますか。`, `Is there spare capacity for about ${mva} MVA at ${supplyEn}?`),
         text('受電できる最短の時期と、必要になる系統の増強工事を教えてください。', 'What is the earliest energization date, and what grid reinforcement would it need?'),

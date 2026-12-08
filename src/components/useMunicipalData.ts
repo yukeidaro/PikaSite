@@ -20,6 +20,7 @@ function isMunicipalData(value: unknown): value is MunicipalData {
 export function useMunicipalData(site: Site | null) {
   const [data, setData] = useState<MunicipalData | null>(null)
   const [error, setError] = useState(false)
+  const [revision,setRevision] = useState(0)
   const inzai = site ? isInzai(site) : false
   useEffect(() => {
     if (!inzai) return
@@ -31,6 +32,7 @@ export function useMunicipalData(site: Site | null) {
       if (!controller.signal.aborted) { setData(value); setError(false) }
     }).catch(() => { if (!controller.signal.aborted) { setData(null); setError(true) } })
     return () => controller.abort()
-  }, [inzai])
-  return { data: inzai ? data : null, error: inzai && error }
+  }, [inzai,revision])
+  return { data: inzai ? data : null, error: inzai && error, loading:inzai && !data && !error,
+    retry:()=>{setError(false);setRevision(n=>n+1)} }
 }

@@ -1,3 +1,7 @@
+import { gsiLineLabel, gsiFailure, gsiEmpty } from '../engine/powerLabels'
+import { projectDecision, capacityNote } from '../engine/project'
+import { fittingTarget } from '../engine/project'
+import { sitePlace } from '../engine/addressLots'
 import { lotText, lotNote } from '../engine/lots'
 import { isInzai } from '../engine/inquiryState'
 import { RouteCandidates } from './RouteCandidates'
@@ -6,9 +10,9 @@ import { FiberReply } from './FiberReply'
 import type { Inquiry } from '../engine/inquiries'
 import type { InquiryRecords } from '../types'
 import { text } from '../types'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Assumptions, Evaluation, Lang, Metric, Site, Verdict } from '../types'
-import { CATEGORY_LABELS, CONFIDENCE, METRIC_VERDICTS, tr, VERDICTS } from '../i18n'
+import { CATEGORY_LABELS, CONFIDENCE, METRIC_VERDICTS, tr } from '../i18n'
 import { nextActions } from '../engine/nextActions'
 import { SCORING_EXPLANATION } from '../engine/evaluate'
 import type { UiKey } from '../i18n'
@@ -21,7 +25,7 @@ export function MetricRow({ metric, lang, children }: { metric: Metric; lang: La
     <div className="metric-detail">
       <span className={`badge ${metric.verdict}`}>{METRIC_VERDICTS[metric.verdict][lang]}</span>
       <p>{metric.detail[lang]}</p>
-      <dl><dt>{tr('method', lang)}</dt><dd>{metric.formula[lang]}</dd><dt>{tr('source', lang)}</dt><dd>{metric.sourceUrl ? <a href={metric.sourceUrl} target="_blank" rel="noreferrer">{metric.source[lang]} ↗</a> : metric.source[lang]}</dd><dt>{tr('retrieved', lang)}</dt><dd className="mono">{jstDate(metric.retrievedAt, lang)} JST</dd><dt>{tr('confidence', lang)}</dt><dd>{CONFIDENCE[metric.confidence][lang]}</dd></dl>
+      <dl><dt>{tr('method', lang)}</dt><dd>{metric.formula[lang]}</dd><dt>{tr('source', lang)}</dt><dd>{metric.sourceUrl ? <a href={metric.sourceUrl} target="_blank" rel="noreferrer">{metric.source[lang]} ↗</a> : metric.source[lang]}</dd><dt>{tr('retrieved', lang)}</dt><dd className="mono">{metric.retrievedAt ? jstDate(metric.retrievedAt, lang) + ' JST' : text('未取得', 'Not retrieved')[lang]}</dd><dt>{tr('confidence', lang)}</dt><dd>{CONFIDENCE[metric.confidence][lang]}</dd></dl>
     </div>
   </details>
 }
@@ -39,7 +43,7 @@ export function FitDetails({ result, assumptions, lang }: { result: Evaluation; 
     { label: 'voltage', value: f.voltage },
     { label: 'transformers', value: `${f.transformers} × ${assumptions.transformerMva} MVA` },
     { label: 'generators', value: `${f.generators} × ${assumptions.generatorMw} MW` },
-    { label: 'target', value: `${assumptions.targetMw} MW` },
+    { label: 'target', value: assumptions.targetStated ? `${assumptions.targetMw} MW` : text("未入力","Not stated")[lang] },
     { label: 'requiredArea', value: f.requiredAreaM2 === null ? '—' : `${(f.requiredAreaM2 / 10000).toFixed(2)} ha` },
   ]
   return <div className="fit-details">
@@ -57,7 +61,7 @@ export function FitDetails({ result, assumptions, lang }: { result: Evaluation; 
     <dl className="fit-values">
       {rows.map(({ label, value }) => <div key={label}><dt>{tr(label, lang)}</dt><dd className="mono">{value}</dd></div>)}
     </dl>
-    <div className={`notice ${f.targetFits ? 'success' : 'warning'}`}><Icon name={f.targetFits ? 'check' : 'info'} /><span>{tr(f.targetFits ? 'targetFits' : 'targetNoFit', lang)}</span></div>
+    {assumptions.targetStated && <div className={`notice ${f.targetFits ? 'success' : 'warning'}`}><Icon name={f.targetFits ? 'check' : 'info'} /><span>{tr(f.targetFits ? 'targetFits' : 'targetNoFit', lang)}</span></div>}
     <details className="method-details" open={rackScenario} onToggle={event => setRackScenario(event.currentTarget.open)}><summary>{tr('method', lang)}<Icon name="chevron" size={14} /></summary>
       <p>{tr('fitMethod', lang)}</p>
       <p className="mono small">min({f.rackPotentialMw.toFixed(2)} MW, {f.equipmentLimitMw.toFixed(2)} MW) = {f.itMw.toFixed(2)} MW</p>
@@ -68,7 +72,7 @@ export function FitDetails({ result, assumptions, lang }: { result: Evaluation; 
   </div>
 }
 
-type Props = { records: InquiryRecords; items: Inquiry[]; external: boolean;
+type Props = { dirty:boolean; isSaved: boolean; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
   inquiries: (target: { id: string } | null) => React.ReactNode
   needsLotCounts: boolean
   pending: string[]
@@ -77,16 +81,29 @@ type Props = { records: InquiryRecords; items: Inquiry[]; external: boolean;
   site: Site | null; result: Evaluation | null; assumptions: Assumptions; lang: Lang; loading: boolean; stages: string[]
   boundaryEdited: boolean; capturing: boolean; drawing: boolean
   onRename: (name: string) => void
+  onSurvey: () => void
+  requestedInquiry: {id: string} | null; onAddress: (key: 'addressText' | 'lotText', value: string) => void
   onEvaluate: () => void; onSample: () => void; onSave: () => void; onReport: () => void; onDraft: () => void; onFlood: () => void; onAssumptions: () => void
 }
-export function EvaluationPanel({ records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onReport, onDraft, onFlood, onAssumptions }: Props) {
+export function EvaluationPanel({ dirty,isSaved, onInquiryView, onSurvey, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onReport, onDraft, onFlood, onAssumptions }: Props) {
   const [tab, setTab] = useState<'evidence' | 'fit' | 'inquiries'>('evidence')
+  useEffect(() => {
+    onInquiryView(tab === 'inquiries' && !!result && !drawing)
+    return () => onInquiryView(false)
+  }, [tab, result, drawing, onInquiryView])
   const [target, setTarget] = useState<{ id: string } | null>(null)
   const openInquiry = (id?: string) => {
     setTarget(id ? { id } : null)
     setTab('inquiries')
   }
+  const [lastRequest, setLastRequest] = useState(requestedInquiry)
+  if (requestedInquiry !== lastRequest) {
+    setLastRequest(requestedInquiry)
+    if (requestedInquiry) openInquiry(requestedInquiry.id)
+  }
+  const decision = result && projectDecision(result, assumptions, records.utility, lang)
   const cards = {
+    short: [[decision?.short, text('電力会社に再照会', 'Ask the utility again')[lang]].filter(Boolean).join(' · '), 'openReplies', 'power', () => openInquiry('utility')],
     lots: [lang === 'ja' ? '筆数・地権者を登記で確認' : 'Check lots and landowners in the registry', 'inquiryCalls', 'regulation', () => openInquiry('lots')],
     draft: [tr('nextPower', lang), 'makeDraft', 'power', onDraft],
     planning: [tr('nextPlanning', lang), 'openPlanning', 'regulation', () => openInquiry('planning')],
@@ -95,7 +112,7 @@ export function EvaluationPanel({ records, items, external, pending, needsLotCou
     report: [tr('nextReport', lang), 'createReport', 'report', onReport],
     blocker: [tr('nextBlocker', lang), 'createReport', 'report', onReport],
   } as const
-  if (drawing) return <aside className="evaluation-panel drawing-panel">{site && <div className="panel-title"><span className="eyebrow">{tr('drawingNewParcel', lang)}</span><h1>{site.name[lang]}</h1><p className="location-line">{site.location[lang]}</p></div>}<div className="not-evaluated" role="status"><Icon name="draw" size={36} /><h2>{tr('drawingNewParcel', lang)}</h2><p>{tr('drawingPreviousHidden', lang)}</p></div></aside>
+  if (drawing) return <aside className="evaluation-panel drawing-panel">{site && <div className="panel-title"><span className="eyebrow">{tr('drawingNewParcel', lang)}</span><h1>{site.name[lang]}</h1><p className="location-line">{sitePlace(site,lang)}</p></div>}<div className="not-evaluated" role="status"><Icon name="draw" size={36} /><h2>{tr('drawingNewParcel', lang)}</h2><p>{tr('drawingPreviousHidden', lang)}</p></div></aside>
   if (!site) return <aside className="evaluation-panel empty-panel">
     <div className="empty-illustration" aria-hidden="true"><div className="iso-grid" /><div className="iso-site"><span /><span /><span /></div><div className="illustration-pin"><Icon name="pin" size={23} /></div></div>
     <span className="eyebrow">{tr('screening', lang)}</span><h1>{tr('emptyTitle', lang)}</h1><p>{tr('emptyBody', lang)}</p>
@@ -109,18 +126,19 @@ export function EvaluationPanel({ records, items, external, pending, needsLotCou
     ...result.evidenceWarnings.map(warning => ({ label: (warning.summary ?? warning)[lang], detail: warning[lang], verdict: 'caution' as const })),
     ...result.categories.flatMap(c => c.metrics).filter(m => m.verdict === 'fail' && !result.knockouts.some(reason => reason.metricId === m.id)).map(m => ({ label: `${m.label[lang]} · ${m.value[lang]}`, detail: m.detail[lang], verdict: m.verdict })),
     ...(flood && !floodBlocker && !result.evidenceWarnings.some(w => w.code === 'hazards-insufficient') ? [{ label: tr(flood.verdict === 'pass' ? 'floodOutsideShort' : flood.verdict === 'unknown' ? 'insufficientEvidence' : 'floodMappedShort', lang), detail: flood.detail[lang], verdict: flood.verdict === 'unknown' ? 'caution' as const : flood.verdict }] : []),
-    { label: `${tr('gridDistance', lang)} · ${result.nearest66 ? `${result.nearest66.km.toFixed(2)} km` : tr('dataFailed', lang)}`, detail: tr('gridWarning', lang), verdict: result.nearest66 && result.nearest66.km <= 5 ? 'pass' : 'caution' },
+    { label: `${tr('gridDistance', lang)} · ${result.nearest66 ? `${result.nearest66.registeredName || result.nearest66.name} · ${text("直線","Straight line")[lang]} ${result.nearest66.km.toFixed(2)} km` : tr('dataFailed', lang)}`, detail: tr('gridWarning', lang), verdict: result.nearest66 && result.nearest66.km <= 5 ? 'pass' : 'caution' },
     { label: `${tr('siteArea', lang)} · ${(result.areaM2 / 10000).toFixed(2)} ha`, detail: tr('illustrative', lang), verdict: result.areaM2 >= assumptions.minAreaHa * 10000 ? 'pass' : 'fail' },
   ] : []
   return <aside className="evaluation-panel" aria-label={tr('results', lang)}>
-    <div className="panel-title"><h1>{site.name[lang]}</h1><div className="location-line"><Icon name="pin" size={13} /><span>{site.location[lang]}</span>{site.boundaryBasis && <Tip label={tr('boundaryBasis', lang)} className="boundary-basis"><b>{tr('boundaryBasis', lang)}</b><br />{site.boundaryBasis[lang]}</Tip>}</div>{site.id.startsWith('parcel-') && <label className="candidate-name">{tr('candidateName', lang)}<input value={site.name[lang]} maxLength={100} onChange={event => onRename(event.target.value)} /></label>}</div>
+    <div className="panel-title"><h1>{site.name[lang]}</h1><div className="location-line"><Icon name="pin" size={13} /><span>{sitePlace(site,lang)}</span>{site.boundaryBasis && <Tip label={tr('boundaryBasis', lang)} className="boundary-basis"><b>{tr('boundaryBasis', lang)}</b><br />{site.boundaryBasis[lang]}</Tip>}</div><details className="site-edit" key={site.id}><summary><span>{[site.addressText, site.lotText].filter(Boolean).join(' ') || text('住所・地番', 'Address and lot')[lang]}</span><b>{text('編集','Edit')[lang]}</b></summary>{site.id.startsWith('parcel-') && <label className="candidate-name">{tr('candidateName', lang)}<input value={site.name[lang]} maxLength={100} onChange={event => onRename(event.target.value)} /></label>}
+      {(['addressText', 'lotText'] as const).map(key => <label className="candidate-name" key={key}>{(key === 'addressText' ? text('住所', 'Address') : text('地番', 'Lot numbers'))[lang]}<input aria-label={(key === 'addressText' ? text('住所', 'Address') : text('地番', 'Lot numbers'))[lang]} value={site[key] ?? ''} onChange={event => onAddress(key, event.target.value)} /></label>)}</details></div>
     {loading ? <div className="loading-state" role="status" aria-live="polite">
       <div className="loader-ring" /><h2>{tr('evaluating', lang)}</h2><p>{tr('progressHint', lang)}</p>
       {(['power', 'hazards', 'site', 'regulation', 'fit'] as const).map(stage => <div className={`loading-step ${stages.includes(stage) ? 'complete' : ''}`} key={stage} data-stage={stage}><span>{stages.includes(stage) ? <Icon name="check" size={14} /> : <span className="step-pulse" />}</span>{stage === 'fit' ? tr('fitStage', lang) : CATEGORY_LABELS[stage][lang]}</div>)}
-    </div> : !result ? <div className="not-evaluated"><Icon name="draw" size={36} /><h2>{tr(boundaryEdited ? 'boundaryChanged' : 'parcelReady', lang)}</h2><button className="button primary wide" onClick={onEvaluate}>{tr('evaluate', lang)}<Icon name="arrow" /></button></div> : <>
+    </div> : !result || !decision ? <div className="not-evaluated"><Icon name="draw" size={36} /><h2>{tr(boundaryEdited ? 'boundaryChanged' : 'parcelReady', lang)}</h2><button className="button primary wide" onClick={onEvaluate}>{tr('evaluate', lang)}<Icon name="arrow" /></button></div> : <>
       <div className="panel-scroll">
-        <div className={`result-overview ${result.verdict}`} data-testid="evaluation-result" data-verdict={result.verdict}>
-          <div className="result-line" title={`${tr('evaluated', lang)} · ${jstDate(result.evaluatedAt, lang)} JST`}><span className={`verdict-label ${result.verdict}`}><span className="status-dot" />{VERDICTS[result.verdict][lang]}</span></div>
+        <div className={`result-overview ${decision.verdict}`} data-testid="evaluation-result" data-verdict={decision.verdict}>
+          <div className="result-line" title={`${tr('evaluated', lang)} · ${jstDate(result.evaluatedAt, lang)} JST`}><span className={`verdict-label ${decision.verdict}`}><span className="status-dot" />{[decision.label, fittingTarget(result, assumptions, lang), capacityNote(result, lang)].filter(Boolean).join(' · ')}</span></div>
           <div className={`score-line ${result.knockouts.length ? 'reference-score' : ''}`}><div className="score-number"><strong data-testid="score">{result.score}</strong><span>/ 100</span></div><div className="score-caption">{tr(result.knockouts.length ? 'referenceScore' : 'score', lang)}</div></div>
           <div className="top-reasons" data-testid="top-reasons">
             {reasons.slice(0, 3).map((reason, index) => <p className={reason.verdict} key={index} title={reason.detail}><span className={`status-dot ${reason.verdict}`} /><span>{reason.label}</span></p>)}
@@ -128,7 +146,8 @@ export function EvaluationPanel({ records, items, external, pending, needsLotCou
         </div>
         <section className="next-actions">
           <h2>{tr('nextActions', lang)}</h2>
-          <ol>{nextActions(result, pending, needsLotCounts).map((action, index) => {
+          {!result.ocean && <button className="button primary wide" disabled={capturing} onClick={onSurvey}>{text('調査成果表（15項目）','Survey deliverable (15 items)')[lang]}</button>}
+          <ol>{nextActions(result, pending, needsLotCounts, !!decision.short).map((action, index) => {
             if (action === 'parcel') return <li key={action}>
               <span className="action-number">{index + 1}</span><div>
                 <strong>{text('地番から場所を特定する', 'Locate the parcel from its lot number')[lang]}</strong>
@@ -148,8 +167,9 @@ export function EvaluationPanel({ records, items, external, pending, needsLotCou
           })}</ol>
         </section>
         <div className="tabs panel-tabs"><button onClick={() => setTab('evidence')} aria-selected={tab === 'evidence'} className={tab === 'evidence' ? 'active' : ''}>{tr('results', lang)}</button><button onClick={() => setTab('fit')} aria-selected={tab === 'fit'} className={tab === 'fit' ? 'active' : ''}><Icon name="cube" size={15} />{tr('layout', lang)}</button><button data-testid="open-inquiries" onClick={() => openInquiry()} aria-selected={tab === 'inquiries'} className={tab === 'inquiries' ? 'active' : ''}>{tr('inquiryCalls', lang)} <span className="inquiry-count">{pending.length}</span></button></div>
-        {tab === 'inquiries' ? inquiries(target) : tab === 'fit' ? <>{layoutTools}{result.ocean ? <OceanFitDetails result={result} assumptions={assumptions} lang={lang} /> : <FitDetails result={result} assumptions={assumptions} lang={lang} />}</> : <div className="evidence-groups">
+        {tab === 'inquiries' ? inquiries(target) : tab === 'fit' ? <>{capacityNote(result, lang)}{layoutTools}{result.ocean ? <OceanFitDetails result={result} assumptions={assumptions} lang={lang} /> : <FitDetails result={result} assumptions={assumptions} lang={lang} />}</> : <div className="evidence-groups">
           <section className="category-card evidence-summary">
+            {capacityNote(result, lang)}
             <div className="headline-stats">
               <div><span className="stat-label">{tr(result.knockouts.length ? 'blockedCapacity' : 'capacity', lang)}<Tip label={tr('capacity', lang)}><p className="capacity-explainer">{tr(result.knockouts.length ? 'conceptCapacity' : 'capacityHelp', lang)}</p>{result.fit.itMw > 0 && result.fit.itMw < result.fit.rackPotentialMw - .01 && <p className="capacity-bottleneck">{tr('plantBottleneck', lang)}</p>}{result.fit.platformWarning && <p className="capacity-bottleneck">{result.fit.platformWarning[lang]}</p>}</Tip></span><strong><span data-testid="headline-mw">{result.fit.itMw.toFixed(1)}</span><small>MW</small></strong></div>
               <div><span className="stat-label">{tr('siteArea', lang)}</span><strong>{(result.areaM2 / 10000).toFixed(2)}<small>ha</small></strong></div>
@@ -158,11 +178,12 @@ export function EvaluationPanel({ records, items, external, pending, needsLotCou
             <div className="hazard-completeness"><span>{tr('hazardCompleteness', lang)}</span><strong className="mono" data-testid="hazard-coverage">{result.hazardCompleteness}%</strong></div>
             {result.knockouts.length > 0 && <details className="method-details"><summary>{tr('critical', lang)}<Icon name="chevron" size={14} /></summary>{result.knockouts.map((reason, i) => <p className="blocker-detail" key={i}>{reason[lang]}</p>)}</details>}
           </section>
-          <FiveQuestions result={result} items={items} records={records} lang={lang} compact />
+          <FiveQuestions required={decision.required} result={result} items={items} records={records} lang={lang} compact />
           {result.categories.map(category => <section className="category-card" key={category.id}>
             <div className="category-heading"><Icon name={category.id} size={17} /><h2>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}</h2><span className="category-score mono">{category.score}<small>/{category.weight}</small></span></div>
             {result.evidenceWarnings.filter(warning => category.id === warning.category).map((warning, i) => <p className="evidence-warning" key={i}>{warning[lang]}</p>)}
             {category.id === 'hazards' && floodBlocker && <button className="text-button flood-evidence-link" onClick={onFlood}>{tr('showFlood', lang)} →</button>}
+            {category.id === 'power' && (result.gsiLineKm !== undefined || result.gsiFailed) && <p>{result.gsiLineKm != null && <span className="badge caution">{text('一部確認','Partial')[lang]}</span>} {(result.gsiFailed ? gsiFailure : result.gsiLineKm != null ? gsiLineLabel(result.gsiLineKm) : gsiEmpty)[lang]}</p>}
             {category.metrics.map(metric => metric.id === 'lots' ? <div key={metric.id} className="lot-summary" data-testid="metric-lots"><strong>{metric.label[lang]}</strong><p>{lotText(result.siteLots)[lang]}</p><p>{lotNote[lang]}</p></div> : <MetricRow key={metric.id} metric={metric} lang={lang}>{metric.id === 'fiber' && <FiberReply record={records.fiber} lang={lang} />}</MetricRow>)}
             {category.id === 'power' && !result.ocean && <RouteCandidates result={result} lang={lang} external={external} />}
             {category.id === 'power' && <button className="text-button" onClick={onAssumptions}>{tr('supplyDate', lang)} / {tr('phasing', lang)} →</button>}
@@ -170,7 +191,7 @@ export function EvaluationPanel({ records, items, external, pending, needsLotCou
           <details className="method-details"><summary>{tr('scoring', lang)}<Icon name="chevron" size={14} /></summary><p>{result.ocean ? (lang === 'ja' ? '各指標の平均（良好1 / 要確認0.6 / 懸念0 / 不明0.5）× 配点。海域版の配点は 水深・海底25、海象・災害20、漁業権・海域利用20、電力・陸揚げ15、航行・保守15、通信5（初期案）。不明は中立0.5で、安全の根拠ではありません。' : 'Mean metric score (pass 1 / review .6 / concern 0 / unknown .5) × weight. Ocean weights: depth & seabed 25, sea state 20, fisheries & sea use 20, power & landing 15, navigation & O&M 15, connectivity 5 (draft). Unknown is neutral .5, not evidence of safety.') : SCORING_EXPLANATION[lang]}</p><div className="weight-list">{result.categories.map(c => <span key={c.id}>{(c.label ?? CATEGORY_LABELS[c.id])[lang]} <b className="mono">{c.weight}</b></span>)}</div></details>
         </div>}
       </div>
-      <div className="panel-actions"><button className="button secondary" onClick={onSave}><Icon name="save" />{tr('save', lang)}</button><button className="button primary" disabled={capturing} onClick={onReport}><Icon name="report" />{tr('report', lang)}</button></div>
+      <div className="panel-actions"><button className="button secondary" onClick={onSave}><Icon name="save" />{dirty ? text('保存後に変更あり · 保存し直す','Changes since save · Save again')[lang] : isSaved ? text('保存済み','Saved')[lang] : tr('save', lang)}</button><button className="button primary" disabled={capturing} onClick={onReport}><Icon name="report" />{tr('report', lang)}</button></div>
     </>}
   </aside>
 }
@@ -188,7 +209,7 @@ export function OceanFitDetails({ result, assumptions, lang }: { result: Evaluat
     [ja ? (o.depthMeasured ? '水深（推定・平均）' : '想定水深') : (o.depthMeasured ? 'Depth (estimated mean)' : 'Assumed depth'), `${o.assumedDepthM} m`],
     [ja ? '水圧（最深部）' : 'Pressure (deepest)', `${o.pressureMpa.toFixed(2)} MPa`],
     [ja ? '海底＋陸上ケーブル' : 'Subsea + onshore cable', o.cableKm === null ? '—' : `≈ ${o.cableKm.toFixed(1)} km`],
-    [ja ? '目標IT容量' : 'Target IT', `${assumptions.targetMw} MW`],
+    [ja ? '目標IT容量' : 'Target IT', assumptions.targetStated ? `${assumptions.targetMw} MW` : text('未入力','Not stated')[lang]],
     [ja ? '目標に必要な海域' : 'Sea area for target', f.requiredAreaM2 === null ? '—' : `${(f.requiredAreaM2 / 10000).toFixed(1)} ha`],
   ]
   return <div className="fit-details">
@@ -197,6 +218,6 @@ export function OceanFitDetails({ result, assumptions, lang }: { result: Evaluat
     <p className="muted small">{ja ? '密閉したポッドを海底に並べ、海水で冷やします。ポッドの寸法・間隔・ラック数は先行事例（Microsoft Natick）を参考にした仮定です。' : 'Sealed pods on the seabed, cooled by seawater. Size, spacing and racks are assumptions based on Microsoft Natick.'}</p>
     <p className="muted small">{ja ? '費用：ポッド本体・IT機器・海底ケーブル・陸揚げ局・設置工事・漁業補償・環境調査・保守の積み上げで算出予定（単価は調査中）。' : 'Cost: to be built up from pods, IT, subsea cable, landing station, installation, fisheries compensation, surveys and O&M (unit costs under research).'}</p>
     <dl className="fit-values">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="mono">{value}</dd></div>)}</dl>
-    <div className={`notice ${f.targetFits ? 'success' : 'warning'}`}><Icon name={f.targetFits ? 'check' : 'info'} /><span>{f.targetFits ? (ja ? '目標容量を満たします' : 'Meets target') : (ja ? `目標${assumptions.targetMw}MWには約${((f.requiredAreaM2 ?? 0) / 10000).toFixed(1)}haの海域が必要です` : `Target needs ≈${((f.requiredAreaM2 ?? 0) / 10000).toFixed(1)} ha of sea`)}</span></div>
+    {assumptions.targetStated && <div className={`notice ${f.targetFits ? 'success' : 'warning'}`}><Icon name={f.targetFits ? 'check' : 'info'} /><span>{f.targetFits ? (ja ? '目標容量を満たします' : 'Meets target') : (ja ? `目標${assumptions.targetMw}MWには約${((f.requiredAreaM2 ?? 0) / 10000).toFixed(1)}haの海域が必要です` : `Target needs ≈${((f.requiredAreaM2 ?? 0) / 10000).toFixed(1)} ha of sea`)}</span></div>}
   </div>
 }

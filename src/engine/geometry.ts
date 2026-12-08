@@ -1,5 +1,6 @@
 import { area, booleanDisjoint, booleanValid, booleanWithin, centroid, kinks, polygon } from '@turf/turf'
 import type { Feature, Polygon, Position } from 'geojson'
+import type { Site } from '../types'
 
 export function rectangle(center: number[], widthM: number, heightM: number): Feature<Polygon> {
   const [lon, lat] = center
@@ -54,4 +55,11 @@ export function orientedBounds(site: Feature<Polygon>) {
     if (size < boxArea) { boxArea = size; angle = candidate }
   }
   return { angle, boxArea, ring, projection }
+}
+
+export function revisedSite(site: Site, revised: Site): Site {
+  revised = { ...revised, addressFromFile:site.addressFromFile, addressText: site.addressText, lotText: site.lotText }
+  // A bundled sample stays reusable; its edited copy can still find the original replies.
+  if (!site.id.startsWith('parcel-')) return { ...revised, parentSiteId: site.id }
+  return { ...revised, id: site.id, name: site.name, parentSiteId: site.parentSiteId, boundaryBasis: site.boundaryBasis }
 }

@@ -1,3 +1,4 @@
+import { addressRegion } from './addressLots'
 import { UTILITIES } from '../data/utilitySources'
 import type { Assumptions, Evaluation, InquiryRecords, Lang, Site, Text, UtilityArea } from '../types'
 import { text } from '../types'
@@ -8,11 +9,18 @@ const SAMPLE_AREAS: Partial<Record<string, UtilityArea>> = {
   osaka: 'kansai', ishikari: 'hokkaido', kitakyushu: 'kyushu', chubu: 'chubu',
 }
 export function municipality(site: Site): Text {
-  if (site.municipality) return site.municipality
-  if (site.municipalityCode && site.municipalityCode !== '12231') return text(`自治体コード${site.municipalityCode}（名称確認）`, `Municipality ${site.municipalityCode} — confirm name`)
-  if (site.municipalityCode === '12231' || /^inzai-/.test(site.id)) return text('印西市', 'Inzai City')
+  const entered = addressRegion(site.addressText)
+  if (entered) return text(entered.municipality, entered.municipality)
+  if (site.municipality) {
+    const region = addressRegion(site.municipality.ja)
+    return region ? text(region.municipality, region.municipality) : site.municipality
+  }
+  if (site.municipalityCode && site.municipalityCode !== '12231') return text('市町村', 'Municipal')
+  if (site.municipalityCode === '12231' || (site.id !== 'inzai-river' && /^inzai-/.test(site.id))) return text('印西市', 'Inzai City')
+  const region = addressRegion(site.location.ja)
+  if (region) return text(region.municipality, site.location.en)
   const ja = site.location.ja.match(/([^県都府道\s・]+[市町村])/)?.[1]
-  return ja ? text(ja, site.location.en) : text('自治体未確認', 'Municipality unconfirmed')
+  return ja ? text(ja, site.location.en) : text('市町村', 'Municipal')
 }
 export function utilityRegion(site: Site): UtilityArea | undefined {
   if (site.utilityArea) return site.utilityArea
@@ -44,9 +52,9 @@ export function inquiryFlags(result: Evaluation, a: Assumptions) {
 }
 export function inquiryIds(result: Evaluation, a: Assumptions) {
   const flags = inquiryFlags(result, a)
-  return [...(flags.fire ? ['fire', 'fuel'] : []), ...(flags.water ? ['water'] : []), 'planning', 'building', 'development', ...(flags.earthwork ? ['earthwork'] : []), 'ordinance', 'forest', 'farmland', 'utility', 'fiber', ...(!result.ocean ? ['lots'] : [])]
+  return [...(flags.fire ? ['fire', 'fuel'] : []), ...(flags.water ? ['water'] : []), 'planning', 'building', 'development', ...(flags.earthwork ? ['earthwork'] : []), 'ordinance', 'forest', 'farmland', 'utility', 'fiber', 'river', 'fill', 'heritage', 'hazards', 'services', ...(!result.ocean ? ['lots'] : [])]
 }
 export function inquiryProgress(items: { id: string }[], records: InquiryRecords = {}, lang: Lang) {
-  const done = items.filter(i => records[i.id]?.status === 'answered' && hasRecordedAnswer(records[i.id])).length
+  const done = items.filter(i => records[i.id]?.status === 'answered' && !records[i.id].beforeBoundary && hasRecordedAnswer(records[i.id])).length
   return lang === 'ja' ? `${items.length}件中${done}件回答済み` : `${done} of ${items.length} answered`
 }

@@ -20,6 +20,8 @@ export type GridEstimate = {
   kind?: 'substation' | 'tap'
   label?: ReturnType<typeof text>
   reason?: keyof typeof roadReasons
+  candidateId?: string
+  voltage?: number | null
   candidateName?: string
   straight: Position[]
   km: number

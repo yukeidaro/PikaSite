@@ -1,12 +1,13 @@
 import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
-import 'maplibre-gl/dist/maplibre-gl.css'
+import { text } from './types'
 import './styles.css'
-const Conversation = lazy(() => import('./components/Conversation'))
-const App = lazy(() => import('./App'))
-const researchWorkspace = new URLSearchParams(location.search).get('workspace') === 'research'
-import { WorkspaceBoundary } from './components/ui'
 
+const Workspace = lazy(() => import('./Workspace'))
+const Gate = import.meta.env.VITE_SUPABASE_URL?.trim() && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ? lazy(() => import('./backend/Gate')) : null
+const lang = document.documentElement.lang === 'en' ? 'en' : 'ja'
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode><WorkspaceBoundary><Suspense fallback={<div className="research-map-loading" role="status">Loading workspace…</div>}>{researchWorkspace ? <Conversation /> : <App />}</Suspense></WorkspaceBoundary></React.StrictMode>,
+  <React.StrictMode><Suspense fallback={<div className="research-map-loading" role="status">{text('読み込み中…','Loading…')[lang]}</div>}>
+    {Gate ? <Gate required={import.meta.env.VITE_REQUIRE_LOGIN === '1'}><Workspace /></Gate> : <Workspace />}
+  </Suspense></React.StrictMode>,
 )

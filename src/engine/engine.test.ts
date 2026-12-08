@@ -1,3 +1,4 @@
+import { evaluateSite } from './project'
 import { checklist } from './checklist'
 import { gridEstimate, routeSummary } from './roadRoute'
 import { describe, expect, it } from 'vitest'
@@ -216,7 +217,7 @@ describe('evidence-led evaluation', () => {
     const result = evaluate(parcel, DEFAULTS, data)
     expect(result.fit.supplyKw).toBeGreaterThan(50000)
     expect(result.nearestSupply?.voltage).toBe(expected)
-    const draft = consultationDraft({ id: 'regional', name: { ja: '試験', en: 'Test' }, location: { ja: '', en: '' }, polygon: parcel }, result, DEFAULTS, 'en', null, false)
+    const draft = consultationDraft({ id: 'regional', name: { ja: '試験', en: 'Test' }, location: { ja: '', en: '' }, polygon: parcel }, result, { ...DEFAULTS, targetMw: result.fit.itMw }, 'en', null, false)
     expect(draft).toContain(`Requested voltage: ${expected / 1000} kV`)
     expect(draft).toContain(`Regional bus fixture (${expected / 1000}kV`)
   })
@@ -243,6 +244,20 @@ describe('evidence-led evaluation', () => {
     expect(metric.partial).toBe(true)
     expect(partial.completeness).toBeLessThan(after.completeness)
   })
+  it('flags measured low ground and keeps missing ocean sources undated', () => {
+    const data = evidence()
+    data.terrain = { ...data.terrain, requested: 1, count: 1, points: [{ x: 0, y: 0, elevation: 0.5, location: [140.138,35.801] }] }
+    const oldParcel = { id: 'parcel-test', ocean: true, name: { ja: '', en: '' }, location: { ja: '', en: '' }, polygon: site }
+    const land = evaluateSite(oldParcel, DEFAULTS, data)
+    expect(land.ocean).toBeUndefined()
+    expect(land.evidenceWarnings.find(w => w.code === 'low-land')?.ja).toBe('標高データなし/低地 — 現況確認')
+    const ocean = evaluateSite({ ...oldParcel, id: 'hibikinada-offshore' }, DEFAULTS, data)
+    expect(ocean.ocean).toBeDefined()
+    const metrics = ocean.categories.flatMap(c => c.metrics)
+    expect(metrics.find(m => m.id === 'seabed')?.retrievedAt).toBe('')
+    expect(metrics.find(m => m.id === 'depth')?.retrievedAt).toBe('')
+    expect(metrics.find(m => m.id === 'sea')?.retrievedAt).toBe(data.terrain.retrievedAt)
+  })
   it('keeps DEM transport failure and official no-data unknown while computing a flagged flat-site fit', () => {
     for (const noData of [100, 0]) {
       const data = evidence()
@@ -253,6 +268,8 @@ describe('evidence-led evaluation', () => {
       expect(result.fit.features.features.length).toBeGreaterThan(0)
       expect(result.knockouts).toHaveLength(0)
       expect(result.evidenceWarnings.find(w => w.code === 'land-unverified')?.en).toContain(noData ? 'Official DEM no-data' : 'DEM request failed')
+      expect(result.ocean).toBeUndefined()
+      expect(result.evidenceWarnings.some(w => w.code === 'low-land')).toBe(true)
       expect(result.fit.platformWarning?.en).toContain('Flat, serviced')
     }
   })
@@ -479,14 +496,14 @@ describe('evidence-led evaluation', () => {
     expect(draft).toContain('Alternative fixture (66kV')
     expect(draft).toContain('outside the indicative demand-voltage guide, not excluded')
   })
-  it.each(['ja', 'en'] as const)('carries flood verdict, blockers and hypothetical capacity into the copied %s draft', lang => {
+  it.each(['ja', 'en'] as const)('omits the internal verdict and blockers from the copied %s draft', lang => {
     const data = evidence()
     data.hazards.flood = raster([255, 183, 183, 255])
     const result = evaluate(site, DEFAULTS, data)
     const draft = consultationDraft({ id: 'test', name: { ja: '試験', en: 'Test' }, location: { ja: '', en: '' }, polygon: site }, result, DEFAULTS, lang, null, false)
-    expect(draft).toContain(lang === 'en' ? 'Screening verdict: Challenging' : '一次評価：難しい')
-    expect(draft).toContain(result.knockouts[0][lang])
-    expect(draft).toContain(lang === 'en' ? 'hypothetical layout capacity' : '仮の配置試算')
+    expect(draft).not.toContain(lang === 'en' ? 'Screening verdict: Challenging' : '一次評価：難しい')
+    expect(draft).not.toContain(result.knockouts[0][lang])
+    expect(draft).toContain(lang === 'en' ? 'Requested receiving demand' : '希望受電電力')
     expect(draft).toContain(lang === 'en' ? 'Cooling redundancy / unit-out' : '冷却の予備容量')
   })
   it('labels partially classified hazard summaries as subset ranges and overlap lower bounds', () => {
@@ -515,12 +532,12 @@ describe('evidence-led evaluation', () => {
     for (const id of ['terrain', 'debris', 'steep', 'landslip', 'future-constraint']) expect(selected.some(m => m.id === id)).toBe(true)
     expect(selected.find(m => m.id === 'terrain')!.verdict).toBe('fail')
   })
-  it('uses JST dates and refuses a zero-demand consultation draft', () => {
+  it('uses JST dates and asks for indicative supply when demand is undecided', () => {
     expect(jstDate('2026-12-04T17:00:00Z')).toBe('2026-12-05')
     const parcel = rectangle([140.138, 35.801], 15, 400)
     const result = evaluate(parcel, DEFAULTS, evidence())
-    const draft = consultationDraft({ id: 'test', name: { ja: '試験', en: 'Test' }, location: { ja: '', en: '' }, polygon: parcel }, result, DEFAULTS, 'en', null, false)
-    expect(draft).toContain('receiving demand is zero')
+    const draft = consultationDraft({ id: 'test', name: { ja: '試験', en: 'Test' }, location: { ja: '', en: '' }, polygon: parcel }, result, { ...DEFAULTS, targetMw: result.fit.itMw }, 'en', null, false)
+    expect(draft).toContain('What capacity could you supply, and when?')
     expect(draft).not.toContain('Requested receiving demand')
   })
   it.each([.02, .3, .49, .5])('gates material flood overlap %s below the strict majority knockout', fraction => {
@@ -758,6 +775,13 @@ describe('contained, disjoint test-fit', () => {
 })
 
 describe('practitioner screening', () => {
+  it('keeps an empty live OSM lookup open for a site visit', () => {
+    const data = evidence()
+    data.power = { ...data.power, state: 'live', assets: { type: 'FeatureCollection', features: [] } }
+    const result = evaluate(site, DEFAULTS, data)
+    expect(checklist(result, data, DEFAULTS, 'en').find(row => row.label.startsWith('Mapped roads'))).toMatchObject({ mark: 'noneFound' })
+    expect(result.categories.flatMap(c => c.metrics).find(m => m.id === 'existingFeatures')).toMatchObject({ verdict: 'unknown' })
+  })
   it('produces eleven checklist decisions, retaining partial and missing evidence', () => {
     const data = evidence()
     data.hazards.flood = summarizeRaster([{ status: 'ok', rgba: [255,183,183,255] }, { status: 'error' }], true)
@@ -858,4 +882,13 @@ describe('practitioner screening', () => {
     }
     expect(scores.size).toBeGreaterThan(1)
   })
+})
+
+it('uses the parcel boundary distance for the headline and the substation route', () => {
+  const result = evaluate(site, DEFAULTS, evidence())
+  const route = result.candidates?.find(r => r.kind === 'substation')
+  expect(route?.candidateId).toBe(result.nearest66?.id)
+  expect(route?.km).toBe(result.nearest66?.km)
+  expect(result.nearestSupply?.km).toBe(route?.km)
+  expect(route?.km).toBeLessThan(nearestAsset(point([140.138,35.801]),evidence().power.assets.features.slice(0,1))!.km)
 })

@@ -77,8 +77,15 @@ export function evaluateOcean(site: Feature<Polygon>, a: Assumptions, evidence: 
   const perPod = pods ? innerAreaM2 / pods : stepX * stepY
   const requiredAreaM2 = Math.ceil(a.targetMw * 1000 / podKw) * perPod
 
+  const dates: Record<string, string | undefined> = {
+    sea: t.retrievedAt, depth: bathy?.retrievedAt, pressure: bathy?.retrievedAt, slope: bathy?.retrievedAt,
+    tsunami: evidence.hazards.tsunami.retrievedAt, zoning: evidence.zoning.retrievedAt,
+    substation: evidence.power.retrievedAt, dc: evidence.power.retrievedAt,
+    landing: landing ? evidence.power.retrievedAt : '', cable: cableKm !== null ? evidence.power.retrievedAt : '',
+    crossings: existing.state === 'known' ? evidence.power.retrievedAt : '',
+  }
   const m = (id: string, label: Text, value: Text, verdict: Verdict, detail: Text, source: Text, sourceUrl: string, formula: Text, confidence: Metric['confidence'], decisive = false): Metric =>
-    ({ id, label, value, verdict, detail, source, sourceUrl, retrievedAt: at, formula, confidence, decisive })
+    ({ id, label, value, verdict, detail, source, sourceUrl, retrievedAt: dates[id] ?? '', formula, confidence, decisive })
   const notConnected = (ja: string, en: string) => text(`未接続 — ${ja}`, `Not connected — ${en}`)
   const km = (n: Nearest | null) => n ? `${n.km.toFixed(2)} km` : '—'
 

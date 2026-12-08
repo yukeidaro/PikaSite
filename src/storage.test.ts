@@ -54,7 +54,7 @@ describe('persisted shortlist boundary', () => {
     saved.site.municipality = text('テスト自治体', 'Test municipality')
     saved.site.utilityArea = 'shikoku'
     saved.assumptions.scoringPriority = 'power'
-    saved.inquiries = { lots: { ...emptyRecord(), lots: '3', owners: '2' }, utility: { ...emptyRecord(), reason: 'Test office rationale', status: 'answered', date: '2026-12-05', who: 'power application', answer: 'Synthetic test reply; not utility evidence', gap: 'Published generation map is not the receiving reply', capacityKva: '2500', energizationDate: '2028-04-01', contributionYen: '1000000' } }
+    saved.inquiries = { lots: { ...emptyRecord(), lots: '3', owners: '2' }, utility: { ...emptyRecord(), beforeBoundary: true, reason: 'Test office rationale', status: 'answered', date: '2026-12-05', who: 'power application', answer: 'Synthetic test reply; not utility evidence', gap: 'Published generation map is not the receiving reply', capacityKva: '2500', energizationDate: '2028-04-01', contributionYen: '1000000' } }
     const store = new Map<string, string>()
     vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) })
     writeSaved([saved])
@@ -145,4 +145,68 @@ describe('persisted shortlist boundary', () => {
     expect(readSaved().sites.map(s => s.site.id)).toEqual(['test', 'new'])
     expect(store.get('sitecheck:shortlist:v1:recovery')).toBe(raw)
   })
+})
+
+it('restores a working parcel with its geometry and edited address by id', async () => {
+  const { saveWorkingSite, readWorkingSite } = await import('./storage')
+  const values = new Map<string,string>()
+  vi.stubGlobal('sessionStorage', {getItem:(key: string) => values.get(key) ?? null, setItem:(key: string, value: string) => values.set(key,value)})
+  const parcel = {...valid().site, id:'parcel-fixture', name:text('作業中','Working site'), addressText:'入力住所',lotText:'1-2'}
+  saveWorkingSite(parcel)
+  expect(readWorkingSite(parcel.id)).toEqual(parcel)
+  expect(readWorkingSite('other-parcel')).toBeNull()
+})
+
+it('restores the same target and reply scope from a working site and a shortlist snapshot', async () => {
+  const {saveWorkingSite,readWorkingSite} = await import('./storage')
+  const data = new Map<string,string>()
+  const storage = {getItem:(key:string) => data.get(key) ?? null, setItem:(key:string,value:string) => data.set(key,value)}
+  vi.stubGlobal('sessionStorage',storage)
+  vi.stubGlobal('localStorage',storage)
+  const entry = valid()
+  entry.assumptions = {...entry.assumptions,targetMw:30,targetStated:true}
+  entry.inquiries = {planning:{...emptyRecord(),appliesTo:[2,9],answer:'確認済み',status:'answered'}}
+  saveWorkingSite(entry.site,entry.assumptions,entry.inquiries)
+  writeSaved([entry])
+  for (const snapshot of [readWorkingSite(entry.site.id),readSaved().sites[0]]) {
+    expect(snapshot?.assumptions).toMatchObject({targetMw:30,targetStated:true})
+    expect(snapshot?.inquiries?.planning.appliesTo).toEqual([2,9])
+  }
+  writeSaved([])
+  saveWorkingSite(entry.site,{...entry.assumptions,targetMw:5},entry.inquiries)
+  expect(readSaved().sites).toEqual([])
+})
+
+it('round-trips a stated agent target in a site URL, including the default MW value', async () => {
+  const {readUrlTarget,writeUrlTarget} = await import('./storage')
+  const params = new URLSearchParams('workspace=map&site=sample')
+  for (const target of [{targetStated:true,targetMw:30},{targetStated:false,targetMw:30},{targetStated:true,targetMw:.5}]) {
+    writeUrlTarget(params,target)
+    expect(readUrlTarget(new URLSearchParams(params.toString()))).toEqual(target)
+  }
+  params.set('targetMw','Infinity')
+  expect(readUrlTarget(params)).toBeUndefined()
+  writeUrlTarget(params)
+  expect(params.toString()).toBe('workspace=map&site=sample')
+})
+
+it('compares and exports the explicitly saved scenario after working assumptions change', async () => {
+  const {snapshotDiffers} = await import('./storage')
+  const {comparisonCells,comparisonCsv} = await import('./engine/comparison')
+  const saved = valid()
+  saved.assumptions.targetMw = 30
+  saved.assumptions.targetStated = true
+  saved.evaluation.fit.targetFits = false
+  saved.evaluation.fit.itMw = 4.6
+  const working = structuredClone(saved)
+  expect(snapshotDiffers(saved,working)).toBe(false)
+  working.assumptions.targetMw = 10
+  expect(snapshotDiffers(saved,working)).toBe(true)
+  const cells = comparisonCells(saved,'ja',false)
+  const csv = comparisonCsv([saved],[cells],'ja')
+  expect(cells[0].value).toBe('希望の IT 30 MW は入りません（配置の上限 4.6 MW）')
+  expect(csv).toContain('"希望IT(MW)","配置の上限(MW)"')
+  expect(csv).toContain('"30","4.6"')
+  for (const cell of cells) expect(csv).toContain('"'+cell.label+'"')
+  expect(csv).toContain(' JST"')
 })

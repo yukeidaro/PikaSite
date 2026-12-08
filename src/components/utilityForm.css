@@ -1,0 +1,15 @@
+.utility-form { overflow-wrap: anywhere; }
+.utility-form dl > div { margin-block: .65em; }
+.utility-form dt { font-weight: 700; }
+.utility-form dd { margin-inline-start: 0; }
+.utility-form table { width: 100%; border-collapse: collapse; margin-block: .75em; }
+.utility-form td, .utility-form th { text-align: start; padding: .4em; border-bottom: 1px solid #aaa7; vertical-align: top; }
+.utility-form .form-section { background: #879ca41a; }
+.utility-form small { font-weight: normal; }
+.draft-status { display: inline-block; border: 1px solid currentColor; border-radius: .45em; padding: .1em .4em; font-size: .85em; }
+.draft-status.indicative { border-style: dashed; }
+.utility-form.compact table { font-size: .8em; }
+@media print {
+  .utility-form tr { break-inside: avoid; }
+  .utility-form .form-section { break-after: avoid; }
+}

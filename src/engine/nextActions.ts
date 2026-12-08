@@ -1,9 +1,10 @@
 import type { Evaluation } from '../types'
 
-type Action = 'parcel' | 'lots' | 'blocker' | 'planning' | 'draft' | 'contact' | 'done' | 'report'
+type Action = 'short' | 'parcel' | 'lots' | 'blocker' | 'planning' | 'draft' | 'contact' | 'done' | 'report'
 
-export function nextActions(result: Evaluation, pending: string[], needsLotCounts = pending.includes('lots')): Action[] {
+export function nextActions(result: Evaluation, pending: string[], needsLotCounts = pending.includes('lots'), short = false): Action[] {
   const actions: Action[] = result.ocean ? [] : ['parcel']
+  if (short) actions.unshift('short')
   const blocker = result.knockouts[0]
   const zoning = result.categories.flatMap(category => category.metrics).find(metric => metric.id === 'zoning')
   const planning = pending.includes('planning')
@@ -13,6 +14,6 @@ export function nextActions(result: Evaluation, pending: string[], needsLotCount
   if (needsLotCounts) actions.push('lots')
   if (pending.length) actions.push('contact')
   if (!actions.includes('blocker')) actions.push('report')
-  if (!pending.length && !needsLotCounts) actions.push('done')
+  if (!pending.length && !needsLotCounts && !short) actions.push('done')
   return actions
 }

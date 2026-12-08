@@ -6,7 +6,7 @@ export type Text = { ja: string; en: string }
 export const text = (ja: string, en: string): Text => ({ ja, en })
 export type Verdict = 'pass' | 'caution' | 'fail' | 'unknown'
 export type Confidence = 'measured' | 'estimated' | 'unknown'
-export type Site = { id: string; name: Text; location: Text; polygon: Feature<Polygon>; boundaryBasis?: Text; municipality?: Text; municipalityCode?: string; localityVerified?: boolean; reverseLocality?: string; utilityArea?: UtilityArea; ocean?: boolean }
+export type Site = { addressFromFile?: boolean; addressText?: string; lotText?: string; id: string; name: Text; location: Text; polygon: Feature<Polygon>; parentSiteId?: string; boundaryBasis?: Text; municipality?: Text; municipalityCode?: string; localityVerified?: boolean; reverseLocality?: string; utilityArea?: UtilityArea; ocean?: boolean }
 export type FacilityType = 'campus' | 'small' | 'container'
 export type ModuleSpec = { id: string; name: Text; lengthM: number; widthM: number; itKw: number; clearanceM: number; cooling: 'air' | 'water' }
 export type Sample = { id: string; region: string; center: number[]; width: number; height: number; ja: string; en: string; locationJa: string; locationEn: string; coordinates?: Position[]; rings?: Position[][]; boundaryBasis?: string; roadCrossing?: boolean; kind?: string }
@@ -50,6 +50,8 @@ export type Assumptions = {
   switchgearM2PerMw: number
   coolingM2PerMw: number
   targetMw: number
+  /** True only when the user typed or stated a target; the default is not a stated target. */
+  targetStated?: boolean
   supplyDate: string
   phasing: string
 }
@@ -57,7 +59,7 @@ export type AssetProperties = Record<string, unknown> & { power?: string; voltag
 export type Assets = FeatureCollection<Geometry, AssetProperties>
 export type UtilityArea = 'hokkaido' | 'tohoku' | 'kanto' | 'chubu' | 'hokuriku' | 'kansai' | 'chugoku' | 'shikoku' | 'kyushu' | 'okinawa'
 export type Region = { id: string; utilityArea?: UtilityArea; bbox: number[]; file: string; roadFiles?: { file: string; bbox: number[] }[]; featureFiles?: { file: string; bbox: number[]; retrievedAt: string }[]; retrievedAt: string; osmBase: string; counts: Record<string, number>; endpoint: string }
-export type PowerData = { assets: Assets; region?: Region; retrievedAt: string; state: 'bundled' | 'live' | 'unavailable'; reason?: Text; roadsUnknown?: boolean; roadsPending?: boolean; roadReason?: Text; featuresUnknown?: boolean; featureReason?: Text }
+export type PowerData = { failure?: string; gsiRetrievedAt?: string; gsiLineKm?: number | null; gsiFailed?: boolean; assets: Assets; region?: Region; retrievedAt: string; state: 'bundled' | 'live' | 'unavailable'; reason?: Text; roadsUnknown?: boolean; roadsPending?: boolean; roadReason?: Text; featuresUnknown?: boolean; featureReason?: Text }
 export type TileRecord = { url: string; status: number; retrievedAt: string; path?: string; error?: string }
 export type TileManifest = { retrievedAt: string; catalog: string; tiles: Record<string, TileRecord> }
 export type PixelSample = { rgba?: ArrayLike<number>; status: 'ok' | 'outside' | 'error' }
@@ -116,10 +118,10 @@ export type Metric = {
 }
 export type CategoryKey = 'power' | 'hazards' | 'site' | 'regulation' | 'surroundings' | 'connectivity'
 export type Category = { id: CategoryKey; label?: Text; score: number; weight: number; verdict: Verdict; metrics: Metric[] }
-export type Nearest = { name: string; id: string; km: number; voltage: number | null; voltages?: number[]; maxVoltage?: number | null; coordinates: Position; operator?: string; outsideGuide?: boolean }
+export type Nearest = { registeredName?: string | null; name: string; id: string; km: number; voltage: number | null; voltages?: number[]; maxVoltage?: number | null; coordinates: Position; operator?: string; outsideGuide?: boolean }
 export type Discipline = 'all' | 'power' | 'cooling' | 'building' | 'civil' | 'access'
 export type LayoutProperties = { id: string; role: 'hall' | 'substation' | 'generator' | 'cooling' | 'admin' | 'road' | 'battery' | 'fuel'; discipline: Discipline; height: number; color: string; units?: number; moduleId?: string; itKw?: number }
-export type FindingCode = 'no-fit' | 'flood' | 'surge' | 'tsunami' | 'landslide' | 'area' | 'residential' | 'grid-unconfirmed' | 'hazards-insufficient' | 'land-unverified' | 'grading-unverified' | 'zoning-unknown' | 'pending'
+export type FindingCode = 'low-land' | 'no-fit' | 'flood' | 'surge' | 'tsunami' | 'landslide' | 'area' | 'residential' | 'grid-unconfirmed' | 'hazards-insufficient' | 'land-unverified' | 'grading-unverified' | 'zoning-unknown' | 'pending'
 export type Finding = Text & { code?: FindingCode; category?: CategoryKey; metricId?: string; summary?: Text }
 export type TestFit = {
   features: FeatureCollection<Polygon, LayoutProperties>
@@ -184,6 +186,13 @@ export type Evaluation = {
   areaM2: number
   evaluatedAt: string
   existing?: ExistingFeatures
+  zoningLimits?: { coverage?: number; far?: number }
+  farmlandChecked?: boolean
+  powerFailed?: boolean
+  gsiRetrievedAt?: string
+  gsiLineKm?: number | null
+  gsiFailed?: boolean
+  nearestTower?: Nearest | null
   nearestRoad?: Nearest | null
   ocean?: import('./engine/ocean').OceanInfo
 }
@@ -193,7 +202,7 @@ export type AgentAnswer = { questionId: string; question: string; answer: string
 export type InquiryQuestion = { id: string; text: string; prediction: string | null }
 export type CallTranscriptEntry = { speaker: 'agent' | 'office'; text: string; t: number }
 export type InquiryCall = { id: string; date: string; completedAt?: string; summary: string; nextSteps: string[]; transcript: CallTranscriptEntry[]; answers: AgentAnswer[]; error: string | null; questions?: InquiryQuestion[] }
-export type InquiryRecord = { reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
+export type InquiryRecord = { registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
 export type InquiryRecords = Record<string, InquiryRecord>
 export type RegulatorySource = { url: string; title: string; section: string; quotes: string[]; retrievedAt: string }
 export type MunicipalRule = { id: string; topic: string; excerpt: Text; sources: RegulatorySource[] }

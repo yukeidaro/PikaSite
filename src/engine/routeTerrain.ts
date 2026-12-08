@@ -45,7 +45,7 @@ export async function slopeTile(x: number, y: number, signal: AbortSignal) {
   return (await canvas.convertToBlob()).arrayBuffer()
 }
 
-export type Profile = { heights: number[]; gain: number; loss: number; gradient: number }
+export type Profile = { spacing: number; heights: number[]; gain: number; loss: number; gradient: number }
 export async function sampleProfile(road: Position[], signal: AbortSignal): Promise<Profile | null> {
   const lengths = road.slice(1).map((p, i) => distance(road[i], p) * 1000)
   const length = lengths.reduce((sum, n) => sum + n, 0)
@@ -73,5 +73,5 @@ export async function sampleProfile(road: Position[], signal: AbortSignal): Prom
     loss += Math.max(0, -delta)
     gradient = Math.max(gradient, slopeDegrees(delta / spacing, 0))
   }
-  return { heights, gain, loss, gradient }
+  return { heights, gain, loss, gradient, spacing }
 }

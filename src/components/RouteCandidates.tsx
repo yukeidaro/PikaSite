@@ -6,7 +6,7 @@ import { sampleProfile, type Profile } from '../engine/routeTerrain'
 
 const headers = [
   text('候補', 'Candidate'), straightLabel, roadLabel,
-  text('通る筆数', 'Lots crossed'), text('水路横断', 'Waterway crossings'), text('上り / 下り / 最大傾斜', 'Gain / loss / max slope'),
+  text('通る筆数', 'Lots crossed'), text('水路横断', 'Waterway crossings'), text('上り / 下り / 経路の標本点間の最大勾配', 'Gain / loss / Max grade between samples'),
 ]
 const noElevation = text('標高データなし', 'No elevation data')
 
@@ -21,7 +21,7 @@ function RouteProfile({ profile, lang }: { profile?: Profile | null; lang: Lang 
     <svg viewBox="0 0 100 24" width="90" height="22" aria-hidden="true">
       <polyline fill="none" stroke="currentColor" points={points} />
     </svg><br />
-    {gain.toFixed(1)} m / {loss.toFixed(1)} m / {gradient.toFixed(1)}°
+    {gain.toFixed(1)} m / {loss.toFixed(1)} m / {gradient.toFixed(1)}° · {text('標本間隔', 'Sample spacing')[lang]} {profile.spacing.toFixed(1)} m
   </>
 }
 
@@ -42,11 +42,12 @@ export function RouteCandidates({ result, lang, external }: { result: Evaluation
   const hasYard = result.fit.features.features.some(f => f.properties.role === 'substation')
   return <section className="route-candidates">
     <h4>{text('接続ルートの候補', 'Connection route candidates')[lang]}</h4>
+    {result.nearestSupply && <p>{text('最寄り変電所（全電圧）','Nearest substation (any voltage)')[lang]} · {result.nearestSupply.name} · {result.nearestSupply.km.toFixed(2)} km</p>}
     <div className="route-scroll"><table>
       <thead><tr>{headers.map(h => <th scope="col" key={h.en}>{h[lang]}</th>)}</tr></thead>
       <tbody><tr><th scope="row">{text('敷地', 'Site')[lang]}</th><td colSpan={2}>—</td><td>{lotText(result.siteLots)[lang]}</td><td colSpan={2}>—</td></tr>{routes?.map((r, i) => <tr key={r.kind}>
-        <th scope="row">{r.label?.[lang]}</th>
-        <td>{r.km.toFixed(2)} km</td>
+        <th scope="row">{r.label?.[lang]} {r.voltage ? r.voltage/1000+' kV' : ''}</th>
+        <td>{r.kind === 'substation' && text('敷地境界から ','From parcel boundary: ')[lang]}{r.km.toFixed(2)} km</td>
         <td>{r.roadKm == null
           ? <>{roadMissing[lang]} · {roadReasons[r.reason ?? 'disconnected'][lang]}</>
           : `${r.roadKm.toFixed(2)} km`}</td>

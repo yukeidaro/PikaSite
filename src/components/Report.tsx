@@ -1,3 +1,10 @@
+import { Feedback } from '../backend/launcher'
+import { recordUsage } from '../backend/client'
+import { SurveyDeliverable,type SurveyState } from './SurveyDeliverable'
+import { sitePlace } from '../engine/addressLots'
+import { UtilityFormDraft } from './UtilityFormDraft'
+import { text } from '../types'
+import { projectDecision, capacityNote } from '../engine/project'
 import { FiveQuestions } from './FiveQuestions'
 import { FiberReply } from './FiberReply'
 import { LotSource } from './LotSource'
@@ -7,8 +14,8 @@ import { checklist, marks } from '../engine/checklist'
 import { useEffect, useState } from 'react'
 import { centroid } from '@turf/turf'
 import type { Assumptions, Evaluation, Evidence, InquiryRecords, Lang, MunicipalData, Site } from '../types'
-import { ASSUMPTION_FIELDS, PRIORITIES, priorityLabel, GSI_DEM_DOC, HAZARD_CATALOG, ZONING_CATALOG } from '../config'
-import { CATEGORY_LABELS, METRIC_VERDICTS, tr, VERDICTS } from '../i18n'
+import { FACILITY_LABELS, ASSUMPTION_FIELDS, PRIORITIES, priorityLabel, GSI_DEM_DOC, HAZARD_CATALOG, ZONING_CATALOG } from '../config'
+import { CATEGORY_LABELS, METRIC_VERDICTS, tr } from '../i18n'
 import { consultationDraft } from '../engine/draft'
 import { reportMetrics } from '../engine/evaluate'
 import { reverseAddress } from '../data'
@@ -17,18 +24,19 @@ import { coordinates, jstDate, planSummary } from '../format'
 import { generateInquiries, inquiryProgress, INQUIRY_UI, STATUS_LABELS } from '../engine/inquiries'
 import { OfficeContact, RegulatorySources, SiteRuleChecks } from './InquirySources'
 import { InquiryAnswerEvidence } from './InquiryAnswerEvidence'
-import { hasRecordedAnswer, hasRecordedUtilityValues, PUBLIC_PREDICTIONS } from '../engine/inquiryAnswers'
-import { FACILITY_LABELS } from './FacilityEditor'
+import { BEFORE_BOUNDARY, hasRecordedAnswer, hasRecordedUtilityValues, PUBLIC_PREDICTIONS } from '../engine/inquiryAnswers'
 
-type Props = { inquiries: InquiryRecords; municipal: MunicipalData | null; site: Site; result: Evaluation; evidence: Evidence | null; assumptions: Assumptions; onChange: (values: Assumptions) => void; snapshot: string | null; lang: Lang; initialTab: 'report' | 'draft'; external: boolean; onClose: () => void }
-export function Report({ inquiries, municipal, site, result, evidence, assumptions, onChange, snapshot, lang, initialTab, external, onClose }: Props) {
+type Props = { surveyState:SurveyState; frontage?: import('../engine/frontage').Frontage; onInquiry: (id: string) => void; inquiries: InquiryRecords; municipal: MunicipalData | null; site: Site; result: Evaluation; evidence: Evidence | null; assumptions: Assumptions; onChange: (values: Assumptions) => void; snapshot: string | null; lang: Lang; initialTab: 'report' | 'draft'; external: boolean; onClose: () => void }
+export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, site, result, evidence, assumptions, onChange, snapshot, lang, initialTab, external, onClose }: Props) {
   const [tab, setTab] = useState<'report' | 'draft'>(initialTab)
+  const [formsReady, setFormsReady] = useState(false)
   const [printInquiries, setPrintInquiries] = useState(false)
-  const [address, setAddress] = useState<string | null>(null)
-  const [addressState, setAddressState] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
+  const [address, setAddress] = useState<string | null>(site.reverseLocality ?? null)
+  const [addressState, setAddressState] = useState<'idle' | 'loading' | 'ok' | 'error'>(site.localityVerified ? 'ok' : 'idle')
   const [lookup, setLookup] = useState(0)
   const [copiedDraft, setCopiedDraft] = useState<string | null>(null)
   const [copyError, setCopyError] = useState(false)
+  const decision = projectDecision(result, assumptions, inquiries.utility, lang)
   const fit = result.fit
   const draft = consultationDraft(site, result, assumptions, lang, address, addressState === 'ok')
   const plan = planSummary(assumptions.phasing)
@@ -36,13 +44,13 @@ export function Report({ inquiries, municipal, site, result, evidence, assumptio
   useEffect(() => {
     if (!lookup || !external) return
     const controller = new AbortController()
-    reverseAddress(centroid(site.polygon).geometry.coordinates, AbortSignal.any([controller.signal, AbortSignal.timeout(4500)]))
-      .then(value => { if (!controller.signal.aborted) { setAddress(value); setAddressState('ok') } })
+    reverseAddress(centroid(site.polygon).geometry.coordinates, AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]))
+      .then(value => { if (!controller.signal.aborted) { setAddress(value.address); setAddressState('ok') } })
       .catch(() => { if (!controller.signal.aborted) setAddressState('error') })
     return () => controller.abort()
   }, [site, lookup, external])
   const copy = async () => {
-    try { await navigator.clipboard.writeText(draft); setCopiedDraft(draft); setCopyError(false) }
+    try { await navigator.clipboard.writeText(draft); setCopiedDraft(draft); void recordUsage('export', site.id); setCopyError(false) }
     catch { setCopyError(true) }
   }
   const unknownMetrics = result.categories.flatMap(c => c.metrics).filter(m => m.verdict === 'unknown' || m.partial)
@@ -53,30 +61,34 @@ export function Report({ inquiries, municipal, site, result, evidence, assumptio
     { title: tr('zoningSource', lang), url: ZONING_CATALOG, date: evidence?.zoning.retrievedAt },
   ]
   return <Modal title={tr('reportTitle', lang)} lang={lang} onClose={onClose} className="report-dialog">
-    <div className="report-toolbar no-print"><div className="tabs"><button className={tab === 'report' ? 'active' : ''} onClick={() => setTab('report')}><Icon name="report" />{tr('report', lang)}</button><button className={tab === 'draft' ? 'active' : ''} onClick={() => setTab('draft')}><Icon name="power" />{tr('draft', lang)}</button></div>{tab === 'report' ? <button className="button primary small-button" onClick={() => window.print()}><Icon name="print" />{tr('print', lang)}</button> : <button className="button primary small-button" disabled={fit.itMw <= 0} onClick={copy}><Icon name="copy" />{tr('copy', lang)}</button>}
+    <div className="report-toolbar no-print"><Feedback inline page="report" lang={lang} /><div className="tabs"><button className={tab === 'report' ? 'active' : ''} onClick={() => setTab('report')}><Icon name="report" />{tr('report', lang)}</button><button className={tab === 'draft' ? 'active' : ''} onClick={() => setTab('draft')}><Icon name="power" />{tr('draft', lang)}</button></div>{tab === 'report' ? <button className="button primary small-button" disabled={!formsReady || surveyState.allLoading || surveyState.roadLoading || !!surveyState.pending.length} onClick={() => { void recordUsage('export', site.id); window.print() }}><Icon name="print" />{tr('print', lang)}</button> : <button className="button primary small-button" onClick={copy}><Icon name="copy" />{tr('copy', lang)}</button>}
       {tab === 'draft' && (copiedDraft !== null || copyError) && <p role="status" className={`copy-feedback ${copyError ? 'error-text' : 'success-text'}`}>{tr(copyError ? 'copyFailed' : copiedDraft === draft ? 'copied' : 'draftUpdated', lang)}</p>}
     </div>
     <div className={tab === 'report' ? 'report-document' : 'report-document print-only'}>
+      {!result.ocean && <SurveyDeliverable state={surveyState} assumptions={assumptions} frontage={frontage} site={site} result={result} records={inquiries} items={items} lang={lang} open={onInquiry} />}
       <article className="report-page">
-        <div className="report-brand"><strong>PikaSite<span> / {tr('summary', lang)}</span></strong><span className="mono">{jstDate(result.evaluatedAt, lang)} JST · 01 / 02</span></div>
-        <p className="report-kicker">{tr('reportTitle', lang)}</p><h1>{site.name[lang]}</h1><p className="report-location">{site.location[lang]} · {coordinates(centroid(site.polygon).geometry.coordinates, lang)} · {(result.areaM2 / 10000).toFixed(2)} ha</p>
-        <FiveQuestions result={result} items={items} records={inquiries} lang={lang} />
+        <div className="report-brand"><strong>PikaSite<span> / {tr('summary', lang)}</span></strong><span className="mono">{jstDate(result.evaluatedAt, lang)} JST</span></div>
+        <p className="report-kicker">{tr('reportTitle', lang)}</p><h1>{site.name[lang]}</h1><p className="report-location">{sitePlace(site,lang)} · {coordinates(centroid(site.polygon).geometry.coordinates, lang)} · {(result.areaM2 / 10000).toFixed(2)} ha</p>
+        <div className="report-summary"><div><span className={`badge ${decision.verdict}`}>{decision.label}</span><strong className="report-score mono">{result.score}<small>/100</small></strong></div><div><span>{tr(result.knockouts.length ? 'blockedCapacity' : 'capacity', lang)}</span><strong className="mono">{fit.itMw.toFixed(1)} MW</strong></div><div><span>{tr('receiving', lang)}</span><strong className="mono">{fit.mva.toFixed(1)} MVA</strong></div><div><span>{tr('completeness', lang)}</span><strong className="mono">{result.completeness}%</strong></div></div>
+        {capacityNote(result, lang) && <p>{capacityNote(result, lang)}</p>}
+        <FiveQuestions required={decision.required} result={result} items={items} records={inquiries} lang={lang} />
+        <h2>{tr('unknowns', lang)}</h2><ul>{unknownMetrics.map(m => <li key={m.id}>{m.label[lang]}</li>)}</ul>
         <p className="report-small">{FACILITY_LABELS[assumptions.facilityType][lang]} · {inquiryProgress(items, inquiries, lang)}{fit.moduleCount !== undefined && ` · ${fit.moduleCount} ${lang === 'ja' ? '台' : 'modules'}`}</p>
-        {hasRecordedUtilityValues(inquiries.utility) && <p className="report-small">{lang === 'ja' ? '電力会社回答' : 'Utility reply'}: {inquiries.utility.capacityKva || '—'} kVA · {inquiries.utility.energizationDate || '—'} · {inquiries.utility.contributionYen || '—'} JPY</p>}
+        {hasRecordedUtilityValues(inquiries.utility) && <p className="report-small">{inquiries.utility.beforeBoundary ? BEFORE_BOUNDARY[lang] : text('電力会社回答', 'Utility reply')[lang]}: {inquiries.utility.capacityKva || '—'} kVA · {inquiries.utility.energizationDate || '—'} · {inquiries.utility.contributionYen || '—'} JPY</p>}
         {site.boundaryBasis && <p className="report-small">{site.boundaryBasis[lang]}</p>}
-        <div className="report-summary"><div><span className={`badge ${result.verdict}`}>{VERDICTS[result.verdict][lang]}</span><strong className="report-score mono">{result.score}<small>/100</small></strong></div><div><span>{tr(result.knockouts.length ? 'blockedCapacity' : 'capacity', lang)}</span><strong className="mono">{fit.itMw.toFixed(1)} MW</strong></div><div><span>{tr('receiving', lang)}</span><strong className="mono">{fit.mva.toFixed(1)} MVA</strong></div><div><span>{tr('completeness', lang)}</span><strong className="mono">{result.completeness}%</strong></div></div>
         {result.knockouts.length > 0 && <div className="report-hero-blocker">{result.knockouts.map((reason, i) => <p key={i}>{(reason.summary ?? reason)[lang]}</p>)}<b>{tr('scoreOverridden', lang)}</b></div>}
         {!result.ocean && <section className="major-checklist"><h2>{lang === 'ja' ? '重大ハザード・制約チェックリスト' : 'Major hazard and constraint checklist'}</h2>
           <table><thead><tr>{(lang === 'ja' ? ['項目','判定','備考'] : ['Item','Mark','Remarks']).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{checklist(result, evidence, assumptions, lang).map(row => <tr key={row.label}><th>{row.label}</th><td>{marks[row.mark][lang]}</td><td>{row.remarks}</td></tr>)}</tbody></table></section>}
         <div className="report-warning-summary">{result.evidenceWarnings.map((reason, i) => <p className="report-evidence-warning" key={i}>{(reason.summary ?? reason)[lang]}</p>)}</div>
         {snapshot ? <figure className="report-map" data-site-id={site.id}><img src={snapshot} alt={tr('reportMap', lang)} /><figcaption>{tr('gsiSource', lang)} · {tr('hazardSource', lang)} · © OpenStreetMap contributors</figcaption></figure> : <div className="notice warning">{tr('mapSnapshotError', lang)}</div>}
+      </article>
+      <article className="report-page">
+        <div className="report-brand"><strong>PikaSite<span> / {tr('method', lang)}</span></strong></div>
         <h2>{tr('results', lang)}</h2>
         <table className="report-table"><thead><tr><th>{tr('results', lang)}</th><th>{tr('score', lang)}</th><th>{tr('details', lang)}</th></tr></thead><tbody>{result.categories.map(category => <tr key={category.id}><th>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}<a className="report-source-ref" href={category.metrics[0]?.sourceUrl}>{category.id === 'hazards' || category.id === 'site' ? 'GSI' : category.id === 'regulation' ? 'MLIT A29' : 'OSM'}</a></th><td className="mono">{category.score}/{category.weight}</td><td>{reportMetrics(category).map(m => <span key={m.id} className={`report-metric ${m.verdict}`} data-metric-id={m.id}><b>{m.label[lang]}</b>: {(m.reportValue ?? m.value)[lang]}{m.id !== 'lots' && <> · {METRIC_VERDICTS[m.verdict][lang]}</>}{m.id === 'fiber' && <> · {m.formula[lang]} <FiberReply record={inquiries.fiber} lang={lang} /></>}{m.id === 'terrain' && <span> · {m.detail[lang]}</span>}<br /></span>)}</td></tr>)}</tbody></table>
         <p className="report-small scoring-note">{tr('reportScoring', lang)} {!result.ocean && routeScoring[lang]} {lang === 'ja' ? '公開空容量は発電側で、受電余力を証明しません。容量・受電時期・工事費負担金は電力会社回答で確認。' : 'Published spare capacity is generation-side, not proof of receiving capacity. Capacity, date and contribution charge require the utility reply.'}</p>
-      </article>
-      <article className="report-page">
-        <div className="report-brand"><strong>PikaSite<span> / {tr('method', lang)}</span></strong><span className="mono">02 / 02</span></div>
         <h2>{tr('layout', lang)} · {tr(fit.edited ? 'editedLayout' : 'generatedLayout', lang)}</h2>
+        {capacityNote(result, lang)}
         <div className="report-fit-grid">{[
           [tr('hallFloorArea', lang), `${fit.floorAreaM2.toFixed(0)} m²`],
           [tr('footprint', lang), `${fit.footprintM2.toFixed(0)} m²`],
@@ -85,7 +97,7 @@ export function Report({ inquiries, municipal, site, result, evidence, assumptio
           [tr('voltage', lang), fit.voltage],
           [tr('transformers', lang), `${fit.transformers} × ${assumptions.transformerMva} MVA`],
           [tr('generators', lang), `${fit.generators} × ${assumptions.generatorMw} MW`],
-          [tr('target', lang), `${assumptions.targetMw} MW · ${fit.targetFits ? '✓' : '×'}`],
+          [tr('target', lang), assumptions.targetStated ? `${assumptions.targetMw} MW · ${fit.targetFits ? '✓' : '×'}` : text('未入力','Not stated')[lang]],
           [tr('requiredArea', lang), fit.requiredAreaM2 === null ? '—' : `${(fit.requiredAreaM2 / 10000).toFixed(2)} ha`],
         ].map(([label, value]) => <div key={label}><span>{label}</span><strong className="mono">{value}</strong></div>)}</div>
         {fit.reason && <p className="report-hero-blocker">{fit.reason[lang]}</p>}
@@ -102,11 +114,11 @@ export function Report({ inquiries, municipal, site, result, evidence, assumptio
         <div className="report-assumptions">{ASSUMPTION_FIELDS.filter(field => field.key !== 'routeFactor' || result.ocean).map(field => <div key={field.key}><span>{field.label[lang]}</span><strong className="mono">{assumptions.facilityType === 'container' && field.key === 'floors' ? 1 : assumptions.facilityType === 'container' && field.key === 'floorHeightM' ? 3 : assumptions[field.key]} {field.unit}</strong></div>)}</div>
         <p className="report-small report-plan">{tr('supplyDate', lang)}: {assumptions.supplyDate || tr('unspecified', lang)} · {tr('phasing', lang)}: {plan.summary || tr('unspecified', lang)}</p>
         {plan.shortened && <p className="report-small report-plan-appendix">{tr('fullPlanInDraft', lang)}</p>}
-        <h2>{tr('unknowns', lang)}</h2><p className="report-small">{unknownMetrics.map(m => m.label[lang]).join(' / ')}.</p>
-        <h2>{tr('dataSources', lang)}</h2><div className="report-sources">{!result.ocean && <LotSource lang={lang} />}{sources.map(source => <p key={source.url}><a href={source.url}>{source.title}</a><span className="mono"> · {jstDate(source.date ?? result.evaluatedAt, lang)} JST</span></p>)}</div>
+        <h2>{tr('dataSources', lang)}</h2><div className="report-sources">{!result.ocean && <LotSource lang={lang} />}{sources.map(source => <p key={source.url}><a href={source.url}>{source.title}</a><span className="mono"> · {source.date ? jstDate(source.date, lang) + ' JST' : text('未取得', 'Not retrieved')[lang]}</span></p>)}</div>
         <p className="report-small">{tr('reportDataMethod', lang)}</p>
         <footer className="report-small">{tr('illustrative', lang)} {tr('disclaimer', lang)}</footer>
       </article>
+      <article className="report-page"><UtilityFormDraft compact site={site} result={result} assumptions={assumptions} lang={lang} address={address} onReady={setFormsReady} /></article>
       <section className={`inquiry-appendix inquiry-report ${printInquiries ? 'print-inquiries' : 'no-print'}`}>
         <label className="no-print"><input type="checkbox" checked={printInquiries} onChange={event => setPrintInquiries(event.target.checked)} />{lang === 'ja' ? '照会・法規制出典の別紙も印刷（ページ追加）' : 'Print inquiry / regulatory source appendix (adds pages)'}</label>
         <h2>{INQUIRY_UI.title[lang]} · {inquiryProgress(items, inquiries, lang)}</h2><p>{INQUIRY_UI.mock[lang]}</p><p>{INQUIRY_UI.power[lang]}</p>

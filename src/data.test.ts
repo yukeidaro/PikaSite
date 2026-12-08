@@ -43,7 +43,7 @@ describe('geocoder runtime boundaries', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify([address]))).mockResolvedValueOnce(new Response('[]')).mockResolvedValueOnce(new Response(JSON.stringify({ results: { lv01Nm: ' Test locality ', muniCd: '12231' } }))))
     expect(await searchAddress('test', new AbortController().signal)).toEqual([address])
     expect(await searchAddress('none', new AbortController().signal)).toEqual([])
-    expect(await reverseAddress([140, 35], new AbortController().signal)).toBe('Test locality (12231)')
+    expect(await reverseAddress([140, 35], new AbortController().signal)).toMatchObject({code:'12231', address:'千葉県印西市Test locality'})
   })
 })
 it('keeps acquired hazard URLs consistent with the shared runtime layer metadata', async () => {
@@ -90,10 +90,11 @@ describe('shared transport with independent consumers', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
   it('uses verified cartographic fallback without requesting unavailable aerial tiles', async () => {
-    const { fetchDisplayTile } = await import('./data')
+    const { fetchDisplayTile, aerialFallbackTiles } = await import('./data')
     const fetch = vi.fn((url: string) => Promise.resolve(url.includes('tile-index') ? index({ 'seamlessphoto/16/1/2': record(404), 'pale/16/1/2': record() }) : new Response(new Uint8Array([1, 2, 3]))))
     vi.stubGlobal('fetch', fetch)
     const result = await fetchDisplayTile('seamlessphoto', 16, 1, 2, new AbortController().signal)
+    expect(aerialFallbackTiles.has('16/1/2')).toBe(true)
     expect(result.buffer?.byteLength).toBe(3)
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/data/tile-index.json', '/data/tiles/pale/16/1/2.png'])
   })
@@ -144,6 +145,8 @@ describe('shared transport with independent consumers', () => {
     await vi.advanceTimersByTimeAsync(7500)
     const partial = await request
     expect(partial.pending).toEqual([delayed])
+    if (delayed === 'power') expect(partial.power.retrievedAt).toBe('')
+    if (delayed === 'regulation') expect(partial.zoning.retrievedAt).toBe('')
     if (delayed === 'roads') expect(partial.power).toMatchObject({ state: 'bundled', roadsPending: true })
     expect(late).not.toHaveBeenCalled()
     finish(new Response(JSON.stringify(empty)))
@@ -193,7 +196,7 @@ describe('shared transport with independent consumers', () => {
     expect((await fetchTile('flood', 16, 5, 6)).record.status).toBe(-2)
     const { rectangle } = await import('./engine/geometry')
     const power = await loadPower(rectangle([138, 34], 200, 200))
-    expect(power.reason?.en).toContain('Only the five bundled regions can be evaluated offline')
+    expect(power.reason?.en).toContain('Layout capacity is provisional')
     expect(fetch.mock.calls.every(([url]) => url.startsWith('/data/'))).toBe(true)
   })
   it('fetches unbundled official tiles only after opt-in and retains a live 404 as outside evidence', async () => {
@@ -216,11 +219,24 @@ describe('shared transport with independent consumers', () => {
         { type: 'node', id: 1, lon: 140.88, lat: 38.35, tags: { power: 'substation', voltage: '66000' } },
         { type: 'way', id: 2, tags: { highway: 'residential' }, geometry: [{ lon: 140.879, lat: 38.35 }, { lon: 140.881, lat: 38.35 }] },
         { type: 'way', id: 3, tags: { building: 'yes' }, geometry: [{ lon: 140.879, lat: 38.35 }, { lon: 140.881, lat: 38.35 }, { lon: 140.881, lat: 38.351 }, { lon: 140.879, lat: 38.35 }] },
+        { type: 'way', id: 4, tags: { landuse: 'orchard' }, geometry: [{ lon: 140.879, lat: 38.35 }, { lon: 140.881, lat: 38.35 }, { lon: 140.881, lat: 38.351 }, { lon: 140.879, lat: 38.35 }] },
       ] }))))
     vi.stubGlobal('fetch', fetch)
     const power = await loadPower(rectangle([140.88, 38.35], 200, 200))
     expect(power.state).toBe('live')
-    expect(power.assets.features).toHaveLength(3)
+    expect(power.assets.features[3].geometry.type).toBe('Polygon')
+    const { evaluate } = await import('./engine/evaluate')
+    const { DEFAULTS } = await import('./config')
+    const { summarizeRaster, summarizeTerrain } = await import('./engine/raster')
+    const { HAZARD_KEYS } = await import('./data')
+    const hazards = Object.fromEntries(HAZARD_KEYS.map(key => [key, summarizeRaster([])])) as import('./types').Evidence['hazards']
+    const result = evaluate(rectangle([140.88, 38.35], 200, 200), DEFAULTS, { power, hazards,
+      terrain: summarizeTerrain([], 10), sampledAt: '2026-12-04',
+      zoning: { source: '', vintage: '', retrievedAt: '', features: { type: 'FeatureCollection', features: [] } },
+    })
+    expect(result.farmland?.state).toBe('detected')
+    expect(result.farmland?.areaM2).toBeGreaterThan(0)
+    expect(power.assets.features).toHaveLength(4)
     expect(power.assets.features[2].geometry.type).toBe('Polygon')
     expect(fetch.mock.calls.filter(([url]) => url.startsWith('https:'))).toHaveLength(2)
     expect(decodeURIComponent(fetch.mock.calls.at(-1)![0])).toContain('way["highway"]')
@@ -235,7 +251,7 @@ describe('shared transport with independent consumers', () => {
     const parcel = rectangle([132.6, 34.4], 200, 200)
     const failed = await loadPower(parcel)
     expect(failed).toMatchObject({ state: 'unavailable', featuresUnknown: true, roadsUnknown: true })
-    expect(failed.reason?.en).toContain('Power data unavailable for this area')
+    expect(failed.reason?.en).toContain('Could not retrieve power data')
     available = true
     expect((await loadPower(parcel)).state).toBe('live')
   })
@@ -248,8 +264,9 @@ describe('shared transport with independent consumers', () => {
       : new Response('<html>Overpass database socket unavailable</html>', { headers: { 'Content-Type': 'text/html' } }))))
     const failed = await loadPower(rectangle([132.6, 34.4], 200, 200))
     expect(failed.state).toBe('unavailable')
+    expect(failed.retrievedAt).toBe('')
     expect(failed.featuresUnknown).toBe(true)
-    expect(failed.reason?.en).toContain('non-JSON error response')
+    expect(failed.failure).toContain('non-JSON error response')
     expect(failed.reason?.en).not.toContain('Unexpected token')
   })
   it('does not mistake a missing bundled file for an official outside-area response', async () => {
@@ -308,7 +325,7 @@ describe('shared transport with independent consumers', () => {
       : { type: 'FeatureCollection', features: broken ? [null] : [] })))))
     const first = await loadPower(rectangle([140, 35], 200, 200))
     expect(first.state).toBe('unavailable')
-    expect(first.reason?.en).toContain('Invalid power')
+    expect(first.failure).toContain('Invalid power')
     broken = false
     expect((await loadPower(rectangle([140, 35], 200, 200))).state).toBe('bundled')
   })
@@ -327,5 +344,24 @@ describe('registry lot cells', () => {
     const bounds = [140.15,35.80,140.151,35.801]
     await Promise.all([loadLotCells(bounds), loadLotCells(bounds)])
     expect(fetch.mock.calls.map(call => call[0])).toEqual([dataUrl('lots/manifest.json'), dataUrl('lots/edge.geojson')])
+  })
+})
+
+it('uses a matching GSI address-search record to expand a reverse locality', async () => {
+  const {reverseAddress} = await import('./data')
+  const searchResult = {geometry:{coordinates:[140,35]},properties:{addressCode:'13101',title:'東京都千代田区丸の内'}}
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({results:{lv01Nm:'丸の内',muniCd:'13101'}})))
+    .mockResolvedValueOnce(new Response(JSON.stringify([searchResult]))))
+  await expect(reverseAddress([140,35], new AbortController().signal)).resolves.toMatchObject({code:'13101', address:'東京都千代田区丸の内',municipality:{ja:'東京都千代田区'}})
+})
+
+it('resolves a reverse code through the GSI table when locality search has no matching address', async () => {
+  const {reverseAddress} = await import('./data')
+  vi.stubGlobal('fetch',vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({results:{lv01Nm:'丸の内',muniCd:'13101'}})))
+    .mockResolvedValueOnce(new Response('[]'))
+    .mockResolvedValueOnce(new Response('GSI.MUNI_ARRAY["13101"] = \'13,東京都,13101,千代田区\';')))
+  await expect(reverseAddress([140,35],new AbortController().signal)).resolves.toMatchObject({
+    code:'13101',address:'東京都千代田区丸の内',municipality:{ja:'東京都千代田区'},
   })
 })

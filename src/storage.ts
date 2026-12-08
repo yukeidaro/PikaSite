@@ -1,9 +1,18 @@
+import samples from '../public/data/samples.json'
+import { restoreImport } from './engine/addressLots'
 import { UTILITIES } from './data/utilitySources'
-import type { Lang, SavedSite } from './types'
+import type { Lang, SavedSite, Site } from './types'
 import { ASSUMPTION_FIELDS, DEFAULTS, WEIGHTS } from './config'
 import { polygonFromVertices } from './engine/geometry'
 import { capCategoryScore } from './engine/evaluate'
 import { isCallRecord, isComparison } from './engine/inquiryAnswers'
+
+export function snapshotDiffers(saved: SavedSite, working: Omit<SavedSite,'savedAt'>) {
+  return (['site','assumptions','evaluation','layout','inquiries'] as const).some(key => {
+    if (saved[key] === working[key]) return false
+    return JSON.stringify(saved[key]) !== JSON.stringify(working[key])
+  })
+}
 
 const KEY = 'sitecheck:shortlist:v1'
 const EXTERNAL_KEY = 'sitecheck:external-services:v1'
@@ -28,9 +37,50 @@ export function readExternalServices(): { enabled: boolean; error: boolean } {
 export function writeExternalServices(enabled: boolean) {
   localStorage.setItem(EXTERNAL_KEY, String(enabled))
 }
+type Target = Pick<SavedSite['assumptions'], 'targetMw' | 'targetStated'>
+export function readUrlTarget(params:URLSearchParams): Target | undefined {
+  const stated = params.get('targetStated')
+  const mw = Number(params.get('targetMw'))
+  const range = ASSUMPTION_FIELDS.find(f => f.key === 'targetMw')!
+  if (!['0','1'].includes(stated ?? '') || !Number.isFinite(mw) || mw < range.min || mw > range.max) return
+  return {targetMw:mw,targetStated:stated === '1'}
+}
+export function writeUrlTarget(params:URLSearchParams, scenario?:Target) {
+  if (scenario) {
+    params.set('targetMw',String(scenario.targetMw))
+    params.set('targetStated',scenario.targetStated ? '1' : '0')
+  } else {
+    params.delete('targetMw')
+    params.delete('targetStated')
+  }
+}
+const workingPrefix = 'pika:working:'
+function restoreSite(site:Site) {
+  if (site.id === 'inzai-river' && site.location.ja === '千葉県印西市 利根川付近') {
+    const sample = samples.find(s=>s.id === site.id)!
+    return {...site,location:{ja:sample.locationJa,en:sample.locationEn},
+      name:site.name.ja === '印西市 利根川沿いのサンプル区画' ? {ja:sample.ja,en:sample.en} : site.name}
+  }
+  return restoreImport(site)
+}
+export function saveWorkingSite(site: Site, assumptions?: SavedSite["assumptions"], inquiries?: SavedSite["inquiries"]) {
+  sessionStorage.setItem(workingPrefix + site.id, JSON.stringify({ ...site, assumptions, inquiries }))
+}
+export function readWorkingSite(id: string): (Site & Pick<Partial<SavedSite>, "assumptions" | "inquiries">) | null {
+  const stored: unknown = JSON.parse(sessionStorage.getItem(workingPrefix + id) || 'null')
+  if (!isRecord(stored)) return null
+  const { assumptions, inquiries, ...site } = stored
+  if (!isWorkingSite(site) || site.id !== id) return null
+  const scenario = isRecord(assumptions) ? { ...DEFAULTS, ...assumptions } : undefined
+  return { ...restoreSite(site), ...(isAssumptions(scenario) && {assumptions:scenario}), ...(isInquiries(inquiries) && {inquiries}) }
+}
 export function clearLocalSiteData() {
+  if (typeof sessionStorage !== 'undefined') {
+    const keys = Array.from({length:sessionStorage.length}, (_, i) => sessionStorage.key(i))
+    for (const key of keys) if (key?.startsWith(workingPrefix) || key === "pika:agent-conversation") sessionStorage.removeItem(key)
+  }
   const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-  for (const key of keys) if (key === KEY || key?.startsWith(`${KEY}:recovery`)) localStorage.removeItem(key)
+  for (const key of keys) if (key === KEY || key?.startsWith(`${KEY}:recovery`) || key?.startsWith('pika:survey:')) localStorage.removeItem(key)
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'
@@ -65,6 +115,7 @@ function isNearest(value: unknown): boolean {
   return value === null || isRecord(value) && typeof value.name === 'string' && typeof value.id === 'string'
     && finite(value.km) && value.km >= 0 && (value.voltage === null || finite(value.voltage))
     && Array.isArray(value.coordinates) && value.coordinates.length === 2 && value.coordinates.every(finite)
+    && (value.registeredName == null || typeof value.registeredName === 'string')
     && (value.operator === undefined || typeof value.operator === 'string')
     && (value.outsideGuide === undefined || typeof value.outsideGuide === 'boolean')
 }
@@ -75,22 +126,52 @@ function isLayoutFeatures(value: unknown): boolean {
       && ['all', 'power', 'cooling', 'building', 'civil', 'access'].includes(String(f.properties.discipline))
       && finite(f.properties.height) && f.properties.height >= 0 && typeof f.properties.color === 'string')
 }
+function isWorkingSite(site: unknown): site is Site {
+  return isRecord(site) && (site.addressFromFile === undefined || typeof site.addressFromFile === 'boolean') && (site.addressText === undefined || typeof site.addressText === 'string') && (site.lotText === undefined || typeof site.lotText === 'string') && typeof site.id === 'string' && isText(site.name) && isText(site.location) && isPolygon(site.polygon) && (site.boundaryBasis === undefined || isText(site.boundaryBasis))
+    && (site.parentSiteId === undefined || typeof site.parentSiteId === 'string')
+    && (site.municipality === undefined || isText(site.municipality)) && (site.municipalityCode === undefined || typeof site.municipalityCode === 'string')
+    && (site.localityVerified === undefined || typeof site.localityVerified === 'boolean')
+    && (site.reverseLocality === undefined || typeof site.reverseLocality === 'string')
+    && (site.utilityArea === undefined || Object.hasOwn(UTILITIES, String(site.utilityArea)))
+}
+function isAssumptions(assumptions: unknown): assumptions is SavedSite['assumptions'] {
+  return isRecord(assumptions) &&
+    ASSUMPTION_FIELDS.every(field => { const n = assumptions[field.key]; return finite(n) && n >= field.min && n <= field.max })
+    && (assumptions.scoringPriority === undefined || ['standard','power','hazards'].includes(String(assumptions.scoringPriority)))
+    && (assumptions.targetStated === undefined || typeof assumptions.targetStated === 'boolean')
+    && typeof assumptions.supplyDate === 'string' && typeof assumptions.phasing === 'string'
+    && ['campus', 'small', 'container'].includes(String(assumptions.facilityType))
+    && ['air', 'water'].includes(String(assumptions.coolingType))
+    && typeof assumptions.moduleId === 'string' && Array.isArray(assumptions.modules) && assumptions.modules.length > 0
+    && assumptions.modules.every(m => isRecord(m) && typeof m.id === 'string' && isText(m.name)
+      && ['lengthM', 'widthM', 'itKw'].every(key => finite(m[key]) && m[key] > 0) && finite(m.clearanceM) && m.clearanceM >= 0 && ['air', 'water'].includes(String(m.cooling)))
+    && assumptions.modules.some(m => isRecord(m) && m.id === assumptions.moduleId)
+    && ['batteryKwh', 'fuelLitres', 'cutHeightM', 'fillHeightM'].every(key => assumptions[key] === undefined || finite(assumptions[key]) && assumptions[key] >= 0)
+}
+function isInquiries(records: unknown): records is NonNullable<SavedSite['inquiries']> {
+  return isRecord(records) && Object.values(records).every(record =>
+      isRecord(record) && ['not-asked', 'asked', 'answered', 'blocked'].includes(String(record.status))
+      && (record.appliesTo === undefined || Array.isArray(record.appliesTo) && record.appliesTo.every(n => Number.isInteger(n) && n >= 1 && n <= 15))
+      && (record.beforeBoundary === undefined || typeof record.beforeBoundary === 'boolean')
+      && (record.reason === undefined || typeof record.reason === 'string')
+      && ['lots','owners'].every(key => record[key] === undefined || typeof record[key] === 'string' && /^\d*$/.test(record[key]))
+      && ['date', 'who', 'answer', 'gap', 'capacityKva', 'energizationDate', 'contributionYen'].every(key => typeof record[key] === 'string')
+      && (record.comparison === undefined || isComparison(record.comparison))
+      && (record.agentCalls === undefined || Array.isArray(record.agentCalls) && record.agentCalls.every(isCallRecord)))
+}
 export function isSaved(value: unknown): value is SavedSite {
   if (!isRecord(value) || !isRecord(value.site) || !isRecord(value.evaluation) || !isRecord(value.assumptions)) return false
   const { site, evaluation, assumptions } = value
   const fit = evaluation.fit
   if (!isRecord(fit) || !isRecord(fit.features) || !Array.isArray(fit.features.features)) return false
-  return typeof site.id === 'string' && isText(site.name) && isText(site.location) && isPolygon(site.polygon) && (site.boundaryBasis === undefined || isText(site.boundaryBasis))
-    && (site.municipality === undefined || isText(site.municipality)) && (site.municipalityCode === undefined || typeof site.municipalityCode === 'string')
-    && (site.localityVerified === undefined || typeof site.localityVerified === 'boolean')
-    && (site.reverseLocality === undefined || typeof site.reverseLocality === 'string')
-    && (site.utilityArea === undefined || Object.hasOwn(UTILITIES, String(site.utilityArea)))
+  return isWorkingSite(site)
     && ['score', 'completeness', 'hazardCompleteness', 'areaM2'].every(key => finite(evaluation[key]) && evaluation[key] >= 0)
     && isVerdict(evaluation.verdict) && isDate(evaluation.evaluatedAt) && isDate(value.savedAt)
     && Array.isArray(evaluation.knockouts) && evaluation.knockouts.every(value => isText(value) && isRecord(value) && (value.summary === undefined || isText(value.summary)))
     && Array.isArray(evaluation.evidenceWarnings) && evaluation.evidenceWarnings.every(value => isText(value) && isRecord(value) && (value.summary === undefined || isText(value.summary)))
     && Array.isArray(evaluation.categories) && Object.keys(WEIGHTS).every(id => evaluation.categories instanceof Array && evaluation.categories.some(c => isRecord(c) && c.id === id))
     && evaluation.categories.every(c => isRecord(c) && Object.hasOwn(WEIGHTS, String(c.id)) && finite(c.score) && finite(c.weight) && isVerdict(c.verdict) && Array.isArray(c.metrics) && c.metrics.every(isMetric))
+    && (evaluation.nearestTower === undefined || isNearest(evaluation.nearestTower))
     && ['nearest66', 'nearest154', 'nearestLine', 'nearestSupply', 'nearestDc'].every(key => isNearest(evaluation[key]))
     && ['hallFootprintM2', 'floorAreaM2', 'footprintM2', 'innerAreaM2', 'itMw', 'mva', 'supplyKw', 'transformers', 'generators', 'rackPotentialMw', 'equipmentLimitMw'].every(key => finite(fit[key]) && fit[key] >= 0)
     && finite(fit.angle) && typeof fit.voltage === 'string' && typeof fit.targetFits === 'boolean'
@@ -103,23 +184,8 @@ export function isSaved(value: unknown): value is SavedSite {
     && (value.layout === undefined || isRecord(value.layout) && ['A', 'B', 'C'].includes(String(value.layout.option))
       && finite(value.layout.rotation) && typeof value.layout.edited === 'boolean'
       && (value.layout.features === undefined || isLayoutFeatures(value.layout.features)))
-    && ASSUMPTION_FIELDS.every(field => { const n = assumptions[field.key]; return finite(n) && n >= field.min && n <= field.max })
-    && (assumptions.scoringPriority === undefined || ['standard','power','hazards'].includes(String(assumptions.scoringPriority)))
-    && typeof assumptions.supplyDate === 'string' && typeof assumptions.phasing === 'string'
-    && ['campus', 'small', 'container'].includes(String(assumptions.facilityType))
-    && ['air', 'water'].includes(String(assumptions.coolingType))
-    && typeof assumptions.moduleId === 'string' && Array.isArray(assumptions.modules) && assumptions.modules.length > 0
-    && assumptions.modules.every(m => isRecord(m) && typeof m.id === 'string' && isText(m.name)
-      && ['lengthM', 'widthM', 'itKw'].every(key => finite(m[key]) && m[key] > 0) && finite(m.clearanceM) && m.clearanceM >= 0 && ['air', 'water'].includes(String(m.cooling)))
-    && assumptions.modules.some(m => isRecord(m) && m.id === assumptions.moduleId)
-    && ['batteryKwh', 'fuelLitres', 'cutHeightM', 'fillHeightM'].every(key => assumptions[key] === undefined || finite(assumptions[key]) && assumptions[key] >= 0)
-    && (value.inquiries === undefined || isRecord(value.inquiries) && Object.values(value.inquiries).every(record =>
-      isRecord(record) && ['not-asked', 'asked', 'answered', 'blocked'].includes(String(record.status))
-      && (record.reason === undefined || typeof record.reason === 'string')
-      && ['lots','owners'].every(key => record[key] === undefined || typeof record[key] === 'string' && /^\d*$/.test(record[key]))
-      && ['date', 'who', 'answer', 'gap', 'capacityKva', 'energizationDate', 'contributionYen'].every(key => typeof record[key] === 'string')
-      && (record.comparison === undefined || isComparison(record.comparison))
-      && (record.agentCalls === undefined || Array.isArray(record.agentCalls) && record.agentCalls.every(isCallRecord))))
+    && isAssumptions(assumptions)
+    && (value.inquiries === undefined || isInquiries(value.inquiries))
 }
 export function readSaved(): { sites: SavedSite[]; error: boolean } {
   try {
@@ -139,7 +205,7 @@ export function readSaved(): { sites: SavedSite[]; error: boolean } {
         }))
         const score = Math.min(evaluation.score, Math.round(categories.reduce((sum, category) => sum + category.score, 0)))
         const verdict = score < 50 ? 'fail' : evaluation.verdict === 'pass' && (score < 70 || categories.some(c => c.verdict === 'fail')) ? 'caution' : evaluation.verdict
-        sites.push({ ...migrated, evaluation: { ...evaluation, categories, score, verdict } })
+        sites.push({ ...migrated, site:restoreSite(migrated.site), evaluation: { ...evaluation, categories, score, verdict } })
       }
       else error = true
     }

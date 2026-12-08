@@ -1,5 +1,6 @@
+import { addressRegion, withRegion } from './engine/addressLots'
 import type { Geometry } from 'geojson'
-import type { Assets } from './types'
+import { text, type Assets } from './types'
 
 export type ZoningProperties = { code?: number; coverage?: number; far?: number }
 export function zoningProperties(value: unknown): ZoningProperties {
@@ -31,10 +32,14 @@ export function validateAddresses(value: unknown): AddressResult[] {
   assertAddresses(value)
   return value
 }
-export function validateReverseAddress(value: unknown): string {
+export function validateReverseAddress(value: unknown) {
   if (!isRecord(value) || !isRecord(value.results) || typeof value.results.lv01Nm !== 'string' || !value.results.lv01Nm.trim()
     || typeof value.results.muniCd !== 'string' || !/^(0[1-9]|[1-3]\d|4[0-7])\d{3}$/.test(value.results.muniCd)) throw new Error('Invalid GSI reverse-geocoder locality / municipality code')
-  return `${value.results.lv01Nm.trim()} (${value.results.muniCd})`
+  const code = value.results.muniCd
+  const locality = value.results.lv01Nm.trim()
+  const municipality = code === '12231' ? text('印西市','Inzai City') : undefined
+  return {code, municipality, address: municipality ? withRegion(locality,addressRegion('千葉県'+municipality.ja)) : locality}
+
 }
 const position = (value: unknown): value is number[] => Array.isArray(value) && value.length >= 2 && value.length <= 3
   && value.every(n => typeof n === 'number' && Number.isFinite(n)) && Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90
@@ -62,6 +67,7 @@ function assertGeoJSON(value: unknown, kind: 'power' | 'zoning'): asserts value 
     for (const key of kind === 'power' ? ['power', 'voltage', 'name', 'operator', 'highway'] : []) {
       if (feature.properties[key] !== undefined && typeof feature.properties[key] !== 'string' && !(key === 'voltage' && typeof feature.properties[key] === 'number')) throw new Error(`Invalid ${kind} property ${key} at feature ${index}`)
     }
+    if (kind === 'power' && feature.properties.power === 'tower' && feature.geometry.type !== 'Point') throw new Error('Invalid power tower geometry')
     if (kind === 'zoning' && !['Polygon', 'MultiPolygon'].includes(feature.geometry.type)) throw new Error(`Invalid zoning geometry at feature ${index}`)
   }
 }

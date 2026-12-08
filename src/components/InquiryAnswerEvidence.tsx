@@ -1,4 +1,4 @@
-import { AGENT_REVIEW, COMPARISONS, hasAgentAnswers, hasRecordedAnswer, RECORDED_ANSWER } from '../engine/inquiryAnswers'
+import { BEFORE_BOUNDARY, AGENT_REVIEW, COMPARISONS, hasAgentAnswers, hasRecordedAnswer, RECORDED_ANSWER } from '../engine/inquiryAnswers'
 import type { InquiryCall, InquiryRecord, Lang } from '../types'
 import { text } from '../types'
 import { InquiryUpdateVisual } from './InquiryUpdateVisual'
@@ -29,7 +29,7 @@ export function InquiryAnswerEvidence({ record, lang, report = false }: { record
   const answered = hasRecordedAnswer(record)
   const calls = [...(record.agentCalls ?? [])].reverse()
   return <div className="inquiry-answer-evidence">
-    {answered && <p><strong className="inquiry-answer-badge">{RECORDED_ANSWER[lang]}</strong>
+    {answered && <p><strong className="inquiry-answer-badge">{(record.beforeBoundary ? BEFORE_BOUNDARY : RECORDED_ANSWER)[lang]}</strong>
       {record.comparison && <> · {COMPARISONS[record.comparison][lang]}</>}
       {!agent && !record.comparison && <> · {text('過去の記録：比較タグなし', 'Legacy reply: no comparison tag')[lang]}</>}
       {agent && <> · {text('デモ参加者の回答（実際の窓口回答ではありません）', 'Demo participant answer (not a real office reply)')[lang]}</>}

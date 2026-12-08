@@ -1,0 +1,49 @@
+import { Feedback } from '../backend/launcher'
+import { recordUsage } from '../backend/client'
+import { centroid } from '@turf/turf'
+import { coordinates, jstDate } from '../format'
+import { lazy, Suspense, useState } from 'react'
+import { sitePlace } from '../engine/addressLots'
+import { deliverableRows, downloadCsv, exportSurvey, statuses, surveyFilename, surveyTitle } from '../engine/deliverable'
+import type { Inquiry } from '../engine/inquiries'
+import { text, type Site, type Evaluation, type Assumptions, type InquiryRecords, type Lang } from '../types'
+import './survey.css'
+
+const SurveyForm = lazy(() => import("./SurveyForm"))
+export type SurveyState = {offline?:boolean;allLoading:boolean;pending:string[];roadLoading:boolean;failed:boolean;retry:()=>void}
+export function SurveyDeliverable({ state,onForm,assumptions, standalone, frontage, site, result, records, items, lang, open }: {state:SurveyState; onForm?:(active:boolean)=>void; assumptions:Assumptions; standalone?: boolean; frontage?: import('../engine/frontage').Frontage; site: Site; result: Evaluation; records: InquiryRecords; items: Inquiry[]; lang: Lang; open: (id: string) => void}) {
+  const rows = deliverableRows(site, result, records, {items, frontage}, lang)
+  const [feedback, setFeedback] = useState('')
+  const t = (ja: string, en: string) => text(ja, en)[lang]
+  const [form,setForm] = useState(false)
+  const sources:Record<string,number[]> = {route:[12],offices:rows.map(r=>r.no),power:[3,12,13],roads:[3,10,12],hazards:[11],regulation:[1,9],site:[10]}
+  const pendingRows = state.allLoading ? rows.map(r=>r.no) : [...(state.roadLoading ? [10] : []),...state.pending.flatMap(s=>sources[s] ?? [])]
+  const counts = (Object.keys(statuses) as (keyof typeof statuses)[]).map(status => ({status, count: rows.filter(r => !pendingRows.includes(r.no) && r.status === status).length}))
+  const busy = state.allLoading || state.roadLoading || !!state.pending.length
+  const status = busy ? <p role="status" className="no-print">{t('取得中… 完了後に書き出せます。','Loading… Export is available when retrieval finishes.')}</p>
+    : state.failed || frontage === undefined && !state.offline ? <p role="status" className="no-print">{t('取得できませんでした','Could not retrieve data')} <button onClick={state.retry}>{t('再試行','Retry')}</button></p> : state.offline && frontage === undefined ? <p>{t('前面道路は外部データをオンにして確認してください。','Enable external data to check frontage roads.')}</p> : null
+  const changeForm = (value:boolean) => {setForm(value);onForm?.(value)}
+  const tabs = standalone && <nav className="survey-actions no-print"><button aria-pressed={!form} onClick={()=>changeForm(false)}>{t('調査成果表','Survey results')}</button><button aria-pressed={form} onClick={()=>changeForm(true)}>{t('用地調査票（提出用）','Land survey sheet (submission)')}</button></nav>
+  if (form) return <>{tabs}{status}<Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><SurveyForm pendingRows={pendingRows} key={site.id} site={site} assumptions={assumptions} result={result} rows={rows} lang={lang}/></Suspense></>
+  const metadata = [[t('候補地名','Site name'),site.name[lang]],[t('住所・地番','Address and lot'),sitePlace(site,lang)],[t('座標','Coordinates'), coordinates(centroid(site.polygon).geometry.coordinates,lang)],[t('出力日','Export date'),jstDate(new Date().toISOString())]]
+  return <article className="report-page survey-sheet">
+    {tabs}{status}<header><small>PikaSite · {site.name[lang]}</small><h1>{surveyTitle[lang]}</h1><Feedback table page="deliverable" lang={lang} />
+      <p>{sitePlace(site,lang)}</p>
+      <p>{t('公開データでわかる項目と、窓口に確認が必要な項目を分けています。窓口の回答を記録すると、この表に反映されます。', 'This table distinguishes public data from questions for the responsible office. Recorded replies appear here.')}</p>
+    </header>
+    <div className="survey-bar" aria-hidden="true">{counts.filter(c => c.count).map(c => <i key={c.status} data-status={c.status} style={{ flex: c.count }} />)}</div>
+    <div className="survey-counts">{counts.map(c => <span key={c.status} data-status={c.status}>{statuses[c.status][lang]} <b>{c.count}</b></span>)}</div>
+    <div className="survey-actions no-print"><button disabled={busy} className="button secondary" onClick={async () => {
+      try { await navigator.clipboard.writeText(exportSurvey(rows, lang, false)); void recordUsage('export', site.id); setFeedback(t('コピーしました', 'Copied')) }
+      catch { setFeedback(t('コピーできません。CSVで保存してください。', 'Copy failed. Use CSV export.')) }
+    }}>{t('コピー','Copy')}</button><button disabled={busy} className="button secondary" onClick={() => { downloadCsv(exportSurvey(rows, lang, true, metadata), surveyFilename(site.name[lang])); setFeedback(t('CSVを書き出しました','CSV exported')); void recordUsage('export', site.id) }}>{t('CSVで書き出す','Export CSV')}</button>{standalone && <button disabled={busy} className="button secondary" onClick={() => { void recordUsage('export', site.id); window.print() }}>{t('印刷','Print')}</button>}<small role="status">{feedback}</small></div>
+    {rows.map(r => <details className={'survey-row'+(r.status === 'answered' ? ' answered' : '')} key={r.no}><summary>
+      <b className="survey-no">{r.no}</b><strong>{r.label}</strong><span className="survey-chip" data-status={r.status}>{pendingRows.includes(r.no) ? t('取得中…','Loading…') : statuses[r.status][lang]}</span>
+      <span className="survey-value">{!pendingRows.includes(r.no) && r.note && r.note + ' · '}{!pendingRows.includes(r.no) && r.value.replaceAll('\n', ' / ')}</span>{r.status === 'answered' && r.date && <small>{t('確認日','Date checked')} · {jstDate(r.date)}</small>}{r.status !== 'answered' && <small>{t('次に聞く相手','Next contact')} · {r.askWho}</small>}
+    </summary><div className="survey-detail" hidden={pendingRows.includes(r.no)}>{[...new Set([r.status === 'answered' ? '' : r.value, r.basis, r.source])].filter(Boolean).map(v => <p key={v}>{v}</p>)}
+      {r.links.map(url => <a key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname} ↗ </a>)}
+      {r.inquiryId && <button className="button secondary" onClick={() => open(r.inquiryId!)}>{t('照会を開く','Open inquiry')}</button>}
+      {r.no === 15 && items.some(i => i.id === 'water') && <button className="button secondary" onClick={() => open('water')}>{t('水道の照会を開く','Open water inquiry')}</button>}
+    </div></details>)}
+  </article>
+}

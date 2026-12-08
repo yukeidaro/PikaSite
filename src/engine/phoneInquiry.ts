@@ -1,3 +1,4 @@
+import { sitePlace } from './addressLots'
 import { text, type Lang, type Site, type Text } from '../types'
 
 export const fiberQuestions = [
@@ -5,7 +6,25 @@ export const fiberQuestions = [
   text('別々の経路を2本引けますか。', 'Can you provide two separate routes?'),
   text('引き込みにかかる期間と費用の目安はどれくらいですか。', 'How long would installation take and roughly what would it cost?'),
 ]
+export const surveyOffices = {
+  hazards: { topic: text('地域のハザード', 'Local hazards'), office: text('市町村の防災担当','Municipal disaster office'), questions: [
+    text('浸水や土砂災害の想定区域に入りますか。','Is the site in a flood or landslide hazard area?'),
+    text('最新のハザードマップを確認できますか。','Where can we check the latest hazard maps?')] },
+  heritage: { topic: text('埋蔵文化財', 'Buried cultural property'), office: text('市町村の教育委員会・文化財担当', 'Municipal education board or heritage office'), questions: [
+    text('周知の埋蔵文化財包蔵地に入りますか。', 'Is this a known buried cultural property site?'),
+    text('工事前に届出や試掘が必要ですか。', 'Do we need notification or trial excavation before construction?')] },
+  river: { topic: text('特定都市河川の流域', 'Designated urban river basin'), office: text('河川管理者・都道府県の河川担当', 'River administrator or prefectural river office'), questions: [
+    text('この敷地は特定都市河川の指定流域に入りますか。', 'Is this parcel in a designated urban river basin?')] },
+  fill: { topic: text('盛土規制区域', 'Fill regulation zones'), office: text('都道府県または指定市の盛土規制担当', 'Prefectural or designated city fill permit office'), questions: [
+    text('宅地造成等工事規制区域に入りますか。', 'Is this within a residential land development regulation zone?'),
+    text('特定盛土等規制区域に入りますか。', 'Is this within a specific embankment regulation zone?')] },
+  services: { topic: text('上下水道・ガスの敷設', 'Water, sewer and gas mains'), office: text('水道担当・下水道担当・ガス事業者', 'Water office, sewer office and gas provider'), questions: [
+    text('水道管の位置と引き込みの可否を教えてください。', 'Where is the water main and can we connect?'),
+    text('下水道の敷設と接続先を教えてください。', 'Is there a sewer and where can we connect?'),
+    text('ガス管の位置と引き込みの可否を教えてください。', 'Where is the gas main and can we connect?')] },
+}
 const offices = {
+  ...surveyOffices,
   fire: {
     topic: text('設備の火災対策', 'fire safety'),
     questions: [
@@ -27,7 +46,7 @@ const offices = {
     questions: [
       text('ここにデータセンターを建てられますか。', 'Can we build a data center here?'),
       text('敷地のどこまで建物に使えますか。', 'How much of the land can buildings cover?'),
-      text('建物全体の床面積に上限はありますか。', 'Is there a limit on total floor space?'),
+      text('都市計画道路や公園が敷地にかかりますか。', 'Do planned roads or parks cross the site?'),
     ],
   },
   building: {
@@ -108,7 +127,7 @@ export type PhoneOffice = keyof typeof offices
 export function phoneInquiry(id: PhoneOffice, site: Site, lang: Lang, ai = false) {
   const office = offices[id]
   const clean = (name?: string) => name?.replace(/\([^)]*\)|（[^）]*）/g, '').trim()
-  const place = [lang === 'ja' && clean(site.reverseLocality), clean(site.location[lang]), clean(site.municipality?.[lang]), clean(site.reverseLocality)]
+  const place = (site.addressText && sitePlace(site,lang)) || [lang === 'en' && clean(site.location.en), clean(sitePlace(site,lang)), clean(site.municipality?.[lang]), clean(site.reverseLocality)]
     .find((name): name is string => typeof name === 'string' && !!name && name.length <= 50 && !/^(Lat\b|緯度)|unverified|unknown|未確認|[／/]/i.test(name))
   const where = !place ? 'in your area' : /^(near|off|in) /i.test(place) ? place[0].toLowerCase() + place.slice(1) : `in ${place}`
   const topic = office.topic[lang]

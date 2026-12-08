@@ -1,0 +1,3197 @@
+{
+ "note": {
+  "source": "Each utility’s official pages and files, including the OCCTO common form",
+  "readDate": "2026-12-06",
+  "editor": "Edited and summarised by PikaSite. File coverage is recorded in readStatus."
+ },
+ "utilities": {
+  "hokkaido": {
+   "utility": "北海道電力ネットワーク株式会社",
+   "procedureName": "供給側接続事前検討（供給照会）",
+   "guideUrl": "https://www.hepco.co.jp/network/con_service/application/supply_inquiry_app.html",
+   "formBasis": "2種類。(a) 電気工事会社等の新設用＝独自様式「供給側接続事前検討申込書（新設供給検討申込用）」、(b) 小売電気事業者用＝広域機関指定様式（OCCTO LP1と同じ項目。宛先が北海道電力ネットワーク株式会社）。下のfieldsは(a)の項目。(b)はocctoのfieldsと同じ",
+   "files": [
+    {
+     "url": "https://www.hepco.co.jp/network/con_service/application/xls/supply_side_con_prior_ap_new.xlsx",
+     "kind": "form",
+     "format": "xlsx",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（新設供給検討申込用）",
+     "revisionDate": null
+    },
+    {
+     "url": "https://www.hepco.co.jp/network/con_service/application/xls/supply_side_con_prior_ap.xlsx",
+     "kind": "form",
+     "format": "xlsx",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（広域機関指定様式）",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.hepco.co.jp/network/con_service/application/pdf/supply_inquiry_web_app.pdf",
+     "kind": "guide",
+     "format": "pdf",
+     "readStatus": "partial",
+     "title": "供給側接続事前検討Web申込みサービス ご利用方法",
+     "revisionDate": "2025年10月"
+    },
+    {
+     "url": "https://www.hepco.co.jp/network/con_service/stipulation/pdf/sp_sys_access.pdf",
+     "kind": "rule",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "系統アクセスマニュアル",
+     "revisionDate": "令和８年１０月 １日（第１４次改正）"
+    }
+   ],
+   "submission": {
+    "method": "特別高圧: 申込書を作成し「必要書類を郵送もしくはメールでご送付願います」（カスタマーサービスセンター 需要受付グループ。来社受付窓口なし）。低圧・高圧: 「供給側接続事前検討Web申込みサービス」。Web利用方法PDFは特別高圧を「紙媒体でのお申込み」と記載",
+    "whoCanApply": "新設供給: 「電気工事会社さま等」または「小売電気事業者さま」。設備変更（増加・減少）の特別高圧: 「小売電気事業者さま」のみ",
+    "fee": null,
+    "replyTime": "系統アクセスマニュアル: 「原則として、事前検討の受付日から２週間以内」。案内ページの表（Web申込みサービスの確認事項）: 外線工事要否など＝「原則2週間以内」、供給方法・工事期間・工事費負担金等概算額など＝「1カ月程度」（予備送電サービス希望時は「1～1.5カ月程度」）。検討条件ごとに加算",
+    "attachments": [
+     "最寄りの当社設備を含めた需要場所の位置図",
+     "供給希望地点が記載された平面図",
+     "単線結線図",
+     "引込線支持点や受電柱位置等が記載された建築平面図・立面図",
+     "受電用遮断器までの需要者様引込管路ルート（亘長・曲げ箇所・管路種別・管路口径を含む）が記載された建物図面",
+     "特殊機器の特性に関する資料（定常および始動時の電力値・力率、機器の始動方法・時間・起動順、負荷変動周期等）"
+    ],
+    "attachmentsNote": "上の資料名は案内ページの「お申し込み前の確認事項」の表（Web申込みサービスの項）にあるもの。1行目だけが2週間回答の必要資料、2行目以降は1カ月程度の検討の必要資料。特別高圧の紙申込みに同じ表が適用されるかはページ上で明示されていない",
+    "landRightsDocs": "not mentioned（申込書2種・案内ページ・マニュアルの事前検討の項に記載なし。マニュアルで用地の使用権原書類が出てくるのは発電設備側 p.17）"
+   },
+   "fields": [
+    {
+     "section": "１．申込者情報",
+     "label": "申込者情報／電気工事会社名（設計会社等）／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者情報",
+     "label": "申込者情報／電気工事会社名（設計会社等）／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者情報",
+     "label": "申込者情報／電気工事会社名（設計会社等）／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者情報",
+     "label": "担当者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者情報",
+     "label": "担当者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者情報",
+     "label": "担当者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者情報",
+     "label": "担当者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "低圧供給／供給電気方式・供給電圧",
+     "required": null,
+     "note": null,
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "低圧供給／契約電流・契約容量・契約電力",
+     "required": null,
+     "note": "単位 Ａ／ｋＶＡ／ｋＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "高圧供給／契約電力",
+     "required": null,
+     "note": "単位 kＷ（様式上の見出しは「高圧供給」。特別高圧用の別見出しはない）",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "高圧供給／供給電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "高圧供給／（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "高圧供給／計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "高圧供給／予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。供給電圧・計量電圧（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    }
+   ],
+   "sourceQuotes": [
+    "必要書類を郵送もしくはメールでご送付願います",
+    "特別高圧は、供給側接続事前検討Web申込み対象外となり、紙媒体でのお申込みとなります。",
+    "事前検討の回答を、原則として、事前検討の受付日から２週間以内に行う",
+    "最寄りの当社設備を含めた需要場所の位置図",
+    "来社受付窓口をご用意しておりませんので"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "工事会社等の新設用は独自様式。小売用は様式LP1。",
+     "en": "Contractors use the new-supply form. Retailers use LP1."
+    },
+    "method": {
+     "ja": "特別高圧は「郵送もしくはメール」。低圧・高圧はWeb申込み。",
+     "en": "For extra-high voltage, use post or email. For low or high voltage, apply online."
+    },
+    "who": {
+     "ja": "新設は電気工事会社等または小売電気事業者。特別高圧の設備変更は小売のみ。",
+     "en": "Contractors or retailers can apply for new supply. Only retailers can apply for extra-high-voltage equipment changes."
+    },
+    "detail": {
+     "ja": "工期・負担金等は「1カ月程度」、予備送電希望時は「1～1.5カ月程度」。検討条件ごとに加算。",
+     "en": "Allow about one month for schedule and cost, or 1–1.5 months with reserve transmission. Additional scenarios add time."
+    },
+    "attachments": {
+     "ja": "Webの工事要否検討は位置図。詳細検討は供給希望地点の平面図・単線結線図・建築図・引込管路図・特殊機器資料等。特別高圧の紙申込みへの適用は明記なし。",
+     "en": "For the web study, provide a location map showing nearby utility equipment. Detailed studies also require a supply-point plan, single-line diagram, building and duct drawings and special-equipment specifications. The guide does not specify whether this list applies to extra-high-voltage paper applications."
+    }
+   }
+  },
+  "tohoku": {
+   "utility": "東北電力ネットワーク株式会社",
+   "procedureName": "供給側接続事前検討申込み",
+   "guideUrl": "https://nw.tohoku-epco.co.jp/consignment/request/demand/",
+   "formBasis": "OCCTO LP1と同じ項目の申込書（様式番号の表記は「様式LP1-20271102」）＋独自の「事前検討申込確認票」（2026年11月4日以降必須）",
+   "files": [
+    {
+     "url": "https://nw.tohoku-epco.co.jp/consignment/request/demand/data/ta.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（記入例含む）",
+     "revisionDate": "様式LP1-20271102"
+    },
+    {
+     "url": "https://nw.tohoku-epco.co.jp/consignment/request/demand/pdf/tb.pdf",
+     "kind": "form",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（PDF版・記入例含む）",
+     "revisionDate": "様式LP1-20271102"
+    },
+    {
+     "url": "https://nw.tohoku-epco.co.jp/consignment/request/demand/data/2-2_013.xlsx",
+     "kind": "form",
+     "format": "xlsx",
+     "readStatus": "full",
+     "title": "事前検討申込確認票",
+     "revisionDate": null
+    },
+    {
+     "url": "https://nw.tohoku-epco.co.jp/consignment/request/demand/pdf/w.pdf",
+     "kind": "guide",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "申込み内容別の提出書類について",
+     "revisionDate": null
+    },
+    {
+     "url": "https://nw.tohoku-epco.co.jp/consignment/request/demand/data/1603_08a.doc",
+     "kind": "form",
+     "format": "doc",
+     "readStatus": "full",
+     "title": "需要者の承諾書の提出省略の取り扱いに関する同意書",
+     "revisionDate": null
+    },
+    {
+     "url": "https://nw.tohoku-epco.co.jp/consignment/request/demand/pdf/1603_08b.pdf",
+     "kind": "form",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "需要者の承諾書の提出省略の取り扱いに関する同意書（PDF版）",
+     "revisionDate": null
+    },
+    {
+     "url": "https://nw.tohoku-epco.co.jp/consignment/system/rule/pdf/rule003.pdf",
+     "kind": "rule",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "系統アクセス検討基準（特別高圧）",
+     "revisionDate": "２０２６年 １０月 １日（第２０回改正）"
+    }
+   ],
+   "submission": {
+    "method": "新設: 小売電気事業者は「高圧託送申込システム」、小売電気事業者以外（需要者さま、工事会社さま等）は「メール」（供給側接続事前検討申込み窓口＝ネットワークサービスセンター 契約2グループ）。新設以外は小売電気事業者が「高圧託送申込システム」。システムを使えない小売電気事業者はメール",
+    "whoCanApply": "「小売電気事業者さま」または「小売電気事業者さま以外※1（需要者さま、工事会社さま等）」。※1＝「小売電気事業者さまが決定している場合は、小売電気事業者さまよりお申込みください。」",
+    "fee": "「事前検討については検討料を申し受けない。」（系統アクセス検討基準（特別高圧）p.19）",
+    "replyTime": "工事の要否・種別は「受付日※から2週間以内に回答いたします。」（不備解消後の受領日が受付日）。その他の項目（工事内容詳細、概算工期、概算工事費負担金等）は「検討期間につきましては、お申込み後、お知らせいたします」。多数申込み・大規模工事・複数パターンで長期化",
+    "attachments": [
+     "「供給側接続事前検討申込書」",
+     "「事前検討申込確認票」",
+     "その他必要資料（平面図等）"
+    ],
+    "attachmentsNote": "「申込み内容別の提出書類について」では、新設の事前検討で使用設備カード（①需要場所の使用区域平面図 ②単線結線図 ③受電設備明細 ④負荷設備明細）、装柱図、発電設備明細、高調波流出電流計算書などが△（※4 希望する検討内容・検討レベルに応じて、必要な資料を提出していただきます。）。確認票は2026年12月1日以降、未提出だと「書類不備として受付不可」",
+    "landRightsDocs": "not mentioned（申込書・確認票・提出書類一覧・基準の別表４に土地の権利書類の記載なし。別表４は「敷地平面図・設備レイアウト」を求める）"
+   },
+   "fields": [
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "※１：当該需要者について、契約に係る供給地点特定番号等（弊社との電気需給契約・託送供給契約等、お客さまを特定できる番号）を左詰めでご記入下さい。記入例の注記: （申込内容が新設の場合は記載不要です）",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他",
+     "category": "other"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": "記入例: 別紙「事前検討申込確認票」のとおり。",
+     "category": "other"
+    },
+    {
+     "section": "事前検討申込確認票／１．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "事前検討申込確認票／１．申込内容",
+     "label": "電気の使用場所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "事前検討申込確認票／２．確認事項",
+     "label": "1【事前検討にて希望される回答項目について】",
+     "required": true,
+     "note": "選択: その他の項目の検討を希望しない。／その他の項目の検討を希望する。（工事内容詳細（配電経路図）／概算工期／概算工事費負担金／その他）。※検討を希望する項目が多いほど検討期間が長期化する場合があります。",
+     "category": "other"
+    },
+    {
+     "section": "事前検討申込確認票／２．確認事項",
+     "label": "2【業種・用途について】",
+     "required": true,
+     "note": "業種・用途を記載してください。※「データセンター」、「植物工場」等、可能な範囲で具体的に記載ください。",
+     "category": "other"
+    },
+    {
+     "section": "事前検討申込確認票／２．確認事項",
+     "label": "3【受電位置の希望有無について】",
+     "required": true,
+     "note": "選択: 既設の受電位置から変更なし／有（平面図に記載のとおり）／無（設備形成上最適な場所を受電位置として検討希望）※受電位置のご希望がない場合でも、平面図のご提出は必要です。",
+     "category": "site"
+    },
+    {
+     "section": "事前検討申込確認票／２．確認事項",
+     "label": "4【上位系統工事が必要となる場合の検討継続の希望有無について】",
+     "required": null,
+     "note": "選択: 上位系統増強工事が必要となることが明らかとなった場合、その他の項目の検討を終了してよい。／…でも、その他の項目の検討継続を希望する。※No.1でその他の項目の検討を希望される場合はご回答ください。",
+     "category": "other"
+    },
+    {
+     "section": "事前検討申込確認票／２．確認事項",
+     "label": "5【概算工期が供給開始希望日を超過する場合の検討継続の希望有無について】",
+     "required": null,
+     "note": "選択: 概算工期が供給開始希望日を超過する場合、その他の項目の検討を終了してよい。／…でも、その他の項目の検討継続を希望する。※No.1でその他の項目の検討を希望される場合はご回答ください。",
+     "category": "schedule"
+    },
+    {
+     "section": "事前検討申込確認票／２．確認事項",
+     "label": "6 その他特記事項（検討を希望する条件等がございましたら記載ください）",
+     "required": null,
+     "note": null,
+     "category": "other"
+    }
+   ],
+   "fieldsNote": "確認票のrequired=trueは「以下事項を確認のうえ選択してください」と確認票自体が受付要件であることによる判断。No.4・5は「No.1でその他の項目の検討を希望される場合はご回答ください」のためnull",
+   "sourceQuotes": [
+    "事前検討については検討料を申し受けない。",
+    "同一地点におけるお申込みの検討パターン数は4パターンまでを上限といたします。",
+    "お申込み時にご提出がない場合は書類不備として受付不可となります。",
+    "申込み件数の上限を協議させていただく場合があります。",
+    "「データセンター」、「植物工場」等、可能な範囲で具体的に記載ください。"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "様式LP1と同じ項目に加え、2026年12月1日以降は確認票がないと「書類不備として受付不可」。",
+     "en": "LP1 fields plus a separate confirmation sheet. From 1 December 2026, applications without it are rejected as incomplete."
+    },
+    "method": {
+     "ja": "新設は小売が高圧託送申込システム、小売以外はメール。システムを使えない小売はメール。",
+     "en": "Retailers use the high-voltage wheeling system, or email if unable to use it. Non-retailers email new-supply applications."
+    },
+    "who": {
+     "ja": "新設は需要者・工事会社等も可。小売が決定済みなら小売から申込み。新設以外は小売。",
+     "en": "Consumers and contractors may apply for new supply. Apply through the retailer if already chosen. Other applications go through retailers."
+    },
+    "detail": {
+     "ja": "不備解消後に受付。概算工期・負担金等は「お申込み後、お知らせいたします」。",
+     "en": "The clock starts once deficiencies are resolved. The utility advises the schedule for cost and duration estimates after application."
+    },
+    "attachments": {
+     "ja": "「供給側接続事前検討申込書」「事前検討申込確認票」、平面図等。使用設備カード・装柱図等は検討内容に応じて提出。",
+     "en": "Submit the application, confirmation sheet and supporting plans. Equipment cards, pole drawings and other documents depend on the scope requested."
+    },
+    "limits": {
+     "ja": "同一地点は「4パターンまで」。申込み件数の上限を協議する場合あり。",
+     "en": "Up to four scenarios per location. The utility may discuss a cap on application numbers."
+    }
+   }
+  },
+  "kanto": {
+   "utility": "東京電力パワーグリッド株式会社",
+   "procedureName": "事前検討（供給側接続事前検討）※小売電気事業者等向け。需要者・電気工事店等向けは「事前協議」（供給事前協議申込WEB受付サービス）",
+   "guideUrl": "https://www.tepco.co.jp/pg/consignment/workshop/procedure/high-pressure/new-changing.html",
+   "formBasis": "事前検討＝OCCTO LP1そのもの（東京電力PGのページはOCCTOの様式ページへリンク。自社版の様式ファイルはない）。事前協議＝Web入力フォーム（入力項目は同意操作の先にあり未取得）",
+   "files": [
+    {
+     "url": "https://www.occto.or.jp/assets/access/kentou/files/LP1_20240410.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（OCCTO様式LP1。東京電力PGが指定）",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.tepco.co.jp/pg/consignment/workshop/procedure/high-pressure/pdf/260924_list.xlsx",
+     "kind": "guide",
+     "format": "xlsx",
+     "readStatus": "full",
+     "title": "申込提出書類および記載項目一覧表",
+     "revisionDate": null
+    },
+    {
+     "url": "https://www.tepco.co.jp/pg/consignment/notification/pdf/takusou_yakkan20260722.pdf",
+     "kind": "rule",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "託送供給等約款",
+     "revisionDate": "令和8 年10 月1 日実施"
+    },
+    {
+     "url": "https://www.tepco.co.jp/pg/consignment/zonemap/pdf/potentialmap.pdf",
+     "kind": "guide",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "大規模供給ポテンシャルマップ",
+     "revisionDate": "作成日：2026年10月30日"
+    }
+   ],
+   "submission": {
+    "method": "事前検討（小売電気事業者等）: 「当社所定の様式に必要事項をご記入のうえ、メールに添付しお申込み」（各契約者に案内済みの申込用メールアドレスへ。公開ページにアドレスなし）。事前協議（需要者・電気工事店等）: 「事前協議申込Web受付サービス」（Web入力、資料をWebで添付）",
+    "whoCanApply": "事前検討: 「小売電気事業者さま等」（約款上は「契約者」）。事前協議: 「需要者さまや電気工事店さま等」「電気工事店さま、電気主任技術者さま等」",
+    "fee": null,
+    "replyTime": "事前検討: 「原則として供給側接続事前検討の申込みから２週間以内に検討結果をお知らせいたします。」（約款）。事前協議: 「登録完了メールの翌日から5営業日を目途に…ご連絡」（最初の連絡の目安であり検討結果の期限ではない）。特別高圧は供給対策検討を実施し、期間は「エリアごとに異なります」",
+    "attachments": [
+     "（事前協議・架空線供給）１．付近図（地図等）",
+     "２．構内平面図（建物、敷地境界、引込位置が分かるもの）",
+     "３．単線結線図",
+     "４．負荷設備明細",
+     "５．装柱断面図（引込位置の高圧装柱が分かるもの）",
+     "（事前協議・地中線供給）４．引込・配管詳細図の案（供給ルートの平断面図）",
+     "６．当社配管設備とお客さま配管設備接続予定位置の全景写真（官民境界部等）"
+    ],
+    "attachmentsNote": "上は事前協議Webフォームの注意事項ページにある「ご提出いただきたい資料」。事前検討（メール・OCCTO様式）の添付資料は公開ページに指定なし。約款は「契約者への情報開示に係る需要者の承諾書（当社所定の様式によります。）をあわせて提出していただくことがあります」と記載",
+    "landRightsDocs": "not mentioned（事前検討・事前協議の必要資料に土地の権利書類の指定なし。約款で「用地についての使用権原を証する文書」が出てくるのは発電設備側 p.22。契約申込みの一覧表には「電気の使用住所（需要場所）は、土地登記簿上の「地番」ではなく「住居表示」上の住所を記載願います」とある）"
+   },
+   "fields": [
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "※１：当該需要者について，契約に係る供給地点特定番号等（弊社との電気需給契約・託送供給契約等,お客さまを特定できる番号）を左詰めでご記入下さい。記入例の注記: 請求書等に記載の供給地点特定番号（２２桁）またはお客さま番号等お客さまを特定できる番号をハイフン抜きでご記載下さい。",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他",
+     "category": "other"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    },
+    {
+     "section": "約款9(2)ロ（申込みで明らかにする事項）",
+     "label": "(ｲ) 需要者の名称，用途，需要場所（供給地点特定番号を含みます。）および供給地点",
+     "required": null,
+     "note": "様式LP1に「用途」の独立欄はない",
+     "category": "site"
+    },
+    {
+     "section": "約款9(2)ロ（申込みで明らかにする事項）",
+     "label": "(ﾛ) 契約電力（分割接続供給を希望される場合は，１需要場所において使用できる最大電力〔キロワット〕といたします。），契約電流または契約容量",
+     "required": null,
+     "note": null,
+     "category": "power"
+    },
+    {
+     "section": "約款9(2)ロ（申込みで明らかにする事項）",
+     "label": "(ﾊ) 供給地点における供給電気方式および供給電圧",
+     "required": null,
+     "note": null,
+     "category": "power"
+    },
+    {
+     "section": "約款9(2)ロ（申込みで明らかにする事項）",
+     "label": "(ﾆ) 負荷設備または主開閉器",
+     "required": null,
+     "note": "様式LP1に独立欄はない",
+     "category": "equipment"
+    },
+    {
+     "section": "約款9(2)ロ（申込みで明らかにする事項）",
+     "label": "(ﾎ) 接続供給の開始希望日および使用期間",
+     "required": null,
+     "note": null,
+     "category": "schedule"
+    },
+    {
+     "section": "事前協議申込みフォーム【需要場所確認事項】",
+     "label": "事前協議の供給場所（需要場所内）に他の電気契約はありますか。",
+     "required": null,
+     "note": "はい／いいえ",
+     "category": "site"
+    },
+    {
+     "section": "事前協議申込みフォーム【需要場所確認事項】",
+     "label": "事前協議の供給場所（需要場所）で希望される電気の契約口数は２以上ありますか。",
+     "required": null,
+     "note": "はい／いいえ",
+     "category": "site"
+    },
+    {
+     "section": "事前協議申込みフォーム【需要場所確認事項】",
+     "label": "特例需要場所(電力融通を含む)の希望はありますか。※２",
+     "required": null,
+     "note": "はい／いいえ",
+     "category": "site"
+    }
+   ],
+   "fieldsNote": "事前協議Webフォームの本体（Ⅱ基本事項入力など）の入力項目は、同意操作の先にあるため取得していない。注意事項ページから分かるのは「申込内容（容量調査／設計協議）」「予備送電サービスの種別」「【事前協議概要】連絡事項」「協議区分」という項目名が存在することだけ",
+   "sourceQuotes": [
+    "当社所定の様式に必要事項をご記入のうえ、メールに添付しお申込みをお願いいたします。",
+    "原則として供給側接続事前検討の申込みから２週間以内に検討結果をお知らせいたします。",
+    "登録完了メールの翌日から5営業日を目途に当社または当該業務委託先よりご連絡させていただきます。",
+    "契約者への情報開示に係る需要者の承諾書",
+    "本協議内容は最終協議日より３年経過した時点で無効とさせていただきます。"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "事前検討はOCCTOの様式LP1。事前協議のWeb項目は公開部分のみ。",
+     "en": "The study uses the OCCTO LP1 file. Only the public portion of the preliminary consultation web form was reviewed."
+    },
+    "method": {
+     "ja": "小売等の事前検討は「メールに添付しお申込み」。需要者・工事店等の事前協議はWeb受付。",
+     "en": "Retailers email the study form. Consumers and contractors use the web service for preliminary consultation."
+    },
+    "who": {
+     "ja": "事前検討は小売電気事業者等。事前協議は需要者・電気工事店・電気主任技術者等。",
+     "en": "The study is for retailers and similar applicants. Consumers, contractors and chief electrical engineers can request preliminary consultation."
+    },
+    "detail": {
+     "ja": "特別高圧の供給対策検討期間は「エリアごとに異なります」。事前協議の5営業日は登録後の初回連絡の目安。",
+     "en": "Extra-high-voltage study times vary by area. The five-business-day estimate for online consultation is for first contact."
+    },
+    "attachments": {
+     "ja": "事前検討の添付指定なし。需要者承諾書を求める場合あり。事前協議は付近図・構内平面図・単線結線図、架空線は負荷設備明細・装柱断面図、地中線は引込・配管詳細図案・接続位置の写真等。",
+     "en": "No attachment list is published for the emailed study. Consumer consent documentation may be requested. Web consultation calls for a map, site plan and single-line diagram, plus load and pole details for overhead supply or duct drawings and connection-point photos for underground supply."
+    }
+   }
+  },
+  "chubu": {
+   "utility": "中部電力パワーグリッド株式会社",
+   "procedureName": "供給先需要場所に関する事前検討（供給側接続事前検討。システム上の表記は「供給事前相談」）",
+   "guideUrl": "https://powergrid.chuden.co.jp/goannai/hatsuden_kouri/takuso_kyokyu/takuso_etc/etc_setsuzoku/",
+   "formBasis": "原則は専用Web「供給側接続事前検討申込システム」。使えない場合の代替がOCCTO LP1と同じ項目のXLS（宛先が中部電力パワーグリッド株式会社、単票と連記式の2シート）。fieldsはWeb画面の項目→代替XLSの項目の順",
+   "files": [
+    {
+     "url": "https://powergrid.chuden.co.jp/resource/goannai/hatsuden_kouri/takuso_kyokyu/takuso_etc/etc_setsuzoku/etc_setsuzoku_04_2.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（専用システムが使えない場合用）",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://powergrid.chuden.co.jp/resource/goannai/hatsuden_kouri/takuso_kyokyu/takuso_etc/etc_setsuzoku/etc_setsuzoku_05.pdf",
+     "kind": "form",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（記載例）",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://powergrid.chuden.co.jp/resource/goannai/hatsuden_kouri/takuso_kyokyu/takuso_etc/etc_setsuzoku/etc_setsuzoku_06.pdf",
+     "kind": "form",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "事前検討回答書（鑑）",
+     "revisionDate": "様式LP2-20240410"
+    },
+    {
+     "url": "https://powergrid.chuden.co.jp/resource/goannai/hatsuden_kouri/takuso_kyokyu/takuso_etc/etc_setsuzoku/etc_setsuzoku_14.pdf",
+     "kind": "guide",
+     "format": "pdf",
+     "readStatus": "partial",
+     "title": "供給側接続事前検討申込システム操作方法（申込者）",
+     "revisionDate": "2024年6月7日"
+    },
+    {
+     "url": "https://powergrid.chuden.co.jp/resource/goannai/hatsuden_kouri/takuso_kyokyu/takuso_etc/etc_setsuzoku/etc_setsuzoku_22.pdf",
+     "kind": "rule",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "局地的な大規模需要に対する規律について",
+     "revisionDate": null
+    },
+    {
+     "url": "https://powergrid.chuden.co.jp/resource/goannai/hatsuden_kouri/takuso_kyokyu/takuso_etc/etc_setsuzoku/etc_setsuzoku_21.xlsx",
+     "kind": "form",
+     "format": "xlsx",
+     "readStatus": "full",
+     "title": "適正SC容量検討ツール",
+     "revisionDate": null
+    }
+   ],
+   "submission": {
+    "method": "「お申込みについては専用申込システムをご利用ください。」（Web）。「専用申込システムがご利用できない場合は…「供給側接続事前検討申込書」に必要事項を記入のうえ、ネットワークサービスセンターまでご提出ください。」（代替XLSの送付手段は記載なし）",
+    "whoCanApply": "案内ページに明記なし。Web画面に「申込者区分※」の選択欄がある（画面例の値は「小売電気事業者」）",
+    "fee": null,
+    "replyTime": "案内ページ: 「回答期間などの詳細は申込システムをご確認ください。」。操作方法PDF p.4（画像を目視）: 特別高圧は「詳細検討による概算工期・負担金の確認」＝「検討期間は標準２～３ヶ月程度」、「簡易検討による概算工期・負担金の確認」＝「検討期間は標準１ヶ月程度」、「工事種別および工事要否のみの確認」＝「申込受付から２週間以内に回答」",
+    "attachments": [
+     "適正SC容量検討ツール（の算出結果）",
+     "使用区域図",
+     "受電設備設置場所"
+    ],
+    "attachmentsNote": "「使用区域図」「受電設備設置場所」はWeb画面のファイル添付欄。操作方法PDF p.6: 「受電電圧が「特別高圧」かつ申込内容が「新設or設備変更」の場合、必須となります。」",
+    "landRightsDocs": "not mentioned（Web画面例・代替XLS・案内ページ・規律PDFに土地の権利書類の記載なし。Web画面には「事業計画状況※」の必須欄がある）"
+   },
+   "fields": [
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "担当営業所",
+     "required": null,
+     "note": "需要場所の住所選択から自動反映",
+     "category": "other"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "需要者の名称",
+     "required": true,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "お客さま番号",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "電気の使用場所（需要場所）",
+     "required": true,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "電柱番号（最寄柱）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "供給方式",
+     "required": null,
+     "note": "受電方式（電圧）の選択で特別高圧／高圧が反映",
+     "category": "power"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "申込内容",
+     "required": true,
+     "note": "プルダウン（画面例: 契約電力の変更）。「新設」選択時は現在の供給電圧・契約電力の入力不要",
+     "category": "other"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "業種",
+     "required": true,
+     "note": "プルダウン",
+     "category": "other"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "用途",
+     "required": true,
+     "note": "プルダウン",
+     "category": "other"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "供給電圧_現在",
+     "required": true,
+     "note": "単位 kV",
+     "category": "power"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "供給電圧_新規・変更後",
+     "required": true,
+     "note": "単位 kV。特別高圧は20kV,30kV,70kV,140kV",
+     "category": "power"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "契約電力_既設kW（自家補相当電力を含む）",
+     "required": true,
+     "note": "単位 kW",
+     "category": "power"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "契約電力_新規・変更後kW（自家補相当電力を含む）",
+     "required": true,
+     "note": "単位 kW",
+     "category": "power"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "うち自家補相当電力",
+     "required": true,
+     "note": "単位 kW",
+     "category": "power"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "予備電力チェック（複数選択可）",
+     "required": true,
+     "note": "選択肢: 予備線／予備電源／なし",
+     "category": "power"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "高調波発生機器",
+     "required": true,
+     "note": "プルダウン",
+     "category": "equipment"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "特殊機器",
+     "required": true,
+     "note": "プルダウン",
+     "category": "equipment"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "最終需要規模",
+     "required": true,
+     "note": "単位 kW",
+     "category": "power"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "接続供給開始希望日",
+     "required": true,
+     "note": null,
+     "category": "schedule"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "検討結果回答希望日",
+     "required": true,
+     "note": "※標準検討期間を加味した日を初期表示しています。",
+     "category": "schedule"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "検討内容",
+     "required": null,
+     "note": "前画面の選択が反映（詳細検討による概算工期・負担金の確認／簡易検討による概算工期・負担金の確認／工事種別および工事要否のみの確認）",
+     "category": "other"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "事業計画状況",
+     "required": true,
+     "note": "画面例の値: 事業計画があり、供給開始希望日・契約電力等が概ね確定している",
+     "category": "other"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "その他連絡事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "申込者区分",
+     "required": true,
+     "note": "プルダウン（画面例: 小売電気事業者）",
+     "category": "applicant"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "申込者名",
+     "required": true,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "申込者連絡先",
+     "required": true,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "メールアドレス",
+     "required": true,
+     "note": "再入力欄あり",
+     "category": "applicant"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "検討結果のパスワード",
+     "required": true,
+     "note": "※半角英数10桁以上。検討結果の添付書類のパスワードになる",
+     "category": "other"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "使用区域図",
+     "required": null,
+     "note": "ファイル添付。受電電圧が「特別高圧」かつ申込内容が「新設or設備変更」の場合、必須",
+     "category": "site"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "受電設備設置場所",
+     "required": null,
+     "note": "ファイル添付。受電電圧が「特別高圧」かつ申込内容が「新設or設備変更」の場合、必須",
+     "category": "equipment"
+    },
+    {
+     "section": "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）",
+     "label": "添付ファイル（１）",
+     "required": null,
+     "note": "ファイル添付（追加可）",
+     "category": "other"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "※１：当該需要者について，契約に係る供給地点特定番号等（弊社との電気需給契約・託送供給契約等,お客さまを特定できる番号）を左詰めでご記入下さい。記入例の注記: 請求書等に記載の供給地点特定番号（２２桁）またはお客さま番号等お客さまを特定できる番号をハイフン抜きでご記載下さい。",
+     "category": "site"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他",
+     "category": "other"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "代替XLS（様式LP1）２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    }
+   ],
+   "fieldsNote": "Web画面の項目名とrequired（※）は操作方法PDF p.6の画面画像を目視で読み取ったもの（文字層にはない）。プルダウンの選択肢一覧は画面例に出ている値しか分からない",
+   "sourceQuotes": [
+    "お申込みについては専用申込システムをご利用ください。",
+    "回答期間などの詳細は申込システムをご確認ください。",
+    "当社にて申込受付完了時に「工事要否」のみ先行して回答いたします。",
+    "検討期間は標準２～３ヶ月程度となります。",
+    "技術検討に必要な情報が不足している場合、お申込みを受け付けることができません。"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "専用Webの入力項目と、利用できない場合の代替XLS（様式LP1）の順。",
+     "en": "Web fields appear first, followed by the alternative LP1 spreadsheet."
+    },
+    "method": {
+     "ja": "「専用申込システムをご利用ください」。利用できない場合はXLSを提出（送付手段の記載なし）。",
+     "en": "Use the dedicated web system. Submit the alternative XLS if unable to use the system. Its delivery method is unspecified."
+    },
+    "who": {
+     "ja": "案内に明記なし。Webに「申込者区分」の選択欄あり。",
+     "en": "Eligibility is unspecified. The web form asks for the applicant category."
+    },
+    "detail": {
+     "ja": "特別高圧の概算工期・負担金は詳細検討「標準２～３ヶ月程度」、簡易検討「標準１ヶ月程度」。",
+     "en": "For extra-high voltage, schedule and cost estimates normally take 2–3 months for a detailed study or about one month for a simple study."
+    },
+    "attachments": {
+     "ja": "適正SC容量検討ツールの算出結果。Webの「使用区域図」「受電設備設置場所」は特別高圧の新設・設備変更で必須。",
+     "en": "Provide the SC sizing tool results. The area plan and receiving-equipment location are mandatory online for new or changed extra-high-voltage installations."
+    }
+   }
+  },
+  "hokuriku": {
+   "utility": "北陸電力送配電株式会社",
+   "procedureName": "供給側接続事前検討の申込み（任意）",
+   "guideUrl": "https://www.rikuden.co.jp/nw_soden_overview/setsuzokukaisinagare.html",
+   "formBasis": "OCCTO LP1そのもの（自社版ファイルはなく、OCCTOの様式ページからダウンロードするよう案内）",
+   "files": [
+    {
+     "url": "https://www.occto.or.jp/assets/access/kentou/files/LP1_20240410.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（OCCTO様式LP1。北陸電力送配電が指定）",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.rikuden.co.jp/nw_soden_overview/attach/junbikikan.pdf",
+     "kind": "guide",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "需要者別の標準的な準備期間について",
+     "revisionDate": null
+    },
+    {
+     "url": "https://www.rikuden.co.jp/nw_soden_overview/attach/syodakusyosyoryaku.pdf",
+     "kind": "guide",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "承諾書の提出省略について",
+     "revisionDate": null
+    }
+   ],
+   "submission": {
+    "method": "「高圧は託送新増設申込システム、特別高圧は書面にて承っております。」書面様式（OCCTOのエクセル）に「必要事項をご記入の上、メール送付」（送付先: ネットワークサービスセンター託送契約課）",
+    "whoCanApply": "「当社は、契約者が希望される場合、…事前検討を申し受けます。」",
+    "fee": null,
+    "replyTime": "「工事有無、工事内容については、原則2週間以内で回答します。」回答は「申込時点での系統条件からあくまで机上検討した回答」で、接続供給申込で変わることがある",
+    "attachments": [],
+    "attachmentsNote": "案内ページに事前検討の添付資料の指定は書かれていない",
+    "landRightsDocs": "not mentioned"
+   },
+   "fields": [
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "※１：当該需要者について，契約に係る供給地点特定番号等（弊社との電気需給契約・託送供給契約等,お客さまを特定できる番号）を左詰めでご記入下さい。記入例の注記: 請求書等に記載の供給地点特定番号（２２桁）またはお客さま番号等お客さまを特定できる番号をハイフン抜きでご記載下さい。",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他",
+     "category": "other"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    }
+   ],
+   "sourceQuotes": [
+    "高圧は託送新増設申込システム、特別高圧は書面にて承っております。",
+    "必要事項をご記入の上、メール送付をお願いいたします。",
+    "工事有無、工事内容については、原則2週間以内で回答します。",
+    "申込時点での系統条件からあくまで机上検討した回答"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "OCCTOの様式LP1を使用。",
+     "en": "Use the OCCTO LP1 file."
+    },
+    "method": {
+     "ja": "高圧は託送新増設申込システム。特別高圧は様式を「メール送付」。",
+     "en": "Use the wheeling system for high voltage. Email the form for extra-high voltage."
+    },
+    "who": {
+     "ja": "「契約者が希望される場合」。",
+     "en": "Contract holders may request a study."
+    },
+    "detail": {
+     "ja": "「工事有無、工事内容」が対象。詳細検討の期間は記載なし。",
+     "en": "The published period covers the need for works and their scope. No detailed-study duration is stated."
+    },
+    "attachments": {
+     "ja": "案内ページに添付資料の指定なし。",
+     "en": "The guide does not specify attachments."
+    }
+   }
+  },
+  "kansai": {
+   "utility": "関西電力送配電株式会社",
+   "procedureName": "供給側接続事前検討申込（工事要否検討）／詳細検討",
+   "guideUrl": "https://www.kansai-td.co.jp/application/consignment/low-pressure-supply-side.html",
+   "formBasis": "独自の「入力フォーム」シートに入力すると、OCCTO LP1形式の「①供給側接続事前検討申込書」シートに数式で転記される（6シート: 入力フォーム／①申込書／入力フォーム(連記式)／①申込書（連記式）／（参考）工事要否検討の回答書例／（参考）詳細検討の回答書例）",
+   "files": [
+    {
+     "url": "https://www.kansai-td.co.jp/application/excel/common_apply_01.xlsx",
+     "kind": "form",
+     "format": "xlsx",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込【特高・高圧共通】",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.kansai-td.co.jp/application/pdf/howto_apply.pdf",
+     "kind": "guide",
+     "format": "pdf",
+     "readStatus": "partial",
+     "title": "供給側接続事前検討の申込方法について",
+     "revisionDate": null
+    }
+   ],
+   "submission": {
+    "method": "メール。「供給側接続事前検討申込【特高・高圧共通】のエクセルを記入いただき、検討に必要な図面も添えて申込専用アドレスメール送付ください。」申込専用メールアドレスは、ページの入力欄に自分のメールアドレスを入れて送信すると自動通知される（今回は入力していないため未取得）",
+    "whoCanApply": "「（小売電気事業者以外のお客さまでもお申込みいただけます）」",
+    "fee": null,
+    "replyTime": "工事要否検討: 「原則として供給側接続事前検討のお申込みを受けてから２週間以内」。詳細検討: 「お申込みを受けてから３ヵ月程度」。申込方法PDFは「原則として供給側接続事前検討のお申込みを受けてから3ヶ月以内にすみやかに検討結果をお知らせいたします」",
+    "attachments": [
+     "① 供給側接続事前検討申込【特高・高圧共通】excel",
+     "② 検討に必要となる図面（平面図や引込付近図など）"
+    ],
+    "attachmentsNote": "図面は任意様式。「PDF形式でのご提出にご協力ください。」引込付近図＝当社引込柱から需要場所までの引込ルートが分かる図面、平面図＝需要場所の判断ができる図面（QB位置等含む）。参考図面として単線結線図も掲載。入力フォームの注記: 「押印書類の提出は不要です」",
+    "landRightsDocs": "not mentioned（様式・申込方法PDF・案内ページに土地の権利書類の記載なし。様式には「事前検討に関する需要者承諾状況」（承諾者名・ＴＥＬ）の欄がある）"
+   },
+   "fields": [
+    {
+     "section": "入力フォーム",
+     "label": "申込月日*",
+     "required": true,
+     "note": "「*」付き",
+     "category": "other"
+    },
+    {
+     "section": "入力フォーム【申込者名】",
+     "label": "名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込者名】",
+     "label": "役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込者名】",
+     "label": "氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込者名】",
+     "label": "郵便番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込者名】",
+     "label": "住所",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【連絡者名】※事務的問合せ",
+     "label": "所属",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【連絡者名】※事務的問合せ",
+     "label": "氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【連絡者名】※事務的問合せ",
+     "label": "郵便番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【連絡者名】※事務的問合せ",
+     "label": "住所",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【連絡者名】※事務的問合せ",
+     "label": "ＴＥＬ",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【連絡者名】※事務的問合せ",
+     "label": "ＦＡＸ",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【連絡者名】※事務的問合せ",
+     "label": "E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "供給地点特定番号(22桁)",
+     "required": null,
+     "note": "請求書等に記載の供給地点特定番号（22桁）をハイフン抜きでご入力ください。※新設の場合はブランクのままで結構です。",
+     "category": "site"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "電気の使用場所住所",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "選択肢: 従来通り／変更あり",
+     "category": "site"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "引込柱",
+     "required": null,
+     "note": "例：大阪2北1。電柱番号が分かればご記入ください",
+     "category": "site"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他。※内容詳細については「その他特記事項」へご入力願います",
+     "category": "other"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "使用用途",
+     "required": null,
+     "note": "電気ご使用場所においての用途をご記入ください。（例）自動車修理工場／テナントビル／デパート／老人ホーム／データセンター",
+     "category": "other"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kW。変更前⇒変更後の2欄",
+     "category": "power"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kW。変更前⇒変更後の2欄",
+     "category": "power"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 V。変更前⇒変更後の2欄。電圧の選択肢: 6k／20k／30k／70k／154k／275k",
+     "category": "power"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 V。変更前⇒変更後の2欄。電圧の選択肢: 6k／20k／30k／70k／154k／275k。※計量電圧が不明の場合はブランクのままで結構です。",
+     "category": "power"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "予備A（予備線）",
+     "required": null,
+     "note": "単位 kW。変更前⇒変更後。供給電圧・計量電圧の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "予備B(予備電源)",
+     "required": null,
+     "note": "単位 kW。変更前⇒変更後。供給電圧・計量電圧の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": null,
+     "category": "schedule"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "詳細検討希望の要否",
+     "required": null,
+     "note": "選択肢: 希望する／希望しない。詳細検討＝工事概要・所要工期・工事費負担金の概算・供給上の諸条件等。「なお、工事がない場合は検討いたしません。」",
+     "category": "other"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "事前検討に関する需要者承諾状況／承諾者名",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "事前検討に関する需要者承諾状況／ＴＥＬ",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "現地連絡先※技術的問合せ／担当者名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "現地連絡先※技術的問合せ／ＴＥＬ",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "現地連絡先※技術的問合せ／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "入力フォーム【申込内容】",
+     "label": "その他特記事項",
+     "required": null,
+     "note": "お申込み内容の詳細についてご入力ください。※新設時（特別高圧）に専用線を希望される場合はここにその旨を記載ください。",
+     "category": "other"
+    }
+   ],
+   "fieldsNote": "様式上で必須記号が付いているのは「申込月日*」だけ。ほかはnull。黄色＝ハンド入力、ピンク＝選択形式",
+   "sourceQuotes": [
+    "原則として供給側接続事前検討のお申込みを受けてから２週間以内",
+    "お申込みを受けてから３ヵ月程度",
+    "原則として供給側接続事前検討のお申込みを受けてから3ヶ月以内にすみやかに検討結果をお知らせいたします。",
+    "押印書類の提出は不要です",
+    "（小売電気事業者以外のお客さまでもお申込みいただけます）"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "独自の入力フォームから様式LP1に転記。「詳細検討希望の要否」を選択。",
+     "en": "The input sheet populates LP1. Indicate whether a detailed study is requested."
+    },
+    "method": {
+     "ja": "「検討に必要な図面も添えて」申込専用アドレスへメール送付。",
+     "en": "Email the spreadsheet and study drawings to the dedicated application address."
+    },
+    "who": {
+     "ja": "「小売電気事業者以外のお客さまでもお申込みいただけます」。",
+     "en": "Non-retailers may also apply."
+    },
+    "detail": {
+     "ja": "詳細検討は「お申込みを受けてから３ヵ月程度」。",
+     "en": "Allow about three months from application for a detailed study."
+    },
+    "attachments": {
+     "ja": "申込Excel、平面図や引込付近図など。図面は任意様式でPDF提出に協力。",
+     "en": "Include the Excel form and drawings such as the site plan and service-entry route. Drawings may use any format. PDF is preferred."
+    }
+   }
+  },
+  "chugoku": {
+   "utility": "中国電力ネットワーク株式会社",
+   "procedureName": "供給側接続事前検討（照会サービスとしては「事前検討」と「簡易検討」）",
+   "guideUrl": "https://www.energia.co.jp/nw/service/supply/service/",
+   "formBasis": "OCCTO LP1と同じ項目（宛先が中国電力ネットワーク株式会社、供給電圧・計量電圧がプルダウン、未記入欄が色付き表示）。「簡易検討申込書」は別様式だがサイトに掲載がなく未取得",
+   "files": [
+    {
+     "url": "https://www.energia.co.jp/nw/service/retailer/consign/form/doc/form_2_kyoukyukento_moshikomi.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.energia.co.jp/nw/service/retailer/consign/form/pdf/form_2a_jizenkento_kaito.pdf",
+     "kind": "form",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "事前検討の申込みに対する回答について（鑑）",
+     "revisionDate": "様式LP2-20240410"
+    },
+    {
+     "url": "https://www.energia.co.jp/nw/service/retailer/consign/form/doc/jyuyou_doui.doc",
+     "kind": "form",
+     "format": "doc",
+     "readStatus": "full",
+     "title": "需要者の承諾書の提出省略の取り扱いに関する同意書",
+     "revisionDate": null
+    }
+   ],
+   "submission": {
+    "method": "「所定の様式を提出」。申込窓口は窓口一覧ページに用途別のメールアドレスが掲載されている（「供給側接続事前検討（特別高圧）」の窓口は県別。「※原則、メールアドレスにお問い合わせください。」）。照会サービスの申込み書類は「当社のネットワークサービスセンターまでお問い合わせください」",
+    "whoCanApply": "明記なし（照会サービスのページは「お客さま」向けの書き方。手続きページは接続供給の契約者向けの流れの中の任意手続きとして記載）",
+    "fee": null,
+    "replyTime": "照会サービスのページ: 事前検討（工事要否，工事内容）「約2週間」／簡易検討（工事内容，工事こう長，工期，工事費負担金の概算）「約3週間」／事前検討（工事要の場合。工事内容の詳細，工事こう長，工期，工事費負担金の概算，供給上の諸条件等）「約1.5か月」",
+    "attachments": [
+     "供給側接続事前検討申込書",
+     "電気ご使用場所の地図や平面図"
+    ],
+    "attachmentsNote": "照会サービスのページの「検討に必要な情報」: 電気ご使用場所住所／電気ご使用場所の地図や平面図／電気ご使用開始希望日／ご契約電力／主な電気設備 等。「ご契約電力等が未決定の場合でも，当社において一定の条件で検討いたします。」（A 6,000V・1,900kW／B 20,000V・3,000kW／C 60,000Vまたは100,000V・10,000kW）",
+    "landRightsDocs": "not mentioned（記入例の注記は「未定の場合は仮称でご記載下さい」「需要者未定の場合は記載不要です」としており、需要者が未定でも申込める書き方）"
+   },
+   "fields": [
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": "記入例の注記: 役職、所属等 該当のない項目については記載不要です",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": "記入例の注記: 役職、所属等 該当のない項目については記載不要です",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": "記入例の注記: 未定の場合は仮称でご記載下さい",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "記入例の注記: 請求書等に記載の供給地点特定番号（２２桁）またはお客さま番号等お客さまを特定できる番号をハイフン抜きでご記載下さい。（申込内容「供給地点の追加（新設）」の場合は記載不要）",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他。記入例の注記: （「その他」の場合は《その他特記事項》へ申込内容をご記載下さい）",
+     "category": "other"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ。記入例の注記: 自家補なしの場合は０ｋＷでご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい。プルダウン: 100／200／6000／20000／60000／100000",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "記入例の注記: 現時点の開始希望日または見込みをご記載下さい",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": "記入例の注記: 申込内容「供給地点の追加（新設）」の場合で、需要者未定の場合は記載不要です",
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    }
+   ],
+   "fieldsNote": "単票シートの注記: 「未記入の欄が黄色に表示されますので記入漏れがないかご確認ください。」個別の必須記号はないためrequiredはnull",
+   "sourceQuotes": [
+    "ご契約電力等が未決定の場合でも，当社において一定の条件で検討いたします。",
+    "工事内容の詳細，工事こう長，工期，工事費負担金の概算，供給上の諸条件等",
+    "未定の場合は仮称でご記載下さい",
+    "申込内容「供給地点の追加（新設）」の場合で、需要者未定の場合は記載不要です",
+    "※原則、メールアドレスにお問い合わせください。"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "様式LP1と同じ項目。簡易検討申込書は別様式。",
+     "en": "The form uses LP1 fields. A simple study has a separate form."
+    },
+    "method": {
+     "ja": "「所定の様式を提出」。特別高圧の問い合わせは県別窓口へ原則メール。",
+     "en": "Submit the prescribed form. Extra-high-voltage inquiries normally go by email to the prefectural office."
+    },
+    "who": {
+     "ja": "申込資格は明記なし。",
+     "en": "Eligibility is unspecified."
+    },
+    "detail": {
+     "ja": "簡易検討は「約3週間」、工事要の場合の詳細・工期・負担金等は「約1.5か月」。",
+     "en": "A simple estimate takes about three weeks. Detailed scope, schedule and cost when works are needed take about 1.5 months."
+    },
+    "attachments": {
+     "ja": "「供給側接続事前検討申込書」「電気ご使用場所の地図や平面図」。",
+     "en": "Submit the form and a map or site plan of the demand location."
+    }
+   }
+  },
+  "shikoku": {
+   "utility": "四国電力送配電株式会社",
+   "procedureName": "供給側接続事前検討(任意)（負荷設備の系統連系検討）",
+   "guideUrl": "https://www.yonden.co.jp/nw/consignment_service/flow/",
+   "formBasis": "OCCTO LP1と同じ項目（宛先が四国電力送配電株式会社、「印」の図形あり）。非表示シート「【参考】様式３（回転機）（横並び）」を含む",
+   "files": [
+    {
+     "url": "https://www.yonden.co.jp/nw/assets/consignment_service/flow/01_data/flow_01.xlsx",
+     "kind": "form",
+     "format": "xlsx",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.yonden.co.jp/nw/assets/consignment_service/flow/01_data/flow_01.docx",
+     "kind": "form",
+     "format": "docx",
+     "readStatus": "full",
+     "title": "事前検討回答書（鑑）",
+     "revisionDate": "様式LP2-20240410"
+    },
+    {
+     "url": "https://www.yonden.co.jp/nw/assets/consignment_service/flow/01_data/flow_03-2.xlsx",
+     "kind": "form",
+     "format": "xlsx",
+     "readStatus": "full",
+     "title": "使用設備カード(高圧以上供給側)",
+     "revisionDate": null
+    },
+    {
+     "url": "https://www.yonden.co.jp/nw/assets/rule/pdf_04_03.pdf",
+     "kind": "rule",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "系統アクセス検討指針",
+     "revisionDate": "2026 年 10月 1 日"
+    }
+   ],
+   "submission": {
+    "method": "様式の注記: 「Web申込の実装を予定しており、それまでの間はお手数ですが押印のうえ紙申込にてご提出をお願いします。」窓口ページには用件「供給側接続事前検討」のお問い合わせメールアドレスが掲載されている（提出手段をメールと明記した文は見当たらない）",
+    "whoCanApply": "案内ページ: 「小売電気事業者等が接続供給を希望される場合で、契約お申込み前に…検討を希望される場合」。検討指針: 「需要設備系統連系希望者」",
+    "fee": "「事前検討の検討料は不要とする。」（系統アクセス検討指針 p.18）",
+    "replyTime": "「原則としてお申込みから2週間以内に検討結果をお知らせいたします。」（案内ページ）。指針: 契約申込みの回答内容に準じた回答（需要設備の技術検討）を希望する場合は「協議のうえ決定した回答予定日までに回答」",
+    "attachments": [],
+    "attachmentsNote": "案内ページに添付資料の指定はない。検討指針 別表３－１（特別高圧の事前検討に必要な需要者側の情報）は、需要者の名称・需要場所の所在地・供給地点・敷地平面図、設備レイアウト・契約電力・供給電圧・単線結線図・受電設備・負荷設備・受電用変圧器・調相設備・保護装置・監視制御・供給開始希望日・アクセス設備の運開希望日・回線数（常時、予備）・申込者の名称、連絡先を挙げる（工事要否と工事種別だけの回答を希望する場合は例外の但し書きあり）",
+    "landRightsDocs": "not mentioned（様式・案内ページ・指針の事前検討の項と別表３－１に土地の権利書類の記載なし。同じ案内ページで「事業用地の使用権原を証する書類(土地の登記簿謄本…」を求めているのは発電側の系統接続契約）"
+   },
+   "fields": [
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "※１：当該需要者について，契約に係る供給地点特定番号等（弊社との電気需給契約・託送供給契約等,お客さまを特定できる番号）を左詰めでご記入下さい。記入例の注記: 請求書等に記載の供給地点特定番号（２２桁）またはお客さま番号等お客さまを特定できる番号をハイフン抜きでご記載下さい。",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他",
+     "category": "other"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    }
+   ],
+   "fieldsNote": "様式の項目はOCCTO LP1と同じ。別表３－１の技術情報（単線結線図など）は様式の欄ではなく、指針が求める情報",
+   "sourceQuotes": [
+    "それまでの間はお手数ですが押印のうえ紙申込にてご提出をお願いします。",
+    "事前検討の検討料は不要とする。",
+    "事前検討の受付日から２週間以内に回答する。",
+    "原則としてお申込みから2週間以内に検討結果をお知らせいたします。"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "様式LP1と同じ項目。「印」欄あり。",
+     "en": "The form uses LP1 fields and includes a seal space."
+    },
+    "method": {
+     "ja": "Web申込の実装までは「押印のうえ紙申込にてご提出」。",
+     "en": "Submit a sealed paper application until the web system is ready."
+    },
+    "who": {
+     "ja": "「小売電気事業者等が接続供給を希望される場合」。",
+     "en": "Retailers and others seeking connection supply may apply."
+    },
+    "detail": {
+     "ja": "技術検討の回答予定日は「協議のうえ決定」。",
+     "en": "The date for a technical study reply is agreed in consultation."
+    },
+    "attachments": {
+     "ja": "案内ページに添付指定なし。特別高圧の技術情報は指針別表３－１（敷地平面図・設備レイアウト・単線結線図等）。工事要否・種別のみの場合に例外あり。",
+     "en": "The guide gives no attachment list. Guideline table 3-1 specifies technical information for extra-high voltage, including plans, equipment layout and single-line diagram, with an exception for works-only inquiries."
+    }
+   }
+  },
+  "kyushu": {
+   "utility": "九州電力送配電株式会社",
+   "procedureName": "供給先の需要場所に関する事前検討（供給側接続事前検討）",
+   "guideUrl": "https://www.kyuden.co.jp/td/application/retail/application.html",
+   "formBasis": "OCCTO LP1と同じ項目（宛先が九州電力送配電株式会社、記入例に独自の注記）",
+   "files": [
+    {
+     "url": "https://www.kyuden.co.jp/var/rev0/0962/8110/td_jr59vACk.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.kyuden.co.jp/var/rev0/0962/8116/td_Q6bypd4D.docx",
+     "kind": "form",
+     "format": "docx",
+     "readStatus": "full",
+     "title": "需要者の承諾書の提出省略の取り扱いに関する同意書",
+     "revisionDate": null
+    }
+   ],
+   "submission": {
+    "method": "メール。「申込様式を記入例を参考に入力いただき「ネットワークサービスセンター託送契約グループ」へメールにて送信ください。」",
+    "whoCanApply": "「（小売電気事業者以外のお客さまでもお申込みいただけます）」",
+    "fee": null,
+    "replyTime": "「申込受付から回答までの期間は、『工事要否』『工事要となった場合の工事内容』については２週間といたします。ただし、詳細検討をご要望される場合は回答にかかる目安を別途回答いたします。」",
+    "attachments": [
+     "需要場所が特定できる周辺地図等（新設申込の場合）"
+    ],
+    "attachmentsNote": "1申込者から多数の申込みがあった場合は「件数を調整させていただく場合がございます」（案内ページと様式の両方に記載）",
+    "landRightsDocs": "not mentioned（様式・案内ページの事前検討の項に記載なし。同じページで「土地に関する調査結果を記載した「様式６」」を求めているのは発電側の契約申込み）"
+   },
+   "fields": [
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "※１：当該需要者について，契約に係る供給地点特定番号等（弊社との電気需給契約・託送供給契約等,お客さまを特定できる番号）を左詰めでご記入下さい。記入例の注記: 請求書等に記載の供給地点特定番号（２２桁）またはお客さま番号等お客さまを特定できる番号をハイフン抜きでご記載下さい。",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他",
+     "category": "other"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": "記入例の注記: ・会社、部署名まで記載下さい ・「１．申込者等」と同様であっても明記下さい",
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": "記入例の注記: 検討項目等を記載下さい ・工事費負担金、所要工期等",
+     "category": "other"
+    }
+   ],
+   "sourceQuotes": [
+    "（小売電気事業者以外のお客さまでもお申込みいただけます）",
+    "申込受付から回答までの期間は、『工事要否』『工事要となった場合の工事内容』については２週間といたします。",
+    "詳細検討をご要望される場合は回答にかかる目安を別途回答いたします。",
+    "件数を調整させていただく場合がございますので予めご了承ください。",
+    "事前検討の回答は、供給余力を確約するものではありません。"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "様式LP1と同じ項目。",
+     "en": "The application uses LP1 fields."
+    },
+    "method": {
+     "ja": "申込様式を「メールにて送信」。",
+     "en": "Email the completed application form."
+    },
+    "who": {
+     "ja": "「小売電気事業者以外のお客さまでもお申込みいただけます」。",
+     "en": "Non-retailers may also apply."
+    },
+    "detail": {
+     "ja": "詳細検討は「回答にかかる目安を別途回答」。",
+     "en": "The utility provides a separate time estimate for detailed studies."
+    },
+    "attachments": {
+     "ja": "新設は「需要場所が特定できる周辺地図等」。",
+     "en": "For new supply, include a local map identifying the demand site."
+    },
+    "limits": {
+     "ja": "多数の申込みは「件数を調整させていただく場合」があります。",
+     "en": "The utility may adjust the number of applications when one applicant submits many."
+    }
+   }
+  },
+  "okinawa": {
+   "utility": "沖縄電力株式会社",
+   "procedureName": "(任意)供給側事前検討の申込み",
+   "guideUrl": "https://www.okiden.co.jp/business-support/service/consignment/connection-flow/index.html",
+   "formBasis": "OCCTO LP1と同じ項目（宛先が沖縄電力株式会社）",
+   "files": [
+    {
+     "url": "https://www.okiden.co.jp/shared/xls/business-support/service/consignment/connection-flow/connect_flow_01.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.okiden.co.jp/shared/xls/business-support/service/consignment/connection-flow/connect_flow_08.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "前回提出資料内容との相違箇所一覧表(需要設備事前検討・需要設備契約申込み)",
+     "revisionDate": null
+    },
+    {
+     "url": "https://www.okiden.co.jp/shared/word/business-support/service/consignment/connection-flow/connect_flow_02.doc",
+     "kind": "form",
+     "format": "doc",
+     "readStatus": "full",
+     "title": "事前検討の申込みに対する回答について（鑑）",
+     "revisionDate": "様式LP2-20240410"
+    }
+   ],
+   "submission": {
+    "method": "記載なし（案内ページは様式のダウンロードだけを示し、提出手段・提出先を書いていない）",
+    "whoCanApply": "「当社は、契約者が希望される場合、需要設備に関する事前検討を申し受けます。」",
+    "fee": null,
+    "replyTime": "「当社は原則として2週間以内に回答を行います。ただし、負担金等の算定をご希望の場合は、検討期間については協議させていただきます。」",
+    "attachments": [],
+    "attachmentsNote": "「前回提出資料内容との相違箇所一覧表」は「※必要に応じ、当該一覧表もご提出ください。」（新規の申込みでは不要）",
+    "landRightsDocs": "not mentioned"
+   },
+   "fields": [
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "※１：当該需要者について，契約に係る供給地点特定番号等（弊社との電気需給契約・託送供給契約等,お客さまを特定できる番号）を左詰めでご記入下さい。記入例の注記: 請求書等に記載の供給地点特定番号（２２桁）またはお客さま番号等お客さまを特定できる番号をハイフン抜きでご記載下さい。",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他",
+     "category": "other"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    }
+   ],
+   "sourceQuotes": [
+    "当社は、契約者が希望される場合、需要設備に関する事前検討を申し受けます。",
+    "当社は原則として2週間以内に回答を行います。",
+    "負担金等の算定をご希望の場合は、検討期間については協議させていただきます。",
+    "新規に 需要設備事前検討・需要設備契約申込みを行う場合は、本一覧表の提出は不要となります。"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "様式LP1と同じ項目。",
+     "en": "The application uses LP1 fields."
+    },
+    "method": {
+     "ja": "提出方法の記載なし",
+     "en": "Submission method not stated."
+    },
+    "who": {
+     "ja": "「契約者が希望される場合」。",
+     "en": "Contract holders may request a study."
+    },
+    "detail": {
+     "ja": "負担金等の算定は「検討期間については協議」。",
+     "en": "The study period for contribution estimates is agreed in consultation."
+    },
+    "attachments": {
+     "ja": "「前回提出資料内容との相違箇所一覧表」は必要に応じ提出（新規申込みでは不要）。",
+     "en": "Include a list of changes from previous materials where applicable. New applications do not need it."
+    }
+   }
+  },
+  "occto": {
+   "utility": "電力広域的運営推進機関（OCCTO）",
+   "procedureName": "供給側接続事前検討（送配電等業務指針上は「事前検討」）",
+   "guideUrl": "https://www.occto.or.jp/institution/access/kentou/access_juyou_process.html",
+   "formBasis": "全国共通様式 LP1（①単票／【例】記入例／①連記式 の3シート）",
+   "files": [
+    {
+     "url": "https://www.occto.or.jp/assets/access/kentou/files/LP1_20240410.xls",
+     "kind": "form",
+     "format": "xls",
+     "readStatus": "full",
+     "title": "供給側接続事前検討申込書（様式LP1）",
+     "revisionDate": "様式LP1-20240410"
+    },
+    {
+     "url": "https://www.occto.or.jp/assets/access/kentou/files/LP2_20240410.doc",
+     "kind": "form",
+     "format": "doc",
+     "readStatus": "full",
+     "title": "事前検討の申込みに対する回答について（様式LP2・回答書の鑑）",
+     "revisionDate": "様式LP2-20240410"
+    },
+    {
+     "url": "https://www.occto.or.jp/assets/news/article_oshirase_261204_teikan_gyoumukitei_shishin_henko_ninka_1_1/shishin2612_2.pdf",
+     "kind": "rule",
+     "format": "pdf",
+     "readStatus": "full",
+     "title": "送配電等業務指針",
+     "revisionDate": "令和８年１２月４日変更"
+    }
+   ],
+   "submission": {
+    "method": "OCCTOには提出しない。「需要設備等の存する供給区域の一般送配電事業者又は配電事業者で対応します」（提出方法は各社の案内による）",
+    "whoCanApply": "「需要設備と高圧又は特別高圧の送電系統の連系等を希望する系統連系希望者」（指針第114条）",
+    "fee": null,
+    "replyTime": "「原則として、事前検討の受付日から２週間以内」（指針第114条2項）。回答対象は「工事の要否及び工事が必要な場合の工事の対象」（第115条）。詳細は各社に相談",
+    "attachments": [],
+    "landRightsDocs": "not mentioned（様式LP1・指針第114〜115条に土地の権利書類の記載なし。指針で「用地の使用権原を証する書類」が出てくるのは発電設備側の契約申込み〔第97条・第105条関係の附則〕）"
+   },
+   "fields": [
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／役職",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "申込者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／所属",
+     "required": null,
+     "note": "（事務的内容と技術的内容で別の方への連絡をご要望の場合は併記ください）",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／氏名",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／住所",
+     "required": null,
+     "note": "〒",
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／電話・FAX",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "１．申込者等",
+     "label": "連絡者名／E-mail",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "需要者の名称",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点特定番号等※１",
+     "required": null,
+     "note": "※１：当該需要者について，契約に係る供給地点特定番号等（弊社との電気需給契約・託送供給契約等,お客さまを特定できる番号）を左詰めでご記入下さい。記入例の注記: 請求書等に記載の供給地点特定番号（２２桁）またはお客さま番号等お客さまを特定できる番号をハイフン抜きでご記載下さい。",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "電気の使用住所（需要場所）",
+     "required": null,
+     "note": null,
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給地点（財産責任分界点）",
+     "required": null,
+     "note": "記入例の注記: 変更が無ければ、従来どおりとご記載下さい",
+     "category": "site"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "申込内容",
+     "required": null,
+     "note": "選択肢: 供給地点の追加（新設）／供給地点の追加（既設・設備変更あり）／供給地点の追加（既設・設備変更なし）／契約電力の変更（設備変更あり）／契約電力の変更（設備変更なし）／契約電力の変更を伴わない設備変更／その他",
+     "category": "other"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "契約電力",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "（内自家補相当分）",
+     "required": null,
+     "note": "単位 kＷ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "供給電圧",
+     "required": null,
+     "note": "単位 Ｖ。記入例の注記: 標準電圧でご記載下さい",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "計量電圧",
+     "required": null,
+     "note": "単位 Ｖ",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "予備電力",
+     "required": null,
+     "note": "選択肢: 不要／予備A／予備B。単位 kＷ。予備電力にも「供給電圧」「計量電圧」（Ｖ）の欄あり",
+     "category": "power"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "接続供給開始希望日",
+     "required": null,
+     "note": "年　月　日",
+     "category": "schedule"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／（承諾者名）",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "事前検討に関する需要者承諾状況／電話番号",
+     "required": null,
+     "note": null,
+     "category": "consent"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／（担当者名）",
+     "required": null,
+     "note": "連記式シートのコメント: 弊社の管轄支社からご連絡を差し上げる連絡先です。今回の事前検討についてご存知で、弊社が調査にお伺いする為の日程調整ができる方をご入力ください。",
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "現地連絡先／電話番号",
+     "required": null,
+     "note": null,
+     "category": "applicant"
+    },
+    {
+     "section": "２．申込内容",
+     "label": "その他特記事項",
+     "required": null,
+     "note": null,
+     "category": "other"
+    }
+   ],
+   "sourceQuotes": [
+    "事前検討の回答を、原則として、事前検討の受付日から２週間以内に行う",
+    "事前検討の申込みを行うことができる。",
+    "事前検討は、系統連系を確約するものではありません。",
+    "申込みおよびその実施に際して得た情報は，託送供給を実施する目的以外には使用いたしません。",
+    "貴社の託送供給等約款を承認のうえ，以下のとおり，供給側接続事前検討を申し込みます。"
+   ],
+   "summary": {
+    "basis": {
+     "ja": "全国共通の様式LP1。",
+     "en": "National common form LP1."
+    },
+    "method": {
+     "ja": "需要設備のある供給区域の事業者が対応。提出方法は各社の案内を確認。",
+     "en": "Apply to the distribution utility serving the site. Check its guide for the submission method."
+    },
+    "who": {
+     "ja": "高圧・特別高圧の送電系統への連系等を希望する方。",
+     "en": "Applicants seeking connection to a high- or extra-high-voltage system."
+    },
+    "detail": {
+     "ja": "回答対象は「工事の要否及び工事が必要な場合の工事の対象」。詳細は各社に相談。",
+     "en": "Consult the local utility about the timing of a detailed study."
+    },
+    "attachments": {
+     "ja": "共通様式に添付資料の指定なし。各社の案内を確認。",
+     "en": "Check the local guide for attachments. The common form gives no list."
+    }
+   }
+  }
+ },
+ "sectionNames": {
+  "事前協議申込みフォーム【需要場所確認事項】": "Online preliminary consultation · demand-site questions",
+  "事前検討申込確認票／１．申込内容": "Confirmation sheet · application details",
+  "事前検討申込確認票／２．確認事項": "Confirmation sheet · questions",
+  "代替XLS（様式LP1）１．申込者等": "Alternative LP1 spreadsheet · applicant details",
+  "代替XLS（様式LP1）２．申込内容": "Alternative LP1 spreadsheet · application details",
+  "供給側接続事前検討申込システム「申込内容入力」画面（操作方法PDF p.6の画面画像を目視で読んだ）": "Dedicated web system · application details (user guide, p. 6)",
+  "入力フォーム": "Input sheet",
+  "入力フォーム【申込内容】": "Input sheet · application details",
+  "入力フォーム【申込者名】": "Input sheet · applicant",
+  "入力フォーム【連絡者名】※事務的問合せ": "Input sheet · administrative contact",
+  "約款9(2)ロ（申込みで明らかにする事項）": "Terms 9(2)(b) · information to provide",
+  "１．申込者情報": "1. Applicant details",
+  "１．申込者等": "1. Applicant and contacts",
+  "２．申込内容": "2. Application details"
+ }
+}

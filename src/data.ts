@@ -1,3 +1,4 @@
+import { addressRegion, withRegion } from './engine/addressLots'
 import { boundsOverlap, type Lot } from './engine/lots'
 import { bbox as publicLotBounds } from '../public/data/lots/manifest.json'
 import type { LineLayerSpecification } from 'maplibre-gl'
@@ -15,7 +16,7 @@ import { SCREENING } from './config'
 export const SAMPLES: Sample[] = sampleData
 export const REGIONS = [
   { id: 'ishikari', center: [141.3, 43.194], name: text('石狩 / 北海道', 'Ishikari / Hokkaido'), shortName: text('石狩', 'Ishikari') },
-  { id: 'inzai', center: [140.133, 35.811], name: text('印西・白井 / 千葉', 'Inzai–Shiroi / Chiba'), shortName: text('印西', 'Inzai') },
+  { id: 'inzai', center: [140.133, 35.811], name: text('印西・白井・利根', 'Inzai–Shiroi–Tone'), shortName: text('印西', 'Inzai') },
   { id: 'tama', center: [139.421, 35.617], name: text('多摩・相模原', 'Tama–Sagamihara'), shortName: text('多摩', 'Tama') },
   { id: 'osaka', center: [135.55, 34.854], name: text('茨木・京阪奈 / 大阪', 'Osaka Ibaraki–Keihanna'), shortName: text('大阪', 'Osaka') },
   { id: 'kitakyushu', center: [130.785, 33.945], name: text('北九州 / 響灘', 'Kitakyushu / Hibikinada'), shortName: text('北九州', 'Kitakyushu') },
@@ -98,9 +99,9 @@ export async function fetchTile(layer: TileLayer, z: number, x: number, y: numbe
     try {
       const manifest = await tileManifest()
       // Only verified display tiles are requested. Unindexed areas are not evidence of safety.
-      if (!manifest.tiles[key]) return { record: { url, status: -3, retrievedAt: manifest.retrievedAt, error: 'Outside verified overlay coverage; evaluate the parcel to query evidence.' } }
+      if (!manifest.tiles[key]) return { record: { url, status: -3, retrievedAt: '', error: 'Outside verified overlay coverage; evaluate the parcel to query evidence.' } }
     } catch (error) {
-      return { record: { url, status: 0, retrievedAt: new Date().toISOString(), error: String(error) } }
+      return { record: { url, status: 0, retrievedAt: '', error: String(error) } }
     }
   }
   let request = tileBuffers.get(key)
@@ -111,37 +112,42 @@ export async function fetchTile(layer: TileLayer, z: number, x: number, y: numbe
       const manifest = await waitFor(tileManifest(), transportSignal)
       const bundled = manifest.tiles[key]
       if (bundled?.status === 404) return { record: bundled }
-      if (!bundled?.path && !externalServices) return { record: { url, status: -2, retrievedAt: new Date().toISOString(), error: 'External services disabled; no bundled tile.' } }
+      if (!bundled?.path && !externalServices) return { record: { url, status: -2, retrievedAt: '', error: 'External services disabled; no bundled tile.' } }
       const response = await fetch(bundled?.path ? dataUrl(bundled.path) : url, { signal: transportSignal })
       const record = bundled ?? { url, status: response.status, retrievedAt: new Date().toISOString() }
       if (response.status === 404 && !bundled?.path) return { record: { ...record, status: 404 } }
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`)
       return { record: { ...record, status: 200 }, buffer: await response.arrayBuffer() }
     } catch (error) {
-      return { record: { url, status: 0, retrievedAt: new Date().toISOString(), error: error instanceof Error ? error.message : String(error) } }
+      return { record: { url, status: 0, retrievedAt: '', error: error instanceof Error ? error.message : String(error) } }
     }
     })()
     tileBuffers.set(key, request)
     request.then(value => { if (!value.buffer && value.record.status !== 404) tileBuffers.delete(key) })
   }
   try { return await (signal ? waitFor(request, signal) : request) }
-  catch (error) { return { record: { url, status: -1, retrievedAt: new Date().toISOString(), error: error instanceof Error ? error.message : String(error) } } }
+  catch (error) { return { record: { url, status: -1, retrievedAt: '', error: error instanceof Error ? error.message : String(error) } } }
 }
 
 type DecodedTile = { record: TileRecord; pixels?: Uint8ClampedArray }
+export const unavailableHazardTiles = new Set<string>()
+export const aerialFallbackTiles = new Set<string>()
 export async function fetchDisplayTile(layer: TileLayer, z: number, x: number, y: number, signal: AbortSignal) {
-  if (!['pale', 'std', 'seamlessphoto'].includes(layer)) return fetchTile(layer, z, x, y, signal, true)
-  try {
-  const manifest = await waitFor(tileManifest(), signal)
-  for (const candidate of layer === 'seamlessphoto' ? [layer, 'pale'] as const : [layer]) {
-    const record = manifest.tiles[`${candidate}/${z}/${x}/${y}`]
-    if (record?.path && record.status === 200) return fetchTile(candidate, z, x, y, signal, true)
+  const primary = await fetchTile(layer, z, x, y, signal, true)
+  if (!signal.aborted && HAZARD_KEYS.includes(layer as HazardKey)) {
+    const key = `${layer}/${z}/${x}/${y}`
+    if (primary.buffer || primary.record.status === 404) unavailableHazardTiles.delete(key)
+    else unavailableHazardTiles.add(key)
   }
-  // Never magnify a distant cartographic ancestor into parcel-scale labels.
-  return fetchTile(layer === 'seamlessphoto' ? 'pale' : layer, z, x, y, signal, true)
-  } catch (error) {
-    return { record: { url: tileUrl(layer, z, x, y), status: signal.aborted ? -1 : 0, retrievedAt: new Date().toISOString(), error: error instanceof Error ? error.message : String(error) } }
+  if (layer !== 'seamlessphoto' || signal.aborted) return primary
+  const key = `${z}/${x}/${y}`
+  if (primary.buffer) { aerialFallbackTiles.delete(key); return primary }
+  const fallback = await fetchTile('pale', z, x, y, signal, true)
+  if (!signal.aborted) {
+    if (fallback.buffer) aerialFallbackTiles.add(key)
+    else aerialFallbackTiles.delete(key)
   }
+  return fallback
 }
 const decoded = new Map<string, Promise<DecodedTile>>()
 export async function pixelTile(layer: TileLayer, z: number, x: number, y: number, signal: AbortSignal): Promise<DecodedTile> {
@@ -162,14 +168,14 @@ export async function pixelTile(layer: TileLayer, z: number, x: number, y: numbe
       } catch (error) {
         decoded.delete(key)
         tileBuffers.delete(key)
-        return { record: { ...record, status: 0, error: error instanceof Error ? error.message : String(error) } }
+        return { record: { ...record, status: 0, retrievedAt: '', error: error instanceof Error ? error.message : String(error) } }
       }
     })()
     decoded.set(key, request)
     request.then(value => { if (!value.pixels && value.record.status !== 404) decoded.delete(key) })
   }
   try { return await waitFor(request, signal) }
-  catch { return { record: { url: tileUrl(layer, z, x, y), status: -1, retrievedAt: new Date().toISOString(), error: 'Consumer deadline or cancellation' } } }
+  catch { return { record: { url: tileUrl(layer, z, x, y), status: -1, retrievedAt: '', error: 'Consumer deadline or cancellation' } } }
 }
 
 export function worldPixel(position: Position, z: number): [number, number] {
@@ -209,7 +215,7 @@ async function sampleHazard(layer: HazardKey, cells: ReturnType<typeof rasterCel
   const stats = summarizeRaster(pixels, ['flood', 'surge', 'tsunami'].includes(layer))
   return {
     ...stats, urls: [...tiles.values()].map(tile => tile.record.url),
-    retrievedAt: [...tiles.values()].map(tile => tile.record.retrievedAt).sort()[0] ?? new Date().toISOString(),
+    retrievedAt: [...tiles.values()].filter(tile => tile.pixels || tile.record.status === 404).map(tile => tile.record.retrievedAt).sort()[0] ?? '',
     reason: cells.length === 0 ? text('敷地が広すぎるか画素より小さいため未評価（上限24タイル）。', 'Site exceeds the 24-tile sampling limit or is smaller than a pixel.') : undefined,
   }
 }
@@ -231,12 +237,12 @@ async function sampleTerrain(site: Feature<Polygon>, signal: AbortSignal) {
   await Promise.all(points.map(async p => {
     const [wx, wy] = worldPixel(p.location, tileLayers.terrain.dem.z)
     const tile = await pixelTile('dem', tileLayers.terrain.dem.z, Math.floor(wx / 256), Math.floor(wy / 256), signal)
-    records.set(tile.record.url, tile.record)
+    if (tile.pixels) records.set(tile.record.url, tile.record)
     const offset = (Math.floor(wy % 256) * 256 + Math.floor(wx % 256)) * 4
     p.elevation = tile.pixels ? decodeDem(tile.pixels.subarray(offset, offset + 4)) : null
     if (tile.pixels && p.elevation === null) noData++
   }))
-  return { ...summarizeTerrain(points, spacing), points, noData, urls: [...records.keys()], retrievedAt: [...records.values()].map(r => r.retrievedAt).sort()[0] ?? new Date().toISOString() }
+  return { ...summarizeTerrain(points, spacing), points, noData, urls: [...records.keys()], retrievedAt: [...records.values()].map(r => r.retrievedAt).sort()[0] ?? '' }
 }
 
 export function mergeAssets(collections: Assets[]): Assets {
@@ -308,13 +314,13 @@ export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, al
       return bundled
     }
     if (!allowLive || !externalServices) return {
-      assets: { type: 'FeatureCollection', features: [] }, state: 'unavailable', retrievedAt: new Date().toISOString(),
+      assets: { type: 'FeatureCollection', features: [] }, state: 'unavailable', retrievedAt: '',
       featuresUnknown: true, roadsUnknown: true,
-      reason: text('オフライン評価は同梱の5地域のみ。他の国内地点は外部公開データを有効にしてください。', 'Only the five bundled regions can be evaluated offline. Enable live public data for other locations in Japan.'),
+      reason: text('この地域の電力・道路・建物データは未収録です。配置は仮の試算です。', 'Power, roads and buildings are not bundled here. Layout capacity is provisional.'),
     }
     const b = `${lat - .12},${lon - .16},${lat + .12},${lon + .16}`
     const near = `${lat - .012},${lon - .016},${lat + .012},${lon + .016}`
-    const query = `[out:json][timeout:15];(node["power"="substation"](${b});way["power"="substation"](${b});way["power"~"^(line|minor_line)$"](${b});nwr["telecom"="data_center"](${b});way["building"="data_center"](${b});way["highway"](${near});way["building"](${near});way["railway"](${near});way["waterway"](${near});nwr["landuse"~"^(farmland|farm|orchard)$"](${near}););out geom;`
+    const query = `[out:json][timeout:15];(node["power"="tower"](${b});node["power"="substation"](${b});way["power"="substation"](${b});way["power"~"^(line|minor_line)$"](${b});nwr["telecom"="data_center"](${b});way["building"="data_center"](${b});way["highway"](${near});way["building"](${near});way["railway"](${near});way["waterway"](${near});nwr["landuse"~"^(farmland|farm|orchard)$"](${near}););out geom;`
     type Element = { type: string; id: number; lon?: number; lat?: number; tags?: Record<string, string>; geometry?: { lon: number; lat: number }[] }
     let response: { elements: Element[]; remark?: string } | undefined
     const errors: string[] = []
@@ -344,17 +350,18 @@ export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, al
       if (element.geometry && element.geometry.length >= 2) {
         const coordinates = element.geometry.map(p => [p.lon, p.lat])
         const closed = coordinates.length >= 4 && coordinates[0][0] === coordinates.at(-1)![0] && coordinates[0][1] === coordinates.at(-1)![1]
-        return [{ type: 'Feature', properties, geometry: closed && (element.tags?.power === 'substation' || element.tags?.building) ? { type: 'Polygon', coordinates: [coordinates] } : { type: 'LineString', coordinates } }] as Assets['features']
+        return [{ type: 'Feature', properties, geometry: closed && (element.tags?.power === 'substation' || element.tags?.building || ['farmland', 'farm', 'orchard'].includes(element.tags?.landuse ?? '')) ? { type: 'Polygon', coordinates: [coordinates] } : { type: 'LineString', coordinates } }] as Assets['features']
       }
       return []
     })
     return { assets: validateGeoJSON({ type: 'FeatureCollection', features }, 'power'), state: 'live', retrievedAt: new Date().toISOString(), reason: text('実行時OSM（電力は約15km、現況は約1.5km）。ノード・ウェイのみ、網羅性未保証。', 'Live OSM (~15km power / ~1.5km existing features). Nodes/ways only; completeness not guaranteed.') }
   } catch (error) {
+    const failure = error instanceof Error ? error.message : String(error)
     return {
-      assets: { type: 'FeatureCollection', features: [] }, state: 'unavailable', retrievedAt: new Date().toISOString(), featuresUnknown: true, roadsUnknown: true,
-      reason: bundledRegion
-        ? text(`収録済み電力データを読み込めません。再評価して再試行：${error instanceof Error ? error.message : String(error)}`, `Bundled power data could not be loaded. Evaluate again to retry: ${error instanceof Error ? error.message : String(error)}`)
-        : text(`この地域の電力・現況データは取得できません。再試行してください：${error instanceof Error ? error.message : String(error)}`, `Power data unavailable for this area; existing features unknown. Retry: ${error instanceof Error ? error.message : String(error)}`),
+      assets: { type: 'FeatureCollection', features: [] }, state: 'unavailable', retrievedAt: '', featuresUnknown: true, roadsUnknown: true,
+      failure,
+      reason: bundledRegion ? text('収録した電力データを読み込めませんでした。', 'Could not load bundled power data.')
+        : text('電力設備のデータを取得できませんでした。再試行してください。', 'Could not retrieve power data. Please retry.'),
     }
   }
 }
@@ -366,8 +373,25 @@ async function loadZoning(): Promise<ZoningData> {
     json<{ retrievedAt: string; vintage: string; source: string }>(dataUrl('zoning-manifest.json')),
   ]).then(([features, metadata]) => ({ features, ...metadata })).catch(error => {
     zoningPromise = undefined
-    return { features: { type: 'FeatureCollection', features: [] }, retrievedAt: new Date().toISOString(), vintage: 'unknown', source: 'MLIT A29', reason: text(`用途地域データ取得失敗：${error.message}`, `Zoning data request failed: ${error.message}`) }
+    return { features: { type: 'FeatureCollection', features: [] }, retrievedAt: '', vintage: 'unknown', source: 'MLIT A29', reason: text(`用途地域データ取得失敗：${error.message}`, `Zoning data request failed: ${error.message}`) }
   })
+}
+
+async function evaluatedPower(site: Feature<Polygon>, signal: AbortSignal, allowLive: boolean, onPrimary: (power: PowerData) => void) {
+  const power = await loadPower(site, signal, allowLive, onPrimary)
+  const hasLineOrTower = power.assets.features.some(f => ['tower', 'line', 'minor_line'].includes(String(f.properties.power)))
+  if (!allowLive || !externalServices || signal.aborted || hasLineOrTower) return power
+  const controller = new AbortController()
+  try {
+    const { nearestGsiLine } = await import('./engine/gsiTransmission')
+    const tileSignal = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(8000)])
+    const gsiLineKm = await nearestGsiLine(site, GSI_POWER_SOURCE.tiles[0], tileSignal)
+    return { ...power, gsiLineKm, gsiRetrievedAt:new Date().toISOString() }
+  } catch {
+    return { ...power, gsiFailed: true }
+  } finally {
+    controller.abort()
+  }
 }
 
 export async function collectEvidence(site: Feature<Polygon>, onProgress: (stage: string) => void, signal: AbortSignal, allowLive = externalServices, onLate?: (evidence: Evidence) => void): Promise<Evidence> {
@@ -376,10 +400,10 @@ export async function collectEvidence(site: Feature<Polygon>, onProgress: (stage
   const rasterSignal = AbortSignal.any([signal, AbortSignal.timeout(6500)])
   const now = new Date().toISOString()
   let current: Evidence = {
-    power: { assets: { type: 'FeatureCollection', features: [] }, state: 'unavailable', retrievedAt: now, reason: text('電力データ取得待ち。未取得は不明です。', 'Power data pending; missing evidence is unknown.') },
-    hazards: Object.fromEntries(HAZARD_KEYS.map(key => [key, { ...summarizeRaster([{ status: 'error' }]), retrievedAt: now }])) as Evidence['hazards'],
-    terrain: { ...summarizeTerrain([], 10), retrievedAt: now },
-    zoning: { features: { type: 'FeatureCollection', features: [] }, retrievedAt: now, vintage: 'unknown', source: 'MLIT A29', reason: text('用途地域取得待ち。', 'Zoning data pending.') },
+    power: { assets: { type: 'FeatureCollection', features: [] }, state: 'unavailable', retrievedAt: '', reason: text('電力データ取得待ち。未取得は不明です。', 'Power data pending; missing evidence is unknown.') },
+    hazards: Object.fromEntries(HAZARD_KEYS.map(key => [key, summarizeRaster([])])) as Evidence['hazards'],
+    terrain: summarizeTerrain([], 10),
+    zoning: { features: { type: 'FeatureCollection', features: [] }, retrievedAt: '', vintage: 'unknown', source: 'MLIT A29', reason: text('用途地域取得待ち。', 'Zoning data pending.') },
     sampledAt: now, pending: ['power', 'hazards', 'site', 'regulation'],
   }
   let published = false
@@ -392,7 +416,7 @@ export async function collectEvidence(site: Feature<Polygon>, onProgress: (stage
     if (published) onLate?.(current)
   }
   const done = Promise.all([
-    loadPower(site, signal, allowLive, power => merge('power', { power })).then(power => merge('power', { power })),
+    evaluatedPower(site, signal, allowLive, power => merge('power', { power })).then(power => merge('power', { power })),
     Promise.all(HAZARD_KEYS.map(async key => [key, await sampleHazard(key, cells[key], rasterSignal)] as const)).then(entries => merge('hazards', { hazards: Object.fromEntries(entries) as Evidence['hazards'] })),
     sampleTerrain(site, rasterSignal).then(terrain => merge('site', { terrain })),
     waitFor(loadZoning(), signal).then(zoning => merge('regulation', { zoning })),
@@ -409,8 +433,42 @@ export async function searchAddress(query: string, signal: AbortSignal) {
   return validateAddresses(await json<unknown>(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(query)}`, signal))
 }
 
-export async function reverseAddress(position: Position, signal: AbortSignal): Promise<string> {
-  return validateReverseAddress(await json<unknown>(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${position[1]}&lon=${position[0]}`, signal))
+// Read GSI's published code table as text. Never execute its JavaScript.
+const municipalityTableUrl = 'https://raw.githubusercontent.com/gsi-cyberjapan/gsimaps/gh-pages/js/muni.js'
+let municipalityTable: Promise<Map<string,string>> | undefined
+async function municipalityPrefix(code: string, signal: AbortSignal) {
+  municipalityTable ??= fetch(municipalityTableUrl, {signal:AbortSignal.timeout(5000),credentials:'omit'})
+    .then(async response => {
+      if (!response.ok) throw Error('Municipality table unavailable')
+      const entries = new Map<string,string>()
+      for (const match of (await response.text()).matchAll(/GSI\.MUNI_ARRAY\["(\d+)"\]\s*=\s*'\d+,([^,]+),(\d+),([^']+)'/g)) {
+        if (match[1] === match[3]) entries.set(match[1].padStart(5,'0'), match[2]+match[4].replace(/\s/g,''))
+      }
+      if (!entries.size) throw Error('Empty municipality table')
+      return entries
+    }).catch(error => { municipalityTable = undefined; throw error })
+  return (await waitFor(municipalityTable, signal)).get(code)
+}
+
+export async function reverseAddress(position: Position, signal: AbortSignal) {
+  const result = validateReverseAddress(await json<unknown>(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${position[1]}&lon=${position[0]}`, signal))
+  if (result.municipality) return result
+  // The reverse service gives a locality and code. Only accept a matching address-search record.
+  try {
+    const matches = await searchAddress(result.address, signal)
+    const title = matches.find(({properties}) => properties.addressCode === result.code && properties.title.endsWith(result.address))?.properties.title
+    const prefix = title?.slice(0, -result.address.length)
+    if (title && prefix && /[都道府県].+[市区町村]$/.test(prefix)) {
+      return { ...result, address: title, municipality: text(prefix, prefix) }
+    }
+  } catch { /* The original reverse locality is still valid. */ }
+  if (!signal.aborted) {
+    try {
+      const prefix = await municipalityPrefix(result.code,signal)
+      if (prefix) return {...result, address:withRegion(result.address,addressRegion(prefix)), municipality:text(prefix,prefix)}
+    } catch { /* Keep the reported code for a later lookup. */ }
+  }
+  return result
 }
 
 export const bundledDataUrl = dataUrl

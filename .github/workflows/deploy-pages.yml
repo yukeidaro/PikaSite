@@ -32,6 +32,9 @@ jobs:
       - run: npm ci
       - name: Build for the Pages URL
         env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_REQUIRE_LOGIN: ${{ vars.VITE_REQUIRE_LOGIN }}
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: npm run build -- --base "${PAGES_BASE_PATH%/}/"
       - name: Upload the static site

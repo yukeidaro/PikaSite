@@ -1,3 +1,4 @@
+import { recordUsage } from '../backend/client'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Position } from 'geojson'
@@ -56,7 +57,7 @@ export function StakeholderPacketButton({ packet, site, result, lang, requestedD
   const [feedback, setFeedback] = useState('')
   const close = () => { setOpen(false); setFeedback('') }
   const copy = async () => {
-    try { await navigator.clipboard.writeText(stakeholderPacketText(packet)); setFeedback(text('資料のテキストをコピーしました。', 'Packet text copied.')[lang]) }
+    try { await navigator.clipboard.writeText(stakeholderPacketText(packet)); void recordUsage('export', site.id); setFeedback(text('資料のテキストをコピーしました。', 'Packet text copied.')[lang]) }
     catch { setFeedback(text('コピーに失敗しました。資料の文章を選択してコピーしてください。', 'Copy failed. Select the packet text to copy it manually.')[lang]) }
   }
   return <>
@@ -66,7 +67,7 @@ export function StakeholderPacketButton({ packet, site, result, lang, requestedD
         {onRequestedDate && <label>{text('希望受電開始日', 'Requested energization date')[lang]} <input type="date" value={requestedDate} onChange={event => onRequestedDate(event.target.value)} /></label>}
         <div className="inquiry-action-row">
           <button className="button secondary" onClick={() => void copy()}>{text('資料をコピー', 'Copy packet')[lang]}</button>
-          <button className="button primary" onClick={() => window.print()}>{text('印刷 / PDF保存', 'Print / Save PDF')[lang]}</button>
+          <button className="button primary" onClick={() => { void recordUsage('export', site.id); window.print() }}>{text('印刷 / PDF保存', 'Print / Save PDF')[lang]}</button>
         </div>
         {feedback && <p role="status">{feedback}</p>}
       </div>

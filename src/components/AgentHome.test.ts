@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { parseRequest } from './AgentHome'
+import { parseRequest, requestedPlace } from './AgentHome'
 
 describe('agent request parsing', () => {
   it('reads capacity and region from English requests', () => {
     expect(parseRequest('I would like to make a 5 million W data center in Hokkaido')).toMatchObject({ mw: 5, region: 'ishikari', matched: true })
-    expect(parseRequest('A 30 MW AI data center near Osaka')).toMatchObject({ mw: 30, region: 'osaka' })
+    expect(parseRequest('A 30 MW AI data center near Osaka')).toMatchObject({ mw: 30, mwStated:true, region: 'osaka' })
     expect(parseRequest('500 kW container site in Chiba')).toMatchObject({ mw: .5, region: 'inzai' })
   })
   it('reads Japanese units and place names', () => {
@@ -14,10 +14,16 @@ describe('agent request parsing', () => {
   })
   it('passes requested facility types to the existing fit engine', () => {
     expect(parseRequest('5 MW container site in Hokkaido').facilityType).toBe('container')
-    expect(parseRequest('印西に小規模データセンター').facilityType).toBe('small')
+    expect(parseRequest('印西に小規模データセンター')).toMatchObject({facilityType:'small',mwStated:false})
   })
-  it('falls back to defaults and says so', () => {
-    expect(parseRequest('a data center somewhere')).toMatchObject({ mw: 30, region: 'ishikari', matched: false })
+  it('leaves an unbundled region unselected', () => {
+    expect(parseRequest('underwater data center in Hiroshima').matched).toBe(false)
+    expect(requestedPlace('広島で探して')).toBe('広島')
+    expect(requestedPlace('Look for a site in Hiroshima')).toBe('Hiroshima')
+    expect(parseRequest('広島の海底データセンター').matched).toBe(false)
+    expect(parseRequest('오사카에 12메가와트 데이터센터').region).toBe('osaka')
+    expect(parseRequest('a data center in Saitama').matched).toBe(false)
+    expect(parseRequest('a data center in Hiroshima')).toMatchObject({ mw: 30, region: '', matched: false })
   })
 })
 

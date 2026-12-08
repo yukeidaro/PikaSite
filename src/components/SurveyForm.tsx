@@ -1,0 +1,207 @@
+import { useState } from 'react'
+import { jstDate } from '../format'
+import { text, type Assumptions, type Evaluation, type Lang, type Site } from '../types'
+import { sitePlace } from '../engine/addressLots'
+import { downloadCsv, spreadsheet, downloadFile, surveyFilename, type SurveyRow } from '../engine/deliverable'
+import { sheetMethods, sheetValues, sheetCellKey, procedureRows, surveyForm, surveyWorkbook } from '../engine/surveyForm'
+
+const attachments = [
+  text('位置図', 'Location map'), text('公図写し', 'Cadastral map copy'),
+  text('登記事項証明書', 'Registry certificate'), text('都市計画図', 'Planning map'),
+  text('ハザードマップ', 'Hazard map'), text('埋蔵文化財包蔵地の地図', 'Buried cultural property map'),
+  text('現況写真', 'Site photos'), text('周辺概要図', 'Vicinity map'),
+]
+const hazardGroups = [
+  {label:text('洪水','Flood'), ids:['flood']}, {label:text('内水','Inland flooding'), ids:[]},
+  {label:text('高潮','Storm surge'), ids:['surge']}, {label:text('土砂','Landslide'), ids:['debris','steep','landslip']},
+  {label:text('津波','Tsunami'), ids:['tsunami']},
+]
+const services = [text('上水道','Water'), text('下水道','Sewer'), text('ガス','Gas')]
+const headings = [
+  text('用地調査票','Land survey sheet'), text('物件の表示','Property'),
+  text('調査結果','Survey results'), text('総合所見・参考事項','Findings and notes'),
+  text('添付資料一覧','Attachments'), text('参考文献・出典','References'), text('注記','Notes'),
+]
+const metadata = [
+  {key:'date',label:text('調査日','Survey date')}, {key:'number',label:text('調査番号','Survey number')},
+  {key:'author',label:text('作成者（所属・氏名）','Prepared by (organization and name)')},
+  {key:'recipient',label:text('提出先','Recipient')},
+] as const
+const notice = text(
+  '本票は調査日時点の公開情報及び窓口への確認結果に基づく参考資料です。最終的な確認・手続は、法令を所管する行政機関への照会により行ってください。市町村によっては条例や指導要綱等による手続が必要な場合があります。',
+  'This sheet reflects public information and office replies available on the survey date. Confirm requirements and complete procedures with the responsible authorities. Local ordinances and guidelines may require additional procedures.',
+)
+type Fields = { cells:Record<string,string>;date:string; number:string; author:string; recipient:string; notes:string; sources:string; checked:number[]}
+type Props = {pendingRows:number[];site:Site; result:Evaluation; rows:SurveyRow[]; lang:Lang; assumptions:Assumptions}
+
+function readFields(key: string): Fields {
+  const defaults: Fields = {cells:{},date:jstDate(new Date().toISOString()), number:'', author:'', recipient:'', notes:'', sources:'', checked:[]}
+  try {
+    const stored = JSON.parse(localStorage.getItem(key) || '{}')
+    for (const k of ['date','number','recipient','notes','sources'] as const) {
+      if (typeof stored?.[k] === 'string') defaults[k] = stored[k]
+    }
+    if (Array.isArray(stored?.checked)) defaults.checked = stored.checked.filter((n:unknown) => Number.isInteger(n))
+    if (stored.cells && typeof stored.cells === 'object') defaults.cells = Object.fromEntries(Object.entries(stored.cells).filter((entry): entry is [string,string] => typeof entry[1] === 'string'))
+    defaults.author = localStorage.getItem('pika:survey-author') || ''
+  } catch { /* A fresh form can be filled in if storage is unavailable. */ }
+  return defaults
+}
+
+export default function SurveyForm({pendingRows,site, result, rows, lang, assumptions}: Props) {
+  const key = 'pika:survey:'+site.id
+  const [fields,setFields] = useState(() => readFields(key))
+  const [message,setMessage] = useState('')
+  const t = (ja:string,en:string) => text(ja,en)[lang]
+  const model = surveyForm(rows,lang)
+  const titles = headings.map(h => h[lang])
+  const recipient = lang === 'ja' && fields.recipient.trim() ? fields.recipient.replace(/\s*殿$/,'')+' 殿' : fields.recipient
+  const update = (patch: Partial<Fields>) => {
+    const next = {...fields,...patch}
+    setFields(next)
+    try {
+      const {author,...perSite} = next
+      localStorage.setItem(key,JSON.stringify(perSite))
+      if ('author' in patch) localStorage.setItem('pika:survey-author',author)
+    } catch { setMessage(t('入力はこの画面だけに保持します。','Changes are available in this view only.')) }
+  }
+
+  const setCell = (key:string,value:string) => update({cells:{...fields.cells,[key]:value}})
+  const yesNo = [t('有','Yes'),t('無','No')]
+  const methods = [t('HP・公開地図','Website / public map'),t('窓口・電話','Office / phone'),t('現地','Site visit')]
+  const options = [t('市街化区域','Urbanization area'),t('市街化調整区域','Urbanization control area'),t('非線引き区域','Undivided planning area'),t('準都市計画区域','Quasi-planning area'),t('都市計画区域外','Outside planning area')]
+  const metrics = result.categories.flatMap(c => c.metrics)
+  const method = t('HP・公開地図','Website / public map')
+  const body = model.rows.flatMap((row,index) => {
+    const item = rows[index]
+    if (item.no === 11) {
+      // Individual layers can have different retrieval dates and coverage.
+      const breakdown = hazardGroups.map(({label,ids}) => {
+        const found = metrics.filter(m => ids.includes(m.id) && m.knownFraction)
+        const value = found.map(m => (ids.length > 1 ? m.label[lang]+' ' : '')+m.value[lang]).join(' / ')
+        const dates = [...new Set(found.flatMap(m => m.retrievedAt ? [jstDate(m.retrievedAt)] : []))]
+        return ['',label[lang],'',value,'','',dates.join(' / '),found.length ? method : '','']
+      })
+      const summary = [...row]
+      if (item.status !== 'answered') summary[3] = ''
+      return [summary,...breakdown]
+    }
+    if (item.no === 15) return [item.waterReply ? row.map((v,j)=>j === 3 ? v.replace(t('水道','Water')+' '+item.waterReply!.value,'').replace(/^ \/ /,'') : v) : row,...services.map((service,i) => {
+      const water = i === 0 ? item.waterReply : undefined
+      return ['',service[lang],'',water?.value ?? '','',water?.who ?? '',water?.date || '',
+        water ? t('窓口・電話','Office / phone') : '','']
+    })]
+    return [row]
+  })
+  for (const label of [t('その他の法令・条例（法令名：　）','Other laws or ordinances (name:    )'),t('上記以外の相談先','Additional contacts')]) {
+    body.push(['',label,'','','','','','',''])
+  }
+  const methodSelections = (i:number) => sheetMethods(fields.cells,i,body[i][7],methods)
+  const editedBody = body.map((row,i)=>sheetValues(row,i,fields.cells,yesNo,methods))
+  let sourceRow = 0
+  const loadingLines = new Set<number>()
+  editedBody.slice(0,-2).forEach((row,i)=>{
+    if (row[0]) sourceRow = Number(row[0])
+    if (pendingRows.includes(sourceRow)) loadingLines.add(i)
+  })
+  const scale = assumptions.targetStated ? t('希望 IT ','Target IT ')+assumptions.targetMw+' MW'
+    : result.fit.itMw > 0 ? t('配置の上限 ','Layout limit ')+result.fit.itMw.toFixed(1)+' MW' : t('規模は未定','Capacity undecided')
+  const property = [
+    [t('所在（地番）','Location (lot)'),sitePlace(site,lang)],
+    [t('地目（登記／現況）','Land category (registered / current)'),''],
+    [t('登記簿面積／実測面積','Registered / surveyed area'),''],
+    [t('図上面積','Map-measured area'),Math.round(result.areaM2).toLocaleString(lang)+' m²'],
+    [t('所有者（登記名義人）','Registered owner'),model.owner],
+    [t('都市計画の区域の別','Planning area classification'),''],
+    [t('計画用途・計画規模','Proposed use and capacity'),t('データセンター','Data center')+' · '+scale],
+  ]
+  const paired:Record<number,string[]> = {
+    1:[t('地目（登記）','Registered land category'),t('地目（現況）','Current land use')],
+    2:[t('登記簿面積','Registered area'),t('実測面積','Surveyed area')],
+  }
+  for (const i of [1,2,4,5]) {
+    const value = fields.cells['property.'+i] ?? ''
+    if (paired[i]) {
+      const pair = paired[i].map((_,n)=>fields.cells['property.'+i+'.'+n] ?? '')
+      property[i][1] = pair.some(Boolean) ? pair.join(' ／ ') : ''
+    } else property[i][1] = i === 5 ? options[Number(value || -1)] || '' : value
+  }
+  const procedure = procedureRows(rows,result)
+  const pending = rows.filter(r => !procedure.includes(r) && (r.status === 'ask' || r.status === 'partial'))
+  const outstanding = pending.map(r => {
+    const reason = r.note || (r.status === 'ask' ? t('窓口未確認','Awaiting office confirmation') : t('公開資料は一部のみ','Partial public coverage'))
+    return '№'+r.no+' '+reason
+  })
+  const remarks = [
+    [t('手続が必要になりそうな項目','Items to check for procedures'),procedure.map(r=>'№'+r.no+' '+r.label).join(' / ')],
+    [t('未確認の項目と理由','Outstanding items and reasons'),outstanding.join(' / ')],
+  ]
+  const publicSources = rows.flatMap(r => (r.sourceRefs ?? []).map(ref => [ref.title,ref.url,ref.date && jstDate(ref.date)].filter(Boolean).join(' · ')))
+  const references = [...new Set(publicSources),...fields.sources.split('\n').map(v=>v.trim()).filter(Boolean)]
+  const exportSheet = (csv = false) => {
+    const cells = [
+      [titles[0]], ...metadata.map(({key,label}) => [label[lang],key === 'recipient' ? recipient : fields[key]]),
+      [titles[1]],...property,[titles[2]],model.columns,...editedBody,[titles[3]],...remarks,[t('自由記入','Comments'),fields.notes],
+      [titles[4]],...attachments.map((v,i) => [fields.checked.includes(i) ? '☑' : '□',v[lang]]),
+      [titles[5]],...references.map((v,i) => [String(i+1),v]),[titles[6]],[notice[lang]],
+    ]
+    const filename = surveyFilename(site.name[lang]).replace(/^調査成果表_/,'用地調査票_').replace(/\.csv$/,'.xls')
+    if (csv) downloadCsv(spreadsheet(cells),filename.replace(/\.xls$/,'.csv'))
+    else downloadFile(surveyWorkbook(cells,lang),filename,'application/vnd.ms-excel;charset=utf-8')
+    setMessage(t('用地調査票を書き出しました','Land survey sheet exported'))
+  }
+
+  return <article className="land-form">
+    <div className="survey-actions no-print">
+      <button disabled={!!pendingRows.length} className="button secondary" onClick={() => window.print()}>{t('印刷','Print')}</button>
+      <button disabled={!!pendingRows.length} className="button secondary" onClick={()=>exportSheet()}>{t('Excelで開ける形式で書き出す','Export for Excel')}</button>
+      <button disabled={!!pendingRows.length} className="button secondary" onClick={()=>exportSheet(true)}>{t('CSVで書き出す','Export CSV')}</button>
+      <span role="status">{message}</span>
+    </div>
+    <h1>{titles[0]}</h1>
+    <div className="sheet-meta">{metadata.map(({key,label}) => <label key={key}>{label[lang]}
+      <input type={key==='date'?'date':'text'} value={fields[key]} onChange={e => update({[key]:e.target.value})}/>
+      {key==='recipient' && lang==='ja' && !fields.recipient.trimEnd().endsWith('殿') && <span>殿</span>}
+    </label>)}</div>
+    <h2>{titles[1]}</h2>
+    <dl>{property.map(([k,v],i) => <div key={k}><dt>{k}</dt><dd>{[1,2,4,5].includes(i) ? <><span className="print-field">{v}</span>{i === 5
+      ? <select className="no-print" aria-label={k} value={fields.cells['property.5'] ?? ''} onChange={e=>setCell('property.5',e.target.value)}><option value=""></option>{options.map((o,n)=><option key={n} value={n}>{o}</option>)}</select>
+      : paired[i] ? <div className="property-pair no-print">{paired[i].map((label,n)=><label key={n}>{label}<input value={fields.cells['property.'+i+'.'+n] ?? ''} onChange={e=>setCell('property.'+i+'.'+n,e.target.value)}/></label>)}</div>
+      : <input className="no-print" aria-label={k} value={v} onChange={e=>setCell('property.'+i,e.target.value)}/>}</> : v}</dd></div>)}</dl>
+    <h2>{titles[2]}</h2>
+    <div className="sheet-grid"><table>
+      <colgroup>{[3,13,6,0,9,11,13,14,9].map((width,i) => <col key={i} style={{width:width ? width+'%' : undefined}}/>)}</colgroup>
+      <thead><tr>{model.columns.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
+      <tbody>{editedBody.map((row,i) => loadingLines.has(i) ? <tr key={i}><td>{row[0]}</td><th scope="row">{row[1]}</th><td colSpan={7}>{t('取得中…','Loading…')}</td></tr> : <tr key={i}>{row.map((value,j) => {
+        const key = sheetCellKey(i,j)
+        const label = (row[1] || String(i+1))+' · '+model.columns[j]
+        if (j === 1 && i < body.length-2) return <th key={j} scope="row">{value}</th>
+        let control
+        if (j === 2 || j === 7) control = (j === 2 ? yesNo : methods).map((name,n) => {
+          const checked = j === 2 ? fields.cells[key] === String(n) : methodSelections(i)[n]
+          return <label key={name}><input type="checkbox" checked={checked} aria-label={label+' · '+name} onChange={e=>{
+            if (j === 2) setCell(key,e.target.checked ? String(n) : '')
+            else setCell(key,methods.flatMap((_,m)=>(m === n ? e.target.checked : methodSelections(i)[m]) ? [m] : []).join(','))
+          }}/>{name}</label>
+        })
+        else if ([5,6,8].includes(j) || i >= body.length-2 && j > 0) control = <input aria-label={label} type={j === 6 ? 'date' : 'text'} value={value} onChange={e=>setCell(key,e.target.value)}/>
+        return <td key={j}>{control ? <><div className="no-print">{control}</div><span className="print-field">{value}</span></> : value}</td>
+      })}</tr>)}</tbody>
+    </table></div>
+    <section className="sheet-end">
+      <h2>{titles[3]}</h2>
+      {remarks.map(([k,v]) => <p key={k}><b>{k}</b> {v}</p>)}
+      <label>{t('自由記入','Comments')}<textarea value={fields.notes} onChange={e => update({notes:e.target.value})}/></label>
+      <p className="print-field">{fields.notes}</p>
+      <h2>{titles[4]}</h2>
+      <div className="sheet-attachments">{attachments.map((a,i) => <label key={a.ja}>
+        <input type="checkbox" checked={fields.checked.includes(i)} onChange={e => update({checked:e.target.checked
+          ? [...fields.checked,i] : fields.checked.filter(n => n !== i)})}/>{a[lang]}
+      </label>)}</div>
+      <h2>{titles[5]}</h2>
+      <ol>{references.map((v,i) => <li key={i}>{v}</li>)}</ol>
+      <label className="no-print">{t('追加の出典','Additional sources')}<textarea value={fields.sources} onChange={e => update({sources:e.target.value})}/></label>
+      <h2>{titles[6]}</h2><p>{notice[lang]}</p>
+    </section>
+  </article>
+}

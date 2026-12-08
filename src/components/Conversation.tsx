@@ -1,9 +1,11 @@
+import { AccountHeader } from '../backend/account'
+import { Feedback } from '../backend/launcher'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, emptyBrief, readResearch } from '../agent'
 import type { Brief, MapAction, Message, Reply, ResearchTask } from '../agent'
 import { readLanguage, writeLanguage } from '../storage'
-import type { Lang } from '../types'
+import { text, type Lang } from '../types'
 import { Icon, Modal } from './ui'
 import { PikaAvatar } from './PikaAvatar'
 import '../conversation.css'
@@ -98,13 +100,14 @@ export default function Conversation() {
   const stop = () => { controller.current?.abort(); setError(t.interrupted) }
   const reset = () => { controller.current?.abort(); setSession(fresh()); setDraft(''); setError(''); setConfirmNew(false); setMobileView('conversation'); composer.current?.focus() }
   return <main className={`conversation-shell${hasMap ? ' with-research-map' : ''}`}>
-    <header className="pika-header">
+    <Feedback lang={lang} page="map" position={session.focus?.longitude != null && session.focus.latitude != null ? [session.focus.longitude, session.focus.latitude] : undefined} />
+    <header className="pika-header"><AccountHeader lang={lang} />
       <a className="pika-brand" href={import.meta.env.BASE_URL} onClick={event => { event.preventDefault(); if (started) setConfirmNew(true) }} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a>
       <nav aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}>
         {started && <button className="quiet-control new-conversation" onClick={() => setConfirmNew(true)}><Icon name="plus" size={16} /><span>{t.new}</span></button>}
         <a className="quiet-control workspace-link" href={workspace}><Icon name="map" size={16} /><span>{t.map}</span></a>
         <button className="quiet-control connection-control" onClick={openConnection}><span className={`connection-dot${connected ? ' is-connected' : ''}`} /><span>{connected ? t.connected : t.connect}</span></button>
-        <button className="quiet-control conversation-language" aria-label={lang === 'en' ? '日本語に切り替え' : 'Switch to English'} onClick={switchLanguage}>{lang === 'en' ? 'EN' : 'JA'}<Icon name="chevron" size={12} /></button>
+        <button className="quiet-control conversation-language" aria-label={text('英語に切り替え','Switch to Japanese')[lang]} onClick={switchLanguage}>{lang === 'en' ? 'EN' : 'JA'}<Icon name="chevron" size={12} /></button>
       </nav>
     </header>
     {hasMap && <div className="mobile-view-switch" role="group" aria-label={t.map}><button aria-pressed={mobileView === 'conversation'} onClick={() => setMobileView('conversation')}>{t.conversationView}</button><button aria-pressed={mobileView === 'map'} onClick={() => setMobileView('map')}>{t.mapView}</button></div>}
