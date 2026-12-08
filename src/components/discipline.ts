@@ -114,21 +114,21 @@ export function disciplineFigures(d: Discipline, r: Evaluation, a: Assumptions, 
   if (d === 'building') return [
     [tr('hallFloorArea', lang), `${h.floorAreaM2.toFixed(0)} m² · ${a.floors}F`],
     [tr('whiteSpaceArea', lang), `${(Math.max(0, h.floorAreaM2 - halls.length * a.floors * SCREENING.hallCoreM2PerFloor) * a.whiteSpace / 100).toFixed(0)} m² · ${a.whiteSpace}%`],
-    [tr('racks', lang), `${Math.floor(Math.max(0, h.floorAreaM2 - halls.length * a.floors * SCREENING.hallCoreM2PerFloor) * a.whiteSpace / 100 / a.rackAreaM2)} · ${a.rackAreaM2}m²/rack`],
+    [tr('racks', lang), `${Math.floor(Math.max(0, h.floorAreaM2 - halls.length * a.floors * SCREENING.hallCoreM2PerFloor) * a.whiteSpace / 100 / a.rackAreaM2)} · ${a.rackAreaM2} m²/rack`],
     [lang === 'ja' ? '建蔽率 / 容積率' : 'Coverage / FAR', `${(h.footprintM2 / r.areaM2 * 100).toFixed(1)}% / ${((h.floorAreaM2 + r.fit.features.features.filter(f => f.properties.role === 'admin').reduce((sum, f) => sum + area(f), 0)) / r.areaM2 * 100).toFixed(1)}% · ${r.categories.find(c => c.id === 'regulation')!.metrics.find(m => m.id === 'coverageFar')!.value[lang]}`],
   ]
   if (d === 'civil') return [
     [tr('siteArea', lang), `${(r.areaM2 / 10000).toFixed(2)} ha`],
-    [tr('buildableArea', lang), `${(h.innerAreaM2 / 10000).toFixed(2)} ha · ${tr('setback', lang)} ${a.setbackM}m`],
-    [lang === 'ja' ? '高低差 / 最大傾斜' : 'Relief / max slope', `${t?.relief?.toFixed(1) ?? unknown}m / ${t?.maxSlope?.toFixed(1) ?? unknown}° · GSI DEM`],
+    [tr('buildableArea', lang), `${(h.innerAreaM2 / 10000).toFixed(2)} ha · ${tr('setback', lang)} ${a.setbackM} m`],
+    [lang === 'ja' ? '高低差 / 最大傾斜' : 'Relief / max slope', `${t?.relief?.toFixed(1) ?? unknown} m / ${t?.maxSlope?.toFixed(1) ?? unknown}° · GSI DEM`],
     [lang === 'ja' ? '洪水の最大深さ' : 'Maximum flood depth', r.categories.find(c => c.id === 'hazards')!.metrics.find(m => m.id === 'flood')!.value[lang].split(' · ')[0]],
     [tr('shapeEfficiency', lang), `${((h.shapeEfficiency ?? 0) * 100).toFixed(1)}% · ${tr('cutFillUnknown', lang)}`],
   ]
   if (d === 'access') return [
-    [lang === 'ja' ? '構内道路' : 'Internal road', `${a.roadWidthM}m · ${lang === 'ja' ? '設計仮定' : 'design assumption'}`],
-    [lang === 'ja' ? '公道の候補' : 'Public road candidate', r.nearestRoad ? `${r.nearestRoad.name || r.nearestRoad.id} · ${(r.nearestRoad.km * 1000).toFixed(0)}m · OSM` : unknown],
-    [lang === 'ja' ? '消防・旋回' : 'Turning / fire access', lang === 'ja' ? '4m · 表示仮定、用地未配分' : '4m · visual assumption; space unreserved'],
-    [lang === 'ja' ? '既存DC' : 'Existing data center', r.nearestDc ? `${r.nearestDc.name || r.nearestDc.id} · ${r.nearestDc.km.toFixed(2)}km · OSM` : unknown],
+    [lang === 'ja' ? '構内道路' : 'Internal road', `${a.roadWidthM} m · ${lang === 'ja' ? '設計仮定' : 'design assumption'}`],
+    [lang === 'ja' ? '公道の候補' : 'Public road candidate', r.nearestRoad ? `${r.nearestRoad.name || r.nearestRoad.id} · ${(r.nearestRoad.km * 1000).toFixed(0)} m · OSM` : unknown],
+    [lang === 'ja' ? '消防・旋回' : 'Turning / fire access', lang === 'ja' ? '4 m · 表示仮定、用地未配分' : '4 m · visual assumption; space unreserved'],
+    [lang === 'ja' ? '既存DC' : 'Existing data center', r.nearestDc ? `${r.nearestDc.name || r.nearestDc.id} · ${r.nearestDc.km.toFixed(2)} km · OSM` : unknown],
   ]
   return [
     [tr('capacity', lang), `${h.itMw.toFixed(1)} MW · ${tr(h.edited ? 'editedLayout' : 'generatedLayout', lang)}`],

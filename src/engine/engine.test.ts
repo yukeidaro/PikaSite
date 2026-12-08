@@ -513,10 +513,11 @@ describe('evidence-led evaluation', () => {
     data.hazards.debris = summarizeRaster([{ status: 'ok', rgba: [0, 0, 0, 0] }, { status: 'error' }])
     const metrics = evaluate(site, DEFAULTS, data).categories.flatMap(c => c.metrics)
     expect(metrics.find(m => m.id === 'flood')!.value.en).toContain('evidence 50.0%')
-    expect(metrics.find(m => m.id === 'flood')!.value.en).toContain('≥50.0%')
+    expect(metrics.find(m => m.id === 'flood')!.value.en).toContain('≥50%')
     expect(metrics.find(m => m.id === 'debris')!.value.en).toContain('Outside published assumed area (obtained portion)')
     expect(metrics.find(m => m.id === 'debris')!.verdict).toBe('unknown')
-    expect(metrics.find(m => m.id === 'flood')!.detail.en).toContain('Unknown area 50.0%')
+    expect(metrics.find(m => m.id === 'flood')!.detail.en).toContain('We checked 50% of the site.')
+    expect(metrics.find(m => m.id === 'flood')!.formula.en).toContain('1 unknown')
   })
   it('does not penalize the compass orientation of a rectangular site', () => {
     const metric = (parcel: Feature<Polygon>) => evaluate(parcel, DEFAULTS, evidence()).categories.flatMap(c => c.metrics).find(m => m.id === 'shape')!

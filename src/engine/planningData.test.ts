@@ -33,7 +33,7 @@ it('measures a nearby boundary from the parcel edge', () => {
   expect(d).toBeLessThan(25)
 })
 it('distinguishes a planning area without zoning, an outside parcel and unavailable data', () => {
-  expect(planningValue(measure(planning), 'zone', 'ja')).toContain('指定なし')
+  expect(planningValue(measure(planning), 'zone', 'ja')).toContain('用途地域の収録なし')
   expect(planningValue(measure(planning), 'classification', 'ja')).toContain('区域区分の収録なし')
   expect(planningValue(measure(feature(141, 142, planning.properties)), 'classification', 'ja')).toContain('都市計画区域外')
   expect(planningData(site, null)).toEqual({ state: 'missing' })

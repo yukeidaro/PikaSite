@@ -110,7 +110,8 @@ export function planningValue(r: PlanningResult, field: 'zone' | 'classification
     else if (tokei.outside > 1e-8) values.push(t('都市計画区域外（この市町村の公開データ上）', 'Outside planning areas in this municipality’s data') + (tokei.values.length ? pct(tokei.outside) : ''))
   } else if (field === 'zone') {
     values.push(...list(youto))
-    if (youto.outside > 1e-8) values.push(t('用途地域の指定なし（公開データ上）', 'No use zone in public data') + (youto.values.length ? pct(youto.outside) : ''))
+    if (!youto.present) values.push(t('用途地域の収録なし。窓口で確認','Use zone layer unavailable. Confirm with the office.'))
+    else if (youto.outside > 1e-8) values.push(t('用途地域の指定なし（公開データ上）', 'No use zone in public data') + (youto.values.length ? pct(youto.outside) : ''))
   } else {
     const unknown = t('公開データでは不明', 'Unknown in public data')
     for (const v of youto.values) values.push(displayName(v, lang) + ' ' + t('建蔽率', 'BCR') + ' ' + (v.properties.BCR?.trim() ? v.properties.BCR + '%' : unknown) + ' / ' + t('容積率', 'FAR') + ' ' + (v.properties.FAR?.trim() ? v.properties.FAR + '%' : unknown))
@@ -120,7 +121,7 @@ export function planningValue(r: PlanningResult, field: 'zone' | 'classification
     else if (bouka.outside > 1e-8) values.push(t('防火・準防火地域の指定なし（公開データ上）', 'Outside mapped fire zones') + (bouka.values.length ? pct(bouka.outside) : ''))
   }
   const distance = Math.min(...relevant.map(m => m.metres ?? Infinity))
-  if (distance < 50) values.push(t('境界まで約' + Math.round(distance) + 'm。窓口で確認', 'Boundary about ' + Math.round(distance) + ' m away. Confirm with the office.'))
+  if (distance < 50) values.push(distance < 1 ? text('境界に接しています。窓口で確認', 'Touches the boundary. Confirm with the office.')[lang] : t('境界まで約' + Math.round(distance) + ' m。窓口で確認', 'Boundary about ' + Math.round(distance) + ' m away. Confirm with the office.'))
   else if (relevant.some(m => m.values.length > 1 || m.values.length && m.outside > 1e-8)) values.push(t('区域をまたぐため窓口で確認', 'Confirm the split designation with the office.'))
   return values.join(' / ')
 }

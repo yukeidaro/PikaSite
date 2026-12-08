@@ -505,7 +505,7 @@ export function fillPrefecture(code:string|undefined,address:string) {
 type FillData = import('./engine/fillRegulation').FillData
 type FillIndex = {prefectures:Record<string,{municipalities:string[]}>}
 let fillIndex:Promise<FillIndex>|undefined
-const fillFiles = new Map<string,Promise<FillData>>()
+const fillFiles = new Map<string,Promise<FillData & {retrievedAt:string}>>()
 export async function loadFill(pp:string,code?:string) {
   fillIndex ??= json<FillIndex>(dataUrl('fill/index.json')).catch(error=>{fillIndex=undefined;throw error})
   const entry = (await fillIndex).prefectures[pp]
@@ -518,7 +518,7 @@ export async function loadFill(pp:string,code?:string) {
         if (!['Polygon','MultiPolygon'].includes(feature.geometry.type) || !['1','2','9'].includes(feature.properties.k)) throw Error('Invalid fill zone')
         feature.bbox = bbox(feature)
       }
-      return data
+      return {...data,retrievedAt:new Date().toISOString()}
     }).catch(error=>{fillFiles.delete(pp);throw error})
     fillFiles.set(pp,file)
   }
@@ -557,7 +557,7 @@ export async function loadPlanning(code:string) {
 type LandFile=import('./engine/landUseData').LandFile
 type LandIndex={prefectures:Record<string,LandFile['features'][number]['properties']['l'][]>}
 let landIndex:Promise<LandIndex>|undefined
-const landFiles=new Map<string,Promise<LandFile>>()
+const landFiles=new Map<string,Promise<LandFile & {retrievedAt:string}>>()
 export async function loadLandUse(code:string) {
   landIndex ??= json<LandIndex>(dataUrl('landuse/index.json')).then(index=>{
     if (!index.prefectures || Object.keys(index.prefectures).length !== 46 || '33' in index.prefectures) throw Error('Invalid land use index')
@@ -577,7 +577,7 @@ export async function loadLandUse(code:string) {
         f.bbox=bbox(f)
       }
       if (!available.every(layer=>observed.has(layer))) throw Error('Incomplete land use file')
-      return data
+      return {...data,retrievedAt:new Date().toISOString()}
     }).catch(error=>{landFiles.delete(code);throw error})
     landFiles.set(code,file)
   }

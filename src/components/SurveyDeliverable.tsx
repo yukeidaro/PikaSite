@@ -4,7 +4,7 @@ import { centroid } from '@turf/turf'
 import { coordinates, jstDate } from '../format'
 import { lazy, Suspense, useState } from 'react'
 import { sitePlace } from '../engine/addressLots'
-import { deliverableRows, downloadCsv, exportSurvey, statuses, surveyFilename, surveyTitle } from '../engine/deliverable'
+import { usesPublicData, deliverableRows, downloadCsv, exportSurvey, statuses, surveyFilename, surveyTitle } from '../engine/deliverable'
 import type { Inquiry } from '../engine/inquiries'
 import { text, type Site, type Evaluation, type Assumptions, type InquiryRecords, type Lang } from '../types'
 import './survey.css'
@@ -39,12 +39,12 @@ export function SurveyDeliverable({ state,onForm,assumptions, standalone, fronta
     }}>{t('コピー','Copy')}</button><button disabled={busy} className="button secondary" onClick={() => { downloadCsv(exportSurvey(rows, lang, true, metadata), surveyFilename(site.name[lang])); setFeedback(t('CSVを書き出しました','CSV exported')); void recordUsage('export', site.id) }}>{t('CSVで書き出す','Export CSV')}</button>{standalone && <button disabled={busy} className="button secondary" onClick={() => { void recordUsage('export', site.id); window.print() }}>{t('印刷','Print')}</button>}<small role="status">{feedback}</small></div>
     {rows.map(r => <details className={'survey-row'+(r.status === 'answered' ? ' answered' : '')} key={r.no}><summary>
       <b className="survey-no">{r.no}</b><strong>{r.label}</strong><span className="survey-chip" data-status={r.status}>{pendingRows.includes(r.no) ? t('取得中…','Loading…') : statuses[r.status][lang]}</span>
-      <span className="survey-value">{r.no!==10 && !pendingRows.includes(r.no) && r.note && r.note+' · '}{!pendingRows.includes(r.no) && r.value.replaceAll('\n', ' / ')}</span>{r.status === 'answered' && r.date && <small>{t('確認日','Date checked')} · {jstDate(r.date)}</small>}{r.status !== 'answered' && <small>{t('次に聞く相手','Next contact')} · {r.askWho}</small>}
+      <span className="survey-value">{r.no!==10 && !pendingRows.includes(r.no) && r.note && r.note+' · '}{!pendingRows.includes(r.no) && r.value.replaceAll('\n', ' / ')}</span>{r.date && (usesPublicData(r) || r.status==='answered') && <small>{r.status==='answered' ? [r.replyOffice,t('回答日','Reply date')].filter(Boolean).join(' · ') : t('公開データ（窓口未確認） · データ取得日','Public data (office unverified) · Retrieved')} · {jstDate(r.date)}</small>}{r.status !== 'answered' && <small>{t('次に聞く相手','Next contact')} · {r.askWho}</small>}
     </summary><div className="survey-detail" hidden={pendingRows.includes(r.no)}>{[...new Set([r.status === 'answered' ? '' : r.value, r.note, r.basis, r.source])].filter(Boolean).map(v => <p key={v}>{v}</p>)}
       {r.status !== 'answered' && ([3,8].includes(r.no) && result.landUse?.state==='failed' || r.no === 6 && result.fill?.state === 'failed' || [1,9].includes(r.no) && result.planning?.state==='failed') && <button onClick={state.retry}>{t('再試行','Retry')}</button>}
       {r.links.map(url => <a key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname} ↗ </a>)}
-      {r.inquiryId && <button className="button secondary" onClick={() => open(r.inquiryId!)}>{t('照会を開く','Open inquiry')}</button>}
-      {r.no === 15 && items.some(i => i.id === 'water') && <button className="button secondary" onClick={() => open('water')}>{t('水道の照会を開く','Open water inquiry')}</button>}
+      {r.inquiryId && <button className="button secondary" onClick={() => open(r.inquiryId!)}>{t('確認項目を見る','View confirmation items')}</button>}
+      {r.no === 15 && items.some(i => i.id === 'water') && <button className="button secondary" onClick={() => open('water')}>{t('水道の確認項目を見る','View water confirmation items')}</button>}
     </div></details>)}
   </article>
 }

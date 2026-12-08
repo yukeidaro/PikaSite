@@ -182,7 +182,7 @@ test('orbit completes 360°, tilt and reset work, and reduced motion disables au
   await page.getByRole('button', { name: 'Tilt up', exact: true }).click()
   expect(Number(await page.getByTestId('map').getAttribute('data-camera-pitch'))).toBeCloseTo(68)
   await page.getByRole('button', { name: 'Tilt down', exact: true }).click()
-  await page.getByRole('button', { name: 'Reset view', exact: true }).click()
+  await page.getByRole('button', { name: 'Restore view', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Auto-rotate', exact: true })).toBeDisabled()
   expect(errors).toEqual([])
 })
@@ -220,7 +220,7 @@ test('A/B/C differ, a real hall drag and swap succeed, removal lowers MW, and ed
   await page.getByRole('button', { name: 'Assumptions', exact: true }).click()
   await page.getByRole('button', { name: '1. Rack-limited baseline · 1 kW', exact: true }).click()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Test-fit', exact: true }).click()
+  await page.getByRole('button', { name: 'Layout plan', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Edit layout', exact: true }).check()
   const signatures: string[] = []
   for (const option of ['A', 'B', 'C']) {
@@ -230,14 +230,14 @@ test('A/B/C differ, a real hall drag and swap succeed, removal lowers MW, and ed
     await shot(page, info, `layout-edit-option-${option.toLowerCase()}`)
   }
   expect(new Set(signatures).size).toBe(3)
-  await page.getByRole('button', { name: 'Reset to generated layout', exact: true }).click()
+  await page.getByRole('button', { name: 'Restore automatic layout', exact: true }).click()
   const beforeMove = await modules(page)
   const [dx, dy] = JSON.parse((await page.locator('[data-module-id="hall-0"]').getAttribute('data-grid-y-screen'))!) as number[]
   await drag(page, -dx * .2, -dy * .2)
   await expect(page.getByTestId('layout-state')).toHaveText('Edited by user')
   expect((await modules(page))[0].center).not.toEqual(beforeMove[0].center)
   await shot(page, info, 'layout-edit-drag')
-  await page.getByRole('button', { name: 'Reset to generated layout', exact: true }).click()
+  await page.getByRole('button', { name: 'Restore automatic layout', exact: true }).click()
   await page.locator('.layout-editor select').first().selectOption('hall-0')
   await page.locator('.layout-editor select').nth(1).selectOption('hall-1')
   const beforeSwap = await modules(page)
@@ -255,7 +255,7 @@ test('A/B/C differ, a real hall drag and swap succeed, removal lowers MW, and ed
   await page.getByRole('button', { name: 'Remove data hall', exact: true }).click()
   const savedMw = await fitMw(page), edited = await modules(page)
   await page.getByRole('button', { name: 'Save candidate', exact: true }).click()
-  await page.getByRole('button', { name: 'Report', exact: true }).click()
+  await page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
   await expect(page.locator('.report-document')).toContainText('Edited by user')
   const storedMw = await page.evaluate(() => JSON.parse(localStorage.getItem('sitecheck:shortlist:v1')!).sites[0].evaluation.fit.itMw as number)
   expect(storedMw).toBeCloseTo(savedMw, 0)
@@ -266,8 +266,8 @@ test('A/B/C differ, a real hall drag and swap succeed, removal lowers MW, and ed
   await page.locator('.saved-list button').first().click()
   await expect(page.getByTestId('evaluation-result')).toBeVisible()
   expect(await modules(page)).toEqual(edited)
-  await page.getByRole('button', { name: 'Test-fit', exact: true }).click()
-  await page.getByRole('button', { name: 'Reset to generated layout', exact: true }).click()
+  await page.getByRole('button', { name: 'Layout plan', exact: true }).click()
+  await page.getByRole('button', { name: 'Restore automatic layout', exact: true }).click()
   await expect(page.getByTestId('layout-state')).toHaveText('Generated layout')
   expect(await fitMw(page)).toBeCloseTo(originalMw)
   await shot(page, info, 'layout-edit-reset')
@@ -276,7 +276,7 @@ test('A/B/C differ, a real hall drag and swap succeed, removal lowers MW, and ed
 
 test('invalid drag snaps back and displays its live constraint reason in the viewport', async ({ page }, info) => {
   await offline(page); await sample(page)
-  await page.getByRole('button', { name: 'Test-fit', exact: true }).click()
+  await page.getByRole('button', { name: 'Layout plan', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Edit layout', exact: true }).check()
   const original = await modules(page)
   await drag(page, -240, -180)
@@ -292,8 +292,8 @@ test('each discipline has its own layers, sourced figures, framing and unobscure
   const kinds: Record<string, string> = { power: 'feeder-assumption', cooling: 'rooftop-cooling-visual-assumption', building: 'floor-line', civil: 'gsi-elevation-sample', access: '4m-fire-turning-band-visual-assumption' }
   for (const id of ['inzai-upland', 'inzai-river']) {
     await sample(page, id)
-    for (const name of ['Power', 'Cooling', 'Building', 'Civil', 'Access', 'All']) {
-      const d = name.toLowerCase()
+    for (const name of ['Power', 'Cooling', 'Building', 'Grading', 'Access', 'All']) {
+      const d = name === 'Grading' ? 'civil' : name.toLowerCase()
       await page.locator('.discipline-buttons').getByRole('button', { name, exact: true }).click()
       await settled(page)
       const card = page.getByTestId(`discipline-card-${d}`), legend = page.getByTestId(`discipline-legend-${d}`)
@@ -383,7 +383,7 @@ test('the real road-crossing example reports administrator caution and less MW t
   await expect(page.getByTestId('evaluation-result')).toBeVisible()
   const constrained = Number(await page.getByTestId('headline-mw').innerText())
   await page.getByRole('button', { name: 'Save candidate', exact: true }).click()
-  await page.locator('.discipline-buttons').getByRole('button', { name: 'Civil', exact: true }).click()
+  await page.locator('.discipline-buttons').getByRole('button', { name: 'Grading', exact: true }).click()
   await shot(page, info, 'existing-features')
   await page.route('**/data/roads/**', route => route.fulfill({ json: { type: 'FeatureCollection', features: [] } }))
   await page.route('**/data/features/**', route => route.fulfill({ json: { type: 'FeatureCollection', features: [] } }))
@@ -398,7 +398,7 @@ test('pick block uses a real bundled enclosing network and allows vertex adjustm
   await offline(page); await sample(page)
   await page.getByRole('button', { name: 'Switch to 2D', exact: true }).click()
   await page.locator('.parcel-tools-toggle').click()
-  await page.getByRole('button', { name: 'Pick block', exact: true }).click()
+  await page.getByRole('button', { name: 'Choose a block', exact: true }).click()
   await settled(page)
   const points = JSON.parse((await page.getByTestId('map').getAttribute('data-parcel-screen'))!) as number[][]
   const x = points.slice(0, -1).reduce((sum, p) => sum + p[0], 0) / (points.length - 1)
@@ -415,7 +415,7 @@ test('pick block uses a real bundled enclosing network and allows vertex adjustm
 test('an offline out-of-coverage block pick visibly explains the failure inside its drawing fallback', async ({ page }) => {
   await offline(page)
   await page.locator('.parcel-tools-toggle').click()
-  await page.getByRole('button', { name: 'Pick block', exact: true }).click()
+  await page.getByRole('button', { name: 'Choose a block', exact: true }).click()
   const box = (await page.getByTestId('map').boundingBox())!
   await page.getByTestId('map').click({ position: { x: box.width * .6, y: box.height * .5 } })
   const reason = page.locator('.draw-instructions .block-message')

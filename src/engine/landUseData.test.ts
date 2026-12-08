@@ -26,7 +26,7 @@ describe('land use screening',()=>{
   it('keeps the boundary and creation year for a sliver below both thresholds',()=>{
     const small=bboxPolygon([135,35,135.001,35.001])
     const r=landUseData(small,featureCollection([zone(5,134.99,135.000014),zone(11,134.99,135.000014)]))
-    expect(landValue(r,true,'ja')).toContain('農業地域の外（2002年度時点の概略図）。農業地域の境界まで約0 m')
+    expect(landValue(r,true,'ja')).toContain('農業地域の外（2002年度時点の概略図）。農業地域の境界に接しています')
     expect(landValue(r,false,'ja')).toContain('自然公園地域・自然保全地域の外（2002年度時点の概略図）')
     expect(landValue(run(zone(5,135,135.00014)),true,'ja')).toContain('一部が農業地域（敷地の約1%）')
     expect(landValue(run(zone(11,135,135.0096)),false,'ja')).toContain('自然公園地域の内側（2002年度時点の概略図）')

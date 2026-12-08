@@ -9,7 +9,7 @@ export const fillSource = 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A5
 export const fillBasis = text('国土数値情報 盛土規制区域データ（2025年7月18日時点）。概略の位置で、法的な図面ではありません','MLIT embankment regulation zones as of July 18, 2025. Approximate boundaries, not legal maps.')
 export const fillKinds = {'1':text('宅地造成等工事規制区域','Residential land development regulation zone'),'2':text('特定盛土等規制区域','Specified embankment regulation zone'),'9':text('記載なし','Kind unspecified')}
 const kinds = ['1','2','9'] as const
-export type FillResult = {state:'missing'|'failed'} | {state:'1'|'2'|'both'|'partial'|'outside'|'unspecified';shares:Record<typeof kinds[number],number>; outsideShare:number; notices:string[];dates:string[];metres?:number}
+export type FillResult = {state:'missing'|'failed'} | {state:'1'|'2'|'both'|'partial'|'outside'|'unspecified';retrievedAt?:string;shares:Record<typeof kinds[number],number>; outsideShare:number; notices:string[];dates:string[];metres?:number}
 
 function rings(parcel:Parcel):Position[][] {
   return parcel.geometry.type === 'Polygon' ? parcel.geometry.coordinates : parcel.geometry.coordinates.flat()
@@ -79,7 +79,7 @@ export function fillValue(r:FillResult,lang:Lang) {
   })
   if (r.state === 'outside' || r.outsideShare > 1e-8) values.push((r.state === 'outside' ? text('区域の外側','Outside mapped zones') : text('一部は区域の外側','Partly outside mapped zones'))[lang])
   values.push(...r.notices,...r.dates.map(d=>text(d+'施行','Effective '+d)[lang]))
-  if (r.metres !== undefined) values.push(text('区域の境界まで約'+Math.round(r.metres)+'m。窓口で確認','Zone boundary about '+Math.round(r.metres)+' m away. Confirm with the office.')[lang])
+  if (r.metres !== undefined) values.push(r.metres < 1 ? text('境界に接しています。窓口で確認', 'Touches the boundary. Confirm with the office.')[lang] : text('区域の境界まで約'+Math.round(r.metres)+ ' m。窓口で確認','Zone boundary about '+Math.round(r.metres)+' m away. Confirm with the office.')[lang])
   else if (r.state === 'both' || r.state === 'partial') values.push(text('区域をまたぐため窓口で確認','Confirm the split designation with the office')[lang])
   return values.join(' · ')
 }

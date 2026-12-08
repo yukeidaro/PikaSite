@@ -1,4 +1,4 @@
-import { createContext, lazy, useContext, Suspense, useState } from 'react'
+import { createContext, lazy, useContext, Suspense, useRef, useState } from 'react'
 import { text } from '../types'
 import type { FeedbackContext } from './model'
 
@@ -10,7 +10,8 @@ export function Feedback({table, inline, lang, ...overrides}: Partial<Omit<Feedb
 }) {
   const context = {...useContext(FeedbackView), ...overrides, lang}
   const [snapshot, setSnapshot] = useState<FeedbackContext | null>(null)
-  return <><button className={table || inline ? 'feedback-link no-print' : 'feedback-launch no-print'} aria-haspopup="dialog" onClick={() => setSnapshot(context)}>
+  const launcher = useRef<HTMLButtonElement>(null)
+  return <><button ref={launcher} className={table || inline ? 'feedback-link no-print' : 'feedback-launch no-print'} aria-haspopup="dialog" onClick={() => setSnapshot(context)}>
     {(table ? text('この表へのフィードバック','Feedback on this table') : text('フィードバックはこちら','Send feedback'))[context.lang]}</button>
-    {snapshot && <Suspense fallback={null}><Panel context={snapshot} table={table} close={() => setSnapshot(null)} /></Suspense>}</>
+    {snapshot && <Suspense fallback={null}><Panel context={snapshot} table={table} close={() => { setSnapshot(null); requestAnimationFrame(() => launcher.current?.focus()) }} /></Suspense>}</>
 }

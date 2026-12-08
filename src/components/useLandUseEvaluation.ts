@@ -15,7 +15,8 @@ export function useLandUseEvaluation(site: Site | null, code: string | undefined
     async function measure(): Promise<LandResult> {
       const data = await loadLandUse(code!)
       if (!active || !data) return { state: 'missing' }
-      return landUseData(parcel!, data)
+      const result = landUseData(parcel!, data)
+      return result.state === 'ready' ? {...result,retrievedAt:data.retrievedAt} : result
     }
     void measure().catch(() => failed).then(result => {
       if (active) setLoaded({ parcel, code, retry, result })

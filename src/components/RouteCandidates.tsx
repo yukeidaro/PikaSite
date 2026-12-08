@@ -74,10 +74,9 @@ export function RouteCandidates({ result, lang, external }: { result: Evaluation
   </section>
 }
 
-export function RouteLegend({ lang }: { lang: Lang }) {
+export function RouteLegend({lang, candidates}: {lang: Lang; candidates: NonNullable<Evaluation['candidates']>}) {
   return <div className="map-layout-key">
-    <span style={{ color: '#007b71' }}>━ {text('変電所', 'Substation')[lang]}</span>
-    <span style={{ color: '#7349a5' }}>━ {text('送電線への引き込み候補', 'Line tap')[lang]}</span>
-    <span>┄ {text('直線（参考）', 'Straight line (reference)')[lang]}</span>
+    <span style={{color:'#855015'}}>┄ {text('接続ルート候補（直線）','Connection route (straight)')[lang]}</span>
+    {(['substation','tap'] as const).map(kind => candidates.some(r => (r.kind ?? 'substation') === kind && r.road) && <span key={kind} style={{color:kind === 'tap' ? '#7349a5' : '#007b71'}}>━ {text('接続ルート候補（道路沿い）','Connection route (along roads)')[lang]}</span>)}
   </div>
 }

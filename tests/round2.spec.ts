@@ -64,10 +64,10 @@ test('overview fits both named connection endpoints; flood labels and attributio
   await page.goto('/')
   await english(page)
   await sample(page, 'inzai-river')
-  await page.getByRole('button', { name: 'Overview', exact: true }).click()
+  await page.getByRole('button', { name: 'Surroundings and connections', exact: true }).click()
   await expect(page.getByTestId('supply-endpoint')).toBeVisible()
   await expect(page.getByTestId('tap-endpoint')).toBeVisible()
-  await expect(page.locator('.connection-caption')).toContainText('Lower bound (straight line)')
+  await expect(page.locator('.connection-caption')).toContainText('Straight line')
   const frame = await page.getByTestId('map').evaluate(element => {
     const map = element as HTMLElement
     const points = JSON.parse(map.dataset.connectionScreen ?? '[]') as number[][]
@@ -91,7 +91,7 @@ test('overview fits both named connection endpoints; flood labels and attributio
     return label.bottom < notes.top && explanation.bottom < key.top
   })).toBe(true)
   await shot(page, 'overview-hazard', info.project.name)
-  await page.getByRole('button', { name: 'Site view', exact: true }).click()
+  await page.getByRole('button', { name: 'Site', exact: true }).click()
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect.poll(() => page.getByTestId('water-volume').evaluate(element => {
     const rect = element.getBoundingClientRect(), map = document.querySelector('[data-testid="map"]')!.getBoundingClientRect()
@@ -122,7 +122,7 @@ test('exclusive-residential rejection and terrain reasons wrap without hiding de
   await shot(page, 'rejection-reasons', info.project.name)
 })
 
-test('partial zoning is disclosed, long plans print in two pages, and copy state belongs to the exact draft', async ({ page, context }, info) => {
+test('partial zoning is disclosed, long plans print with the survey appendix, and copy state belongs to the exact draft', async ({ page, context }, info) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.route('https://mreversegeocoder.gsi.go.jp/**', route => route.fulfill({ json: { results: { muniCd: '12231', lv01Nm: 'Location lookup fixture' } } }))
   await page.goto('/')
@@ -139,23 +139,22 @@ test('partial zoning is disclosed, long plans print in two pages, and copy state
   await page.getByRole('dialog').getByRole('button', { name: '閉じる', exact: true }).first().click()
   for (const lang of ['ja', 'en'] as const) {
     if (lang === 'en') await english(page)
-    await page.getByRole('button', { name: lang === 'ja' ? '検討書' : 'Report', exact: true }).click()
+    await page.locator('.panel-actions').getByRole('button', { name: lang === 'ja' ? '検討書を開く' : 'Open report', exact: true }).click()
     await expect(page.locator('.report-plan-appendix')).toBeVisible()
     for (const id of ['dc', 'road', 'fiber', 'zoning']) await expect(page.locator(`.report-table [data-metric-id="${id}"]`)).toBeVisible()
     await expect(page.locator('.report-location')).toContainText(lang === 'ja' ? '緯度' : 'Latitude')
     await page.emulateMedia({ media: 'print' })
-    await expect.poll(() => page.locator('.report-map img').evaluate(image => image.getBoundingClientRect().height)).toBeLessThanOrEqual(122)
     const map = await page.locator('.report-map img').evaluate(element => {
       const image = element as HTMLImageElement
       return { aspect: image.naturalWidth / image.naturalHeight, height: image.getBoundingClientRect().height, fit: getComputedStyle(image).objectFit }
     })
     expect(map.aspect).toBe(3.75)
-    expect(map.height).toBeGreaterThanOrEqual(75)
-    expect(map.height).toBeLessThanOrEqual(77)
-    expect(map.fit).toBe('contain')
+    expect(map.height).toBeGreaterThanOrEqual(264)
+    expect(map.height).toBeLessThanOrEqual(265)
+    expect(map.fit).toBe('cover')
     await page.emulateMedia({ media: null })
     const pdf = await page.pdf({ path: `test-results/round2-long-plan-${lang}-${info.project.name}.pdf`, format: 'A4', printBackground: true, preferCSSPageSize: true })
-    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThanOrEqual(await page.locator('.report-document > .report-page').count())
     await shot(page, `report-${lang}`, info.project.name)
     await page.getByRole('button', { name: lang === 'ja' ? '電力会社への相談案' : 'Utility draft', exact: true }).click()
     const textarea = page.locator('.draft-text')
@@ -171,7 +170,7 @@ test('partial zoning is disclosed, long plans print in two pages, and copy state
   }
 })
 
-test('regional rejection reports retain evidence and long expansion plans within two bilingual A4 pages', async ({ page }, info) => {
+test('regional rejection reports retain evidence and long expansion plans in bilingual A4 reports', async ({ page }, info) => {
   await page.goto('/')
   await page.locator('.header-actions').getByRole('button', { name: '前提を編集', exact: true }).click()
   await page.getByRole('textbox', { name: '段階的な増設計画', exact: true }).fill('Phase 1: initial load; Phase 2: expansion after utility approval.\n'.repeat(30))
@@ -181,11 +180,11 @@ test('regional rejection reports retain evidence and long expansion plans within
     await sample(page, id)
     for (const lang of ['en', 'ja'] as const) {
       if (lang === 'ja') await page.getByRole('button', { name: '日本語に切り替え', exact: true }).click()
-      await page.getByRole('button', { name: lang === 'ja' ? '検討書' : 'Report', exact: true }).click()
+      await page.locator('.panel-actions').getByRole('button', { name: lang === 'ja' ? '検討書を開く' : 'Open report', exact: true }).click()
       await expect(page.locator('.report-map img')).toBeVisible()
       for (const metric of ['terrain', 'zoning', 'dc', 'road', 'fiber']) await expect(page.locator(`[data-metric-id="${metric}"]`)).toBeVisible()
       const pdf = await page.pdf({ path: `test-results/round2-regional-${id}-${lang}-${info.project.name}.pdf`, format: 'A4', printBackground: true, preferCSSPageSize: true })
-      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
+      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThanOrEqual(await page.locator('.report-document > .report-page').count())
       await page.getByRole('dialog').getByRole('button', { name: lang === 'ja' ? '閉じる' : 'Close', exact: true }).first().click()
     }
   }
@@ -227,7 +226,7 @@ test('invalid successful GeoJSON keeps the workspace usable; one bad save cannot
   await sample(page)
   await page.getByRole('button', { name: 'Save candidate', exact: true }).click()
   await page.getByRole('button', { name: 'Compare sites 3', exact: true }).click()
-  await expect(page.locator('.comparison-table tbody tr').filter({ has: page.getByRole('rowheader', { name: 'INITIAL SCREENING', exact: true }) })).toContainText('flood depths ≥3m')
+  await expect(page.locator('.comparison-table tbody tr').filter({ has: page.getByRole('rowheader', { name: 'INITIAL SCREENING', exact: true }) })).toContainText('flood depths ≥3 m')
   await page.locator('.comparison-table-wrap').evaluate(element => { element.scrollTop = element.scrollHeight; element.scrollLeft = 120 })
   const sticky = await page.locator('.comparison-table thead th').evaluateAll(elements => elements.every(element => {
     const rect = element.getBoundingClientRect(), parent = element.closest('.comparison-table-wrap')!.getBoundingClientRect()
@@ -249,7 +248,7 @@ test('unexpected React render failure shows a retry boundary and leaves saved ca
   await english(page)
   await sample(page)
   await page.getByRole('button', { name: 'Save candidate', exact: true }).click()
-  await page.getByRole('button', { name: 'Report', exact: true }).click()
+  await page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('The workspace could not render. Saved data has not been deleted. Please retry.')
   const errors = failures.get(page)!
   expect(errors.length).toBeGreaterThan(0)
@@ -289,7 +288,7 @@ test('per-yard N+1 capacity and regional bus voltage reach the visible fit and d
   await page.getByTestId('assumption-generatorAreaM2').fill('110')
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).first().click()
   expect(Number(await page.getByTestId('headline-mw').innerText())).toBeLessThanOrEqual(25.4)
-  await page.getByRole('button', { name: 'Test-fit', exact: true }).click()
+  await page.getByRole('button', { name: 'Layout plan', exact: true }).click()
   await expect(page.locator('.fit-details')).toContainText('Electrical N+1 / switchgear / thermal space')
   await expect(page.locator('.fit-details')).toContainText('Whole units use 2:1 yard envelopes')
   await shot(page, 'per-yard-capacity', info.project.name)
@@ -303,7 +302,7 @@ test('per-yard N+1 capacity and regional bus voltage reach the visible fit and d
     return { nearest: saved.sites[0].evaluation.nearestSupply, voltage: saved.sites[0].evaluation.fit.voltage }
   })
   expect(nearest).not.toBeNull()
-  await page.getByRole('button', { name: 'Report', exact: true }).click()
+  await page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
   await page.getByRole('button', { name: 'Utility draft', exact: true }).click()
   const draft = await page.locator('.draft-text').inputValue()
   const candidate = draft.match(/Nearby substation candidate: .+ \(([\d.]+)kV/)

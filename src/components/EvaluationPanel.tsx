@@ -74,7 +74,7 @@ export function FitDetails({ result, assumptions, lang }: { result: Evaluation; 
   </div>
 }
 
-type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>void; powerLoading:boolean;powerError:boolean; dirty:boolean; isSaved: boolean; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
+type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>void; evaluationPending:boolean;powerError:boolean; dirty:boolean; isSaved: boolean; onCheckMap: () => void; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
   inquiries: (target: { id: string } | null) => React.ReactNode
   needsLotCounts: boolean
   pending: string[]
@@ -84,9 +84,9 @@ type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>vo
   boundaryEdited: boolean; capturing: boolean; drawing: boolean
   onRename: (name: string) => void
   requestedInquiry: {id: string} | null; onAddress: (key: 'addressText' | 'lotText', value: string) => void
-  onEvaluate: () => void; onSample: () => void; onSave: () => void; onReport: () => void; onDraft: () => void; onFlood: () => void; onAssumptions: () => void
+  onEvaluate: () => void; onSample: () => void; onSave: () => void; onSurvey: () => void; onReport: () => void; onDraft: () => void; onFlood: () => void; onAssumptions: () => void
 }
-export function EvaluationPanel({ sectionRequest,jump,powerLoading,powerError,dirty,isSaved, onInquiryView, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onReport, onDraft, onFlood, onAssumptions }: Props) {
+export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerError,dirty,isSaved, onCheckMap, onInquiryView, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onSurvey, onReport, onDraft, onFlood, onAssumptions }: Props) {
   const [tab, setTab] = useState<'evidence' | 'fit' | 'inquiries'>('evidence')
   useEffect(()=>{
     if (!sectionRequest) return
@@ -117,10 +117,10 @@ export function EvaluationPanel({ sectionRequest,jump,powerLoading,powerError,di
   const decision = result && projectDecision(result, assumptions, records.utility, lang)
   const cards = {
     short: [[decision?.short, text('電力会社に再照会', 'Ask the utility again')[lang]].filter(Boolean).join(' · '), 'openReplies', 'power', () => openInquiry('utility')],
-    lots: [lang === 'ja' ? '筆数・地権者を登記で確認' : 'Check lots and landowners in the registry', 'inquiryCalls', 'regulation', () => openInquiry('lots')],
+    lots: [lang === 'ja' ? '筆数・地権者を登記で確認' : 'Check lots and landowners in the registry', 'registryCheck', 'regulation', () => openInquiry('lots')],
     draft: [tr('nextPower', lang), 'makeDraft', 'power', onDraft],
     planning: [tr('nextPlanning', lang), 'openPlanning', 'regulation', () => openInquiry('planning')],
-    contact: [`${tr('contactOffices', lang)} · ${inquiryProgress}`, 'aiContact', 'phone', () => openInquiry(pending[0])],
+    contact: [`${tr('contactOffices', lang)} · ${inquiryProgress}`, 'aiContact', 'list', () => openInquiry()],
     done: [tr('nextDone', lang), 'openReplies', 'check', () => openInquiry()],
     report: [tr('nextReport', lang), 'createReport', 'report', onReport],
     blocker: [tr('nextBlocker', lang), 'createReport', 'report', onReport],
@@ -142,42 +142,46 @@ export function EvaluationPanel({ sectionRequest,jump,powerLoading,powerError,di
     { label: `${tr('gridDistance', lang)} · ${result.nearest66 ? `${result.nearest66.registeredName || result.nearest66.name} · ${text("直線","Straight line")[lang]} ${result.nearest66.km.toFixed(2)} km` : tr('dataFailed', lang)}`, detail: tr('gridWarning', lang), verdict: result.nearest66 && result.nearest66.km <= 5 ? 'pass' : 'caution' },
     { label: `${tr('siteArea', lang)} · ${(result.areaM2 / 10000).toFixed(2)} ha`, detail: tr('illustrative', lang), verdict: result.areaM2 >= assumptions.minAreaHa * 10000 ? 'pass' : 'fail' },
   ] : []
-  const tiles = facts(result,lang)
+  const tiles = facts(result,lang,assumptions.targetStated ? assumptions.targetMw : undefined)
   return <aside className="evaluation-panel" aria-label={tr('results', lang)}>
-    <div className="panel-title"><h1>{site.name[lang]}</h1><div className="location-line"><Icon name="pin" size={13} /><span>{sitePlace(site,lang)}</span>{site.boundaryBasis && <Tip label={tr('boundaryBasis', lang)} className="boundary-basis"><b>{tr('boundaryBasis', lang)}</b><br />{site.boundaryBasis[lang]}</Tip>}</div><details className="site-edit" key={site.id}><summary><span>{[site.addressText, site.lotText].filter(Boolean).join(' ') || text('住所・地番', 'Address and lot')[lang]}</span><b>{text('編集','Edit')[lang]}</b></summary>{site.id.startsWith('parcel-') && <label className="candidate-name">{tr('candidateName', lang)}<input value={site.name[lang]} maxLength={100} onChange={event => onRename(event.target.value)} /></label>}
+    <div className="panel-title"><h1>{site.name[lang]}</h1><div className="location-line"><Icon name="pin" size={13} /><span>{sitePlace(site,lang)}</span>{site.boundaryBasis && <Tip label={tr('boundaryBasis', lang)} className="boundary-basis"><b>{tr('boundaryBasis', lang)}</b><br />{site.boundaryBasis[lang]}</Tip>}</div><details className="site-edit" key={site.id}><summary><span>{[site.addressText, site.lotText].filter(Boolean).join(' ') || text('住所・地番', 'Address and lot')[lang]}</span><b>{text('編集','Edit')[lang]}</b><Icon name="chevron" size={14} /></summary>{site.id.startsWith('parcel-') && <label className="candidate-name">{tr('candidateName', lang)}<input value={site.name[lang]} maxLength={100} onChange={event => onRename(event.target.value)} /></label>}
       {(['addressText', 'lotText'] as const).map(key => <label className="candidate-name" key={key}>{(key === 'addressText' ? text('住所', 'Address') : text('地番', 'Lot numbers'))[lang]}<input aria-label={(key === 'addressText' ? text('住所', 'Address') : text('地番', 'Lot numbers'))[lang]} value={site[key] ?? ''} onChange={event => onAddress(key, event.target.value)} /></label>)}</details></div>
     <div className="fact-grid">{tiles.map(f=>{
-      const busy=f.section==='power' && (loading || powerLoading)
+      const busy=loading || evaluationPending
       const failed=f.section==='power' && !busy && (result?.powerFailed || powerError)
       const status=failed?'unknown':f.status
       const number = /^(\d+[.]\d+) (ha|km)$/.exec(f.value)
-      return <button key={f.section} aria-busy={busy} disabled={!failed && (!result || busy)} onClick={()=>failed?onEvaluate():jump(f.section)}>
-        <span>{f.title}</span>{busy ? <strong className="fact-skeleton" aria-label={tr('evaluating',lang)}>&nbsp;</strong> : <strong>{failed?text('取得できませんでした','Could not retrieve data')[lang]:number ? <>{number[1]} <em>{number[2]}</em></> : f.value}</strong>}
-        <small>{busy?text('取得中…','Loading…')[lang]:failed?tr('retry',lang):f.note}</small>
-        <small><i className={'status-dot '+({estimate:'pass',office:'caution',unknown:'unknown'}[status])}/>{busy?'…':({estimate:text('目安','Estimate'),office:text('窓口確認','Confirm with office'),unknown:text('不明','Unknown')})[status][lang]}</small>
+      return <button key={f.section} title={!busy && f.section === 'hazards' ? f.tooltip : undefined} aria-busy={busy} disabled={!failed && (!result || busy)} onClick={()=>failed?onEvaluate():jump(f.section)}>
+        <span>{f.title}</span>{busy ? <strong className="fact-skeleton" aria-label={tr('evaluating',lang)}>&nbsp;</strong> : <strong>{failed?text('取得できませんでした','Could not retrieve data')[lang]:!result ? text('未評価','Not evaluated')[lang] :number ? <>{number[1]} <em>{number[2]}</em></> : f.value}</strong>}
+        <small>{busy?text('取得中…','Loading…')[lang]:failed?tr('retry',lang):result && f.note}</small>
+        {result && !busy && <small><i className={'status-dot '+({estimate:'unknown',office:'caution',unknown:'unknown'}[status])}/>{busy?'…':({estimate:text('目安（公開データ）','Estimate (public data)'),office:text('窓口確認が必要','Office confirmation needed'),unknown:text('不明','Unknown')})[status][lang]}</small>}
       </button>
     })}</div>
     {loading ? <div className="loading-state" role="status" aria-live="polite">
       <div className="loader-ring" /><h2>{tr('evaluating', lang)}</h2><p>{tr('progressHint', lang)}</p>
       {(['power', 'hazards', 'site', 'regulation', 'fit'] as const).map(stage => <div className={`loading-step ${stages.includes(stage) ? 'complete' : ''}`} key={stage} data-stage={stage}><span>{stages.includes(stage) ? <Icon name="check" size={14} /> : <span className="step-pulse" />}</span>{stage === 'fit' ? tr('fitStage', lang) : CATEGORY_LABELS[stage][lang]}</div>)}
-    </div> : !result || !decision ? <div className="not-evaluated"><Icon name="draw" size={36} /><h2>{tr(boundaryEdited ? 'boundaryChanged' : 'parcelReady', lang)}</h2><button className="button primary wide" onClick={onEvaluate}>{tr('evaluate', lang)}<Icon name="arrow" /></button></div> : <>
-      <div className="panel-scroll">
+    </div> : !result || !decision ? <div className="not-evaluated"><Icon name="draw" size={36} /><h2>{tr(boundaryEdited ? 'boundaryChanged' : 'parcelReady', lang)}</h2>{drawing && <button className="button primary wide" onClick={onEvaluate}>{tr('evaluate', lang)}<Icon name="arrow" /></button>}</div> : <>
         <div className={`result-overview ${decision.verdict}`} data-testid="evaluation-result" data-verdict={decision.verdict}>
           <div className="result-line" title={`${tr('evaluated', lang)} · ${jstDate(result.evaluatedAt, lang)} JST`}><span className={`verdict-label ${decision.verdict}`}><span className="status-dot" />{[decision.label, fittingTarget(result, assumptions, lang), capacityNote(result, lang)].filter(Boolean).join(' · ')}</span></div>
+          {result.knockouts.length > 0 && <p className="knockout-reason" title={result.knockouts[0][lang]}>{reasons[0].label}</p>}
           <div className={`score-line ${result.knockouts.length ? 'reference-score' : ''}`}><div className="score-number"><strong data-testid="score">{result.score}</strong><span>/ 100</span></div><div className="score-caption">{tr(result.knockouts.length ? 'referenceScore' : 'score', lang)}</div></div>
           <BriefSection id="reasons" heading={tr('results',lang)}><div className="top-reasons" data-testid="top-reasons">
             {reasons.slice(0, 3).map((reason, index) => <p className={reason.verdict} key={index} title={reason.detail}><span className={`status-dot ${reason.verdict}`} /><span>{reason.label}</span></p>)}
           </div></BriefSection>
         </div>
+      <div className="panel-action-region"><div className="panel-scroll">
         <BriefSection id="actions" className="next-actions" initial heading={tr('nextActions', lang)}>
           <ol>{nextActions(result, pending, needsLotCounts, !!decision.short).map((action, index) => {
             if (action === 'parcel') return <li key={action}>
               <span className="action-number">{index + 1}</span><div>
                 <strong>{text('地番から場所を特定する', 'Locate the parcel from its lot number')[lang]}</strong>
-                {(isInzai(site) || (result.siteLots && result.siteLots.state !== 'no-data')) && <p>{lotText(result.siteLots)[lang]}</p>}
-                <p>{text('地籍調査（土地の境界を確かめる調査）が終わっていない地域では、公図（登記所の地図）と現地がずれることがあります。まず対象の土地を確認します。', 'Where the survey of land boundaries is unfinished, the registry map and the actual location can differ. Confirm which land the lot number refers to first.')[lang]}</p>
-                <a href="https://www.moj.go.jp/MINJI/minji05_00494.html" target="_blank" rel="noopener noreferrer">{text('登記所備付地図データ', 'Registry map data')[lang]}</a> · <a href="https://www1.touki.or.jp/service/" target="_blank" rel="noopener noreferrer">{text('登記情報提供サービス（有料）', 'View registry maps (paid service)')[lang]}</a> · <a href="https://www.chiseki.go.jp/map/" target="_blank" rel="noopener noreferrer">{text('地籍調査の進み具合', 'Land survey progress')[lang]}</a>
+                <Tip label={text('地番を確認する理由','Why check the lot number?')[lang]}>
+                {(isInzai(site) || (result.siteLots && result.siteLots.state !== 'no-data')) && <span>{lotText(result.siteLots)[lang]}</span>}
+                <span>{text('地籍調査（土地の境界を確かめる調査）が終わっていない地域では、公図（登記所の地図）と現地がずれることがあります。まず対象の土地を確認します。', 'Where the survey of land boundaries is unfinished, the registry map and the actual location can differ. Confirm which land the lot number refers to first.')[lang]}</span>
+
+                </Tip>
               </div>
+              <button className="button secondary action-pill" onClick={onCheckMap}>{text('地図で確認','Check on map')[lang]}</button>
             </li>
             const [label, button, icon, click] = cards[action]
             return <li key={action}>
@@ -202,18 +206,19 @@ export function EvaluationPanel({ sectionRequest,jump,powerLoading,powerError,di
             {result.knockouts.length > 0 && <details className="method-details"><summary>{tr('critical', lang)}<Icon name="chevron" size={14} /></summary>{result.knockouts.map((reason, i) => <p className="blocker-detail" key={i}>{reason[lang]}</p>)}</details>}
           </BriefSection>
           <BriefSection id="questions" heading={text('まず答える5つの問い','Five questions to answer first')[lang]}><FiveQuestions required={decision.required} result={result} items={items} records={records} lang={lang} compact /></BriefSection>
-          {result.categories.map(category => <BriefSection id={category.id} className="category-card" key={category.id} heading={<span className="category-heading"><Icon name={category.id} size={17} /><b>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}</b><small>{tiles.find(f=>f.section===category.id)?.value ?? category.metrics[0]?.value[lang]}</small><span className="category-score mono">{category.score}<small>/{category.weight}</small></span></span>}>
+          <h2>{text('項目別スコア（6項目）','Scores by category (6 categories)')[lang]}</h2>
+          {result.categories.map(category => <BriefSection id={category.id} className="category-card" key={category.id} heading={<span className="category-heading"><Icon name={category.id} size={17} /><b>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}</b><small>{tiles.find(f=>f.section===category.id)?.value ?? category.metrics[0]?.value[lang]}</small><span className="category-score mono" title={String(category.score)}>{Math.round(category.score)}<small>/{category.weight}{text('点',' pts')[lang]}</small></span></span>}>
             {result.evidenceWarnings.filter(warning => category.id === warning.category).map((warning, i) => <p className="evidence-warning" key={i}>{warning[lang]}</p>)}
             {category.id === 'hazards' && floodBlocker && <button className="text-button flood-evidence-link" onClick={onFlood}>{tr('showFlood', lang)} →</button>}
             {category.id === 'power' && (result.gsiLineKm !== undefined || result.gsiFailed) && <p>{result.gsiLineKm != null && <span className="badge caution">{text('一部確認','Partial')[lang]}</span>} {(result.gsiFailed ? gsiFailure : result.gsiLineKm != null ? gsiLineLabel(result.gsiLineKm) : gsiEmpty)[lang]}</p>}
-            {category.metrics.map(metric => metric.id === 'lots' ? <div key={metric.id} className="lot-summary" data-testid="metric-lots"><strong>{metric.label[lang]}</strong><p>{lotText(result.siteLots)[lang]}</p><p>{lotNote[lang]}</p></div> : <MetricRow key={metric.id} metric={metric} lang={lang}>{metric.id === 'fiber' && <FiberReply record={records.fiber} lang={lang} />}</MetricRow>)}
+            {category.metrics.map(metric => metric.id === 'lots' ? <div key={metric.id} className="lot-summary" data-testid="metric-lots"><strong>{metric.label[lang]}</strong><p>{lotText(result.siteLots)[lang]}</p><p>{lotNote[lang]}</p><p><a href="https://www.moj.go.jp/MINJI/minji05_00494.html" target="_blank" rel="noopener noreferrer">{text('登記所備付地図データ', 'Registry map data')[lang]}</a> · <a href="https://www1.touki.or.jp/service/" target="_blank" rel="noopener noreferrer">{text('登記情報提供サービス（有料）', 'View registry maps (paid service)')[lang]}</a> · <a href="https://www.chiseki.go.jp/map/" target="_blank" rel="noopener noreferrer">{text('地籍調査の進み具合', 'Land survey progress')[lang]}</a></p></div> : <MetricRow key={metric.id} metric={metric} lang={lang}>{metric.id === 'fiber' && <FiberReply record={records.fiber} lang={lang} />}</MetricRow>)}
             {category.id === 'power' && !result.ocean && <RouteCandidates result={result} lang={lang} external={external} />}
             {category.id === 'power' && <button className="text-button" onClick={onAssumptions}>{tr('supplyDate', lang)} / {tr('phasing', lang)} →</button>}
           </BriefSection>)}
           <details className="method-details"><summary>{tr('scoring', lang)}<Icon name="chevron" size={14} /></summary><p>{result.ocean ? (lang === 'ja' ? '各指標の平均（良好1 / 要確認0.6 / 懸念0 / 不明0.5）× 配点。海域版の配点は 水深・海底25、海象・災害20、漁業権・海域利用20、電力・陸揚げ15、航行・保守15、通信5（初期案）。不明は中立0.5で、安全の根拠ではありません。' : 'Mean metric score (pass 1 / review .6 / concern 0 / unknown .5) × weight. Ocean weights: depth & seabed 25, sea state 20, fisheries & sea use 20, power & landing 15, navigation & O&M 15, connectivity 5 (draft). Unknown is neutral .5, not evidence of safety.') : SCORING_EXPLANATION[lang]}</p><div className="weight-list">{result.categories.map(c => <span key={c.id}>{(c.label ?? CATEGORY_LABELS[c.id])[lang]} <b className="mono">{c.weight}</b></span>)}</div></details>
         </div>}
       </div>
-      <div className="panel-actions"><button className="button secondary" onClick={onSave}><Icon name="save" />{dirty ? text('保存後に変更あり · 保存し直す','Changes since save · Save again')[lang] : isSaved ? text('保存済み','Saved')[lang] : tr('save', lang)}</button><button className="button primary" disabled={capturing} onClick={onReport}><Icon name="report" />{tr('report', lang)}</button></div>
+      <div className="panel-actions"><button className="button secondary" onClick={onSave}><Icon name="save" />{dirty ? text('保存後に変更あり · 保存し直す','Changes since save · Save again')[lang] : isSaved ? text('保存済み','Saved')[lang] : tr('save', lang)}</button><button className="button primary" disabled={capturing} onClick={onReport}><Icon name="report" />{tr('createReport', lang)}</button>{!result.ocean && <button className="button secondary" onClick={onSurvey}>{text('調査成果表・用地調査票','Survey results and land survey sheet')[lang]}</button>}</div></div>
     </>}
   </aside>
 }
@@ -240,6 +245,6 @@ export function OceanFitDetails({ result, assumptions, lang }: { result: Evaluat
     <p className="muted small">{ja ? '密閉したポッドを海底に並べ、海水で冷やします。ポッドの寸法・間隔・ラック数は先行事例（Microsoft Natick）を参考にした仮定です。' : 'Sealed pods on the seabed, cooled by seawater. Size, spacing and racks are assumptions based on Microsoft Natick.'}</p>
     <p className="muted small">{ja ? '費用：ポッド本体・IT機器・海底ケーブル・陸揚げ局・設置工事・漁業補償・環境調査・保守の積み上げで算出予定（単価は調査中）。' : 'Cost: to be built up from pods, IT, subsea cable, landing station, installation, fisheries compensation, surveys and O&M (unit costs under research).'}</p>
     <dl className="fit-values">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="mono">{value}</dd></div>)}</dl>
-    {assumptions.targetStated && <div className={`notice ${f.targetFits ? 'success' : 'warning'}`}><Icon name={f.targetFits ? 'check' : 'info'} /><span>{f.targetFits ? (ja ? '目標容量を満たします' : 'Meets target') : (ja ? `目標${assumptions.targetMw}MWには約${((f.requiredAreaM2 ?? 0) / 10000).toFixed(1)}haの海域が必要です` : `Target needs ≈${((f.requiredAreaM2 ?? 0) / 10000).toFixed(1)} ha of sea`)}</span></div>}
+    {assumptions.targetStated && <div className={`notice ${f.targetFits ? 'success' : 'warning'}`}><Icon name={f.targetFits ? 'check' : 'info'} /><span>{f.targetFits ? (ja ? '目標容量を満たします' : 'Meets target') : (ja ? `目標${assumptions.targetMw} MWには約${((f.requiredAreaM2 ?? 0) / 10000).toFixed(1)} haの海域が必要です` : `Target needs ≈${((f.requiredAreaM2 ?? 0) / 10000).toFixed(1)} ha of sea`)}</span></div>}
   </div>
 }

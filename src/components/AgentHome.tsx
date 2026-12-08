@@ -468,7 +468,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
       <a className="agent-brand" href={import.meta.env.BASE_URL}><PikaAvatar />PikaSite</a>
       <div className="agent-top-actions"><AccountHeader lang={lang} />
         {phase !== 'idle' && <button className="agent-ghost" onClick={reset}>{ja ? '＋ 新しい調査' : '+ New search'}</button>}
-        <button className="agent-ghost" data-testid="agent-theme" aria-pressed={theme === 'dark'} onClick={toggleTheme}>{theme === 'dark' ? (ja ? 'ライト' : 'Light') : (ja ? 'ダーク' : 'Dark')}</button>
+        <button className="agent-ghost" data-testid="agent-theme" aria-pressed={theme === 'dark'} onClick={toggleTheme}>{theme === 'dark' ? (ja ? 'ライト' : 'Light') : (ja ? 'ダークモード' : 'Dark mode')}</button>
         <button className="agent-ghost agent-open-map" data-testid="agent-open-map" onClick={onSkip}>{ja ? '地図を開く →' : 'Open map →'}</button>
         <button className="agent-ghost" onClick={onLang}>{ja ? 'English' : '日本語'}</button>
       </div>
@@ -477,6 +477,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
     {phase === 'idle' ? <section className="agent-hero">
       <PikaAvatar size="hero" />
       <h1>{ja ? '次のデータセンターを、どこに建てますか？' : 'Where will you build your next data center?'}</h1>
+      <p>{text('住所や条件を入力すると、電力・災害・法規制を一次評価します','Enter an address or conditions to get a first-pass check of power, hazards and regulation')[lang]}</p>
       {replies}
       <Composer value={input} onChange={setInput} onSubmit={() => void start(input)} lang={lang} big placeholder={t(SUGGESTIONS[0])} />
     </section> : <>

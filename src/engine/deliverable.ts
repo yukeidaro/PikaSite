@@ -11,11 +11,11 @@ import type { Inquiry } from './inquiries'
 
 export const surveyTitle = text('調査成果表（15項目）', 'Survey deliverable (15 items)')
 export const statuses = {
-  estimate:text('公開データで確認（目安）','Public data checked (estimate)'),
-  confirmed: text('公開データで確認', 'Public data confirmed'),
-  partial: text('一部・目安', 'Partial / estimate'),
-  ask: text('窓口に確認', 'Ask the office'),
-  answered: text('回答あり', 'Reply recorded'),
+  estimate:text('公開データ（目安）','Public data checked (estimate)'),
+  confirmed: text('公開データで確認済み', 'Public data confirmed'),
+  partial: text('一部のみ判明', 'Partially established'),
+  ask: text('窓口に要確認', 'Ask the office'),
+  answered: text('窓口回答あり', 'Reply recorded'),
 }
 export const surveyLabels = [
   text('用途地域', 'Zoning'), text('都市計画施設の有無', 'City planning facilities'),
@@ -40,7 +40,7 @@ export function selectedRows(id: string, record?: InquiryRecords[string]) {
 }
 type Status = keyof typeof statuses
 type SourceRef = {title:string; url:string; date:string}
-export type SurveyRow = { no: number; label: string; value: string; status: Status; basis: string; source: string; askWho: string; inquiryId?: string; links: string[]; date?: string; replyOffice?: string; note?: string; sourceRefs?: SourceRef[]; waterReply?: {value:string; who:string; date:string} }
+export type SurveyRow = { no: number; applies?: boolean; label: string; value: string; status: Status; basis: string; source: string; askWho: string; inquiryId?: string; links: string[]; date?: string; replyOffice?: string; note?: string; sourceRefs?: SourceRef[]; waterReply?: {value:string; who:string; date:string} }
 export function deliverableRows(_site: Site, e: Evaluation, records: InquiryRecords, extras: { frontage?: import('./frontage').Frontage; items?: Inquiry[] }, lang: Lang): SurveyRow[] {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const metrics = e.categories.flatMap(c => c.metrics)
@@ -78,6 +78,19 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     row('planning',planning,value,national.state==='ready'?'estimate':regionalMetric?.knownFraction?'partial':'ask',regionalMetric,[classification,planningBasis[lang]].filter(Boolean).join(' · '),t('国土数値情報 都市計画決定情報データ','MLIT city planning decisions'),[planningSource])
     if (national.state==='ready') {
       const added=rows[rows.length-1]
+      const zone = national.layers.youto
+      if (field === 'limits') {
+        const fire = national.layers.bouka
+        const hasLimits = zone.values.some(v=>v.properties.BCR?.trim() || v.properties.FAR?.trim())
+        if (!fire.present && !hasLimits) added.status = 'ask'
+        else if (!fire.present || zone.outside > 1e-8 || zone.values.some(v=>!v.properties.BCR?.trim() || !v.properties.FAR?.trim())) added.status = 'partial'
+      }
+      if (field === 'zone' && !zone.present) added.status = 'ask'
+      if (field === 'zone' && zone.present && zone.metres === undefined) {
+        if (zone.outside < 1e-8 && zone.values.length === 1) added.applies = true
+        else if (zone.outside === 1 && !zone.values.length) added.applies = false
+      }
+      if (added.applies !== undefined) added.status = 'confirmed'
       added.date=national.retrievedAt
       added.sourceRefs=[{title:added.source,url:planningSource,date:added.date??''}]
     }
@@ -91,7 +104,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     const office=farm?t('農業委員会・農業振興担当','Agricultural committee and promotion office'):t('市町村の景観・自然環境担当','Municipal landscape and environment offices')
     row(farm?'farmland':'ordinance',office,landValue(r,farm,lang),r.state==='ready'?'partial':'ask',undefined,landBasis[lang],t('国土数値情報','MLIT National Land Numerical Information'),landSources)
     const added=rows[rows.length-1]
-    if (r.state==='ready') added.sourceRefs=landSources.map(url=>({title:added.source,url,date:''}))
+    if (r.state==='ready') added.sourceRefs=(farm?landSources.slice(0,1):landSources.slice(1)).map(url=>({title:added.source,url,date:r.retrievedAt ?? ''}))
   }
   const farm = e.farmland?.state === 'detected'
   if (e.landUse) landRow(true)
@@ -104,7 +117,9 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     if (id === 'fill' && e.fill) {
       const published = 'shares' in e.fill
       row(id,item.office[lang],fillValue(e.fill,lang),published ? 'estimate' : 'ask',undefined,fillBasis[lang],t('国土数値情報 盛土規制区域データ','MLIT embankment regulation zones'),[fillSource])
-      if (published) rows[5].sourceRefs = [{title:rows[5].source,url:fillSource,date:'2025-07-18'}]
+      if ('shares' in e.fill && e.fill.metres === undefined && ['1','2','outside'].includes(e.fill.state)) rows[5].applies = e.fill.state !== 'outside'
+      if (rows[5].applies !== undefined) rows[5].status = 'confirmed'
+      if ('shares' in e.fill) rows[5].sourceRefs = [{title:rows[5].source,url:fillSource,date:e.fill.retrievedAt ?? ''}]
       continue
     }
     row(id, item.office[lang], item.questions.map(q => q[lang]).join(' '), 'ask', undefined, '', '', id === 'fill' ? ['https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A56-2025.html'] : [])
@@ -118,10 +133,11 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   if (frontage) {
     row('building', t('建築指導担当','Building control office'), [
       frontage.metres === 0 ? t('敷地に接する道路あり','A road touches the parcel boundary') : t('最寄りの道路まで約'+Math.round(frontage.metres)+' m','Nearest road about '+Math.round(frontage.metres)+' m away'),
+      !frontage.width && !frontage.category && t('幅員・種別は未確認','Width and type unverified'),
       frontage.width?.[lang],
       frontage.category?.[lang],
     ].filter(Boolean).join(' / '), 'partial', undefined, t('敷地周辺の地理院タイルで最寄りの道路。','Nearest road in GSI tiles near the parcel. ') + roadNote, t('国土地理院 ベクトルタイル','GSI vector tiles'), ['https://maps.gsi.go.jp/development/vt.html'])
-    rows[9].note = [!frontage.width && t('幅員区分は未確認','Width class unverified'), !frontage.category && t('道路種別は未確認','Road category unverified')].filter(Boolean).join(' / ') || undefined
+    if (frontage.width || frontage.category) rows[9].note = [!frontage.width && t('幅員区分は未確認','Width class unverified'), !frontage.category && t('道路種別は未確認','Road category unverified')].filter(Boolean).join(' / ') || undefined
   } else {
     const missing = frontage === null ? t('敷地周辺で道路を確認できません','No nearby road found in the retrieved tiles')
       : t('前面道路のデータを取得できませんでした','Frontage road data could not be retrieved')
@@ -130,7 +146,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   }
   const hazards = ['flood', 'surge', 'tsunami', 'debris', 'steep', 'landslip'].map(metric)
   row('hazards', surveyOffices.hazards.office[lang], hazards.map(m => m && m.label[lang] + ' ' + (m.surveyValue ?? m.value)[lang]).filter(Boolean).join(' / ') || unknown,
-    hazards.every(m => m && m.knownFraction === 1) ? 'confirmed' : 'partial', hazards[0], t('公表された浸水・土砂災害の想定区域を確認','Based on published inundation and landslide hazard areas'))
+    hazards.every(m => m && m.knownFraction === 1) ? 'confirmed' : hazards.some(m=>m?.knownFraction) ? 'partial' : 'ask', hazards[0], t('公表された浸水・土砂災害の想定区域を確認','Based on published inundation and landslide hazard areas'))
   const missingPower = e.powerFailed ? t('データを取得できませんでした（再試行できます）','Could not retrieve data (retry available)') : unknown
   const sub = e.nearestSupply
   const route = e.candidates?.find(c => c.kind === 'substation' && sub?.id && c.candidateId === sub.id)?.roadKm
@@ -158,7 +174,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     title:osm, date, url:asset && /^(node|way|relation)\/\d+$/.test(asset.id) ? 'https://www.openstreetmap.org/'+asset.id : 'https://www.openstreetmap.org/copyright',
   })
   for (const r of rows) {
-    if (r.status !== 'confirmed' && r.status !== 'partial') continue
+    if (r.status !== 'confirmed' && r.status !== 'partial' && r.status !== 'estimate') continue
     let sources = r.sourceRefs ?? []
     if (r.no === 3 && !e.landUse) sources = [osmReference(undefined,metric('farmland')?.retrievedAt ?? '')]
     if (r.no === 10) sources = frontage
@@ -185,27 +201,45 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     const id = r.inquiryId
     const recorded = id && reply(id)
     const answer = id && selectedRows(id, records[id]).includes(r.no) && recorded
-    if (recorded && !answer) r.note = t('同じ窓口に確認中','Pending with the same office')
+    if (recorded && !answer) r.note = t('この項目への回答なし','No reply for this item')
     const water = r.no === 15 && selectedRows('water',records.water).includes(15) && reply('water')
     if (water) r.waterReply = {value:water,who:records.water.who,date:records.water.date}
     if (!answer && !water) continue
     r.basis = [...new Set([r.value, r.basis, r.source])].filter(Boolean).join(' / ')
     r.value = [water && t('水道', 'Water') + ' ' + water, answer || (water && t('下水道・ガスは要確認', 'Sewer and gas unverified'))].filter(Boolean).join(' / ')
     const record = records[answer && id ? id : 'water']
-    r.date = record.date || record.agentCalls?.at(-1)?.date
+    r.date = record.date || record.agentCalls?.filter(call=>call.answers.length).at(-1)?.date
     r.replyOffice = record.who
     r.source = t('照会の回答記録', 'Recorded inquiry reply')
     r.note = undefined
+    r.applies = undefined
     r.status = 'answered'
   }
   const hazardRow = rows.find(r => r.no === 11)
+  if (hazardRow && hazardRow.status !== 'answered' && hazards.some(m=>m?.knownFraction && (m.knownVerdict === 'caution' || m.knownVerdict === 'fail'))) hazardRow.applies = true
   if (hazardRow) hazardRow.note = [hazardRow.note, t('液状化・内水は地図レイヤーで確認できます（判定には未使用）', 'Liquefaction and inland flooding can be viewed in the map layers. Neither is used in the assessment.')].filter(Boolean).join('\n')
   return rows
 }
 
+export function usesPublicData(row:SurveyRow) {
+  return row.status !== 'answered' && (!!row.sourceRefs?.length || row.status === 'confirmed' || row.status === 'estimate' || row.status === 'partial')
+}
+
+export function surveyReferences(rows:SurveyRow[],lang:Lang) {
+  const references:string[] = []
+  const cite = (ref:NonNullable<SurveyRow['sourceRefs']>[number]) => {
+    const line = [ref.title,ref.url,ref.date && jstDate(ref.date)].filter(Boolean).join(' · ')
+    if (!references.includes(line)) references.push(line)
+    return text('出典','Source')[lang]+'['+(references.indexOf(line)+1)+']'
+  }
+  const notes = rows.map(r=>[r.note,...new Set((r.sourceRefs ?? []).map(cite))].filter(Boolean).join(' '))
+  return {references,notes}
+}
+
 export function exportSurvey(rows: SurveyRow[], lang: Lang, csv = true, metadata: string[][] = []) {
-  const headers = [text('番号','No.'), text('項目','Item'), text('状況','Status'), text('内容','Value'), text('確認先','Office'), text('備考・根拠','Notes and basis')].map(h => h[lang])
-  return spreadsheet([...metadata, headers, ...rows.map(r => [String(r.no), r.label, statuses[r.status][lang], r.value, r.askWho, [r.note,r.basis,...r.links].filter(Boolean).join(' · ')])], csv)
+  const {references,notes} = surveyReferences(rows,lang)
+  const headers = [text('番号','No.'), text('項目','Item'), text('状況','Status'), text('内容','Value'), text('確認先','Office'), text('データ取得日／回答日','Retrieved / replied'), text('備考','Notes')].map(h => h[lang])
+  return spreadsheet([...metadata, headers, ...rows.map((r,i) => [String(r.no), r.label, statuses[r.status][lang], r.value, r.status==='answered' ? r.replyOffice || '' : usesPublicData(r) ? text('公開データ（窓口未確認）','Public data (office unverified)')[lang] : '', (usesPublicData(r) || r.status==='answered') && r.date ? jstDate(r.date) : '', notes[i]]), ...references.map((line,i)=>[text('出典','Source')[lang]+'['+(i+1)+']',line])], csv)
 }
 
 export function spreadsheet(cells: string[][], csv = true) {
@@ -217,7 +251,7 @@ export function spreadsheet(cells: string[][], csv = true) {
 
 export function surveyFilename(name: string, date = new Date()) {
   const safeName = name.trim().replace(/[^\p{L}\p{M}\p{N}._ -]/gu, '_').slice(0, 64)
-  return `調査成果表_${safeName}_${jstDate(date.toISOString(), 'ja').replaceAll('/', '')}.csv`
+  return `調査成果表_${safeName}_${jstDate(date.toISOString(), 'ja').replaceAll('-', '')}.csv`
 }
 
 export function downloadCsv(content: string, filename: string) {

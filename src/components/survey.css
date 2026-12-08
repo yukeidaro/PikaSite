@@ -92,3 +92,20 @@
 .sheet-grid textarea {display:block;width:100%;min-width:0;resize:vertical;font:inherit}
 @media screen {.report-dialog:has(.land-form) {width:min(1132px,calc(100vw - 48px))}}
 @media print {.report-dialog:has(.land-form),.app-shell:has(.land-form) {min-width:0;max-width:100%}}
+.survey-sheet [data-status=estimate]{--ink:#614184;--tint:#f1eaf8}
+@media screen {
+ .survey-value{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+ .sheet-grid textarea{width:100%;box-sizing:border-box;field-sizing:content}
+}
+.sheet-grid td:nth-child(3){white-space:nowrap}
+.sheet-writing{white-space:pre-line}
+@media print {
+ .sheet-writing:empty{height:25mm;border:1px solid #788480;background:repeating-linear-gradient(transparent 0 7.9mm,#aaa 8mm)}
+ input[type=date]::-webkit-calendar-picker-indicator{display:none}
+}
+.sheet-grid td:nth-child(3) .print-field{white-space:nowrap}
+@media screen {
+ .land-form input[type=date][data-iso]:not([data-iso=""]):not(:focus){position:relative}
+ .land-form input[type=date][data-iso]:not([data-iso=""]):not(:focus)::-webkit-datetime-edit{visibility:hidden}
+ .land-form input[type=date][data-iso]:not([data-iso=""]):not(:focus)::before{content:attr(data-iso);position:absolute;inset-inline-start:2px}
+}

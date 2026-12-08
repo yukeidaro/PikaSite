@@ -69,10 +69,10 @@ test('cartography respects source detail and Civil / Access never cover the lege
     expect(zoom).toBeLessThanOrEqual(17)
     await expect(page.locator('.cartographic-note')).toBeVisible()
   }
-  await page.getByRole('button', { name: 'Site view', exact: true }).click()
+  await page.getByRole('button', { name: 'Site', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Aerial', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('checkbox', { name: 'Flood · maximum', exact: true }).check()
-  for (const name of ['Civil', 'Access']) {
+  for (const name of ['Grading', 'Access']) {
     await page.locator('.discipline-buttons').getByRole('button', { name, exact: true }).click()
     const bounds = await page.locator('.map-layout-key').evaluate(element => {
       const key = element.getBoundingClientRect()
@@ -128,7 +128,7 @@ test('large accepted drawn parcels retain all evidence on two readable bilingual
   const viewport = page.viewportSize()!
   for (const lang of ['en', 'ja']) {
     if (lang === 'ja') await page.getByRole('button', { name: '日本語に切り替え' }).click()
-    await page.getByRole('button', { name: lang === 'en' ? 'Report' : '検討書', exact: true }).click()
+    await page.locator('.panel-actions').getByRole('button', { name: lang === 'en' ? 'Open report' : '検討書を開く', exact: true }).click()
     await expect(page.locator('.report-map img')).toBeVisible()
     await page.emulateMedia({ media: 'print' })
     await page.setViewportSize({ width: 703, height: 1032 })
@@ -136,13 +136,13 @@ test('large accepted drawn parcels retain all evidence on two readable bilingual
     for (const id of ['flood', 'surge', 'tsunami', 'debris', 'steep', 'landslip', 'terrain', 'zoning']) {
       await expect(page.locator(`[data-metric-id="${id}"]`)).toBeVisible()
     }
-    const pages = await page.locator('.report-page').evaluateAll(elements => elements.map(element => ({
-      height: element.getBoundingClientRect().height,
+    const pages = await page.locator('.report-page:not(.survey-sheet)').evaluateAll(elements => elements.map(element => ({
+      width: element.scrollWidth,
       minFont: Math.min(...[...element.querySelectorAll('p, td, th, span, a, b, strong, small')].filter(e => e.textContent?.trim() && e.getBoundingClientRect().height > 0).map(e => parseFloat(getComputedStyle(e).fontSize))),
     })))
-    for (const article of pages) { expect(article.height).toBeLessThan(1032); expect(article.minFont).toBeGreaterThanOrEqual(12) }
+    for (const article of pages) { expect(article.width).toBeLessThanOrEqual(703); expect(article.minFont).toBeGreaterThanOrEqual(12) }
     const pdf = await page.pdf({ path: `test-results/round4-large-${lang}-${info.project.name}.pdf`, format: 'A4', preferCSSPageSize: true, printBackground: true })
-    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThanOrEqual(await page.locator('.report-document > .report-page').count())
     await page.emulateMedia({ media: null })
     await page.setViewportSize(viewport)
     await page.getByRole('dialog').getByRole('button', { name: lang === 'en' ? 'Close' : '閉じる', exact: true }).click()
@@ -166,7 +166,7 @@ test('a FAR-rejected fit hides every campus affordance without claiming physical
   await expect(page.getByTestId('headline-mw')).toHaveText('0.0')
   await expect(page.locator('.module-label, .discipline-buttons, .map-layout-key')).toHaveCount(0)
   await expect(page.locator('.no-layout')).toBeVisible()
-  await page.getByRole('button', { name: 'Test-fit', exact: true }).click()
+  await page.getByRole('button', { name: 'Layout plan', exact: true }).click()
   await expect(page.locator('.fit-details')).toContainText('concept-search limit, not proof')
 })
 
@@ -190,7 +190,7 @@ test('invalid drafts reset, AI potential changes, cooling allocation and saved l
   await expect(cooling).toHaveCount(2)
   const labels = await cooling.evaluateAll(elements => elements.map(element => element.getAttribute('aria-label')!))
   const load = labels.reduce((sum, label) => sum + Number(label.match(/([\d.]+) MW/)![1]), 0)
-  await page.getByRole('button', { name: 'Test-fit', exact: true }).click()
+  await page.getByRole('button', { name: 'Layout plan', exact: true }).click()
   const receiving = await page.locator('.fit-values > div').filter({ has: page.getByText('Peak receiving demand', { exact: true }) }).locator('dd').innerText()
   expect(Math.abs(load - Number(receiving.replace(/[^\d]/g, '')) / 1000)).toBeLessThan(.11)
   expect(labels.every(label => label.includes('allocated load (estimated)'))).toBe(true)

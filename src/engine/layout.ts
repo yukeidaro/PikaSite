@@ -415,8 +415,8 @@ export function createTestFit(site: Feature<Polygon>, assumptions: Assumptions, 
     if (validation) {
       const empty: TestFit['features'] = { type: 'FeatureCollection', features: [] }
       return { ...fit, features: empty, ...capacity(empty, assumptions), edited: true, reason: text(
-        `${validation.ja} 編集配置は適用していません。前提を戻すか生成配置にリセットしてください。`,
-        `${validation.en} Edited layout not applied. Restore assumptions or reset to generated layout.`,
+        `${validation.ja} 編集配置は適用していません。前提を戻すか自動配置に戻してください。`,
+        `${validation.en} Edited layout not applied. Restore assumptions or restore the automatic layout.`,
       ) }
     }
     return { ...fit, features, ...capacity(features, assumptions), edited: edit.edited, requiredAreaM2: null, requiredParcel: null,
@@ -515,7 +515,7 @@ export function editLayout(site: Feature<Polygon>, a: Assumptions, fit: TestFit,
     features.features = features.features.filter(f => f.properties.id !== 'provisional-access').map(f => transformRotate(f, action.degrees, { pivot }))
   } else {
     const template = modules.find(f => f.properties.role === 'hall')
-    if (!template) return { reason: text('復元するには生成配置にリセットしてください。', 'Reset the generated layout to restore a hall.') }
+    if (!template) return { reason: text('復元するには自動配置に戻してください。', 'Restore the automatic layout to restore a hall.') }
     const candidates = []
     for (let bearing = 0; bearing < 360; bearing += 45) for (const meters of [35, 60, 90, 120, 160]) {
       const hall = transformTranslate(template, meters, bearing, { units: 'meters' })
@@ -526,7 +526,7 @@ export function editLayout(site: Feature<Polygon>, a: Assumptions, fit: TestFit,
       const next = { ...features, features: [...features.features, hall] }
       if (!validateLayout(site, a, next, available, coverage, far)) return { features: next }
     }
-    return { reason: text('接続道路沿いに制約を満たすホール用地がありません。削除した位置への復元か生成配置リセットを使用してください。', 'No road-served hall position satisfies constraints. Restore a removed position or reset the generated layout.') }
+    return { reason: text('接続道路沿いに制約を満たすホール用地がありません。削除した位置に復元するか、自動配置に戻してください。', 'No road-served hall position satisfies constraints. Restore a removed position or restore the automatic layout.') }
   }
   const reason = validateLayout(site, a, features, available, coverage, far)
   return reason ? { reason } : { features }

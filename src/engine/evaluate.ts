@@ -1,3 +1,4 @@
+import { depthRange } from '../format'
 import { lotNote } from './lots'
 import { lotsLabel, registryCheck } from './checklist'
 import { gridEstimate, routeNote, routeSummary, straightLabel } from './roadRoute'
@@ -96,8 +97,8 @@ export function intersectZoning(site: Feature<Polygon>, data: ZoningData) {
 const fmt = (n: number, digits = 1) => n.toFixed(digits)
 const UNKNOWN = text('不明', 'Unknown')
 export const HAZARD_CAVEAT = text(
-  '公表された全国データのみ。小河川・内水氾濫は未収録の場合があります — 自治体のハザードマップで確認してください。',
-  'published national dataset only; small rivers / inland flooding may be unmapped — confirm with the municipal hazard map',
+  '小さな川や内水氾濫は載っていないことがあります。自治体のハザードマップで確認してください。',
+  'Small rivers and surface flooding may be missing. Check the municipal hazard map.',
 )
 const scoreValues: Record<Verdict, number> = { pass: 1, caution: .6, fail: 0, unknown: .5 }
 
@@ -164,9 +165,9 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const evidenceWarnings: Finding[] = []
   if (fit.itMw <= 0) evidenceWarnings.push({ ...(fit.reason ?? text('配置探索で設備一式を確認できません。物理的・法的な開発不可の証明ではありません。', 'The concept search found no full-plant layout, not proof of physical or legal impossibility.')), summary: text('概念配置が成立せず、開発可否は未確認。配置探索は物理的・法的な不可の証明ではありません。', 'Concept packing found no viable campus; feasibility remains unresolved, not proven impossible.'), code: 'no-fit', category: 'site' })
   if (platformAdverse) evidenceWarnings.push({ ...text(
-    `最大傾斜${SCREENING.terrainCautionSlope}°超または高低差${SCREENING.terrainCautionReliefM}m超：造成・基盤高・進入勾配の計画が未確認のため条件つき。切盛土量は算出しません。`,
-    `Max slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM}m: Conditional until grading, platform and access gradients are resolved. No cut/fill quantities are inferred.`,
-  ), summary: text(`造成計画未確認：傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM}m。`, `Grading unresolved: slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM}m.`), code: 'grading-unverified', category: 'site', metricId: 'terrain' })
+    `敷地に${SCREENING.terrainCautionSlope}°を超える傾斜、または${SCREENING.terrainCautionReliefM} mを超える高低差があります。造成の計画が未確認のため「条件つき」です。土を切る量・盛る量は計算していません。`,
+    `Max slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m: The grading plan is unconfirmed, so the assessment is conditional. Cut and fill volumes have not been calculated.`,
+  ), summary: text(`造成計画未確認：傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM} m。`, `Grading unresolved: slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m.`), code: 'grading-unverified', category: 'site', metricId: 'terrain' })
   if (landUnverified) evidenceWarnings.push({ ...text(
     (evidence.terrain.noData ?? 0) > 0 ? '公式DEMにno-dataがあります（水域または未収録）。陸地・海岸線は未確認。平坦地を仮定して試算し、造成可能性は不明です。' : 'DEM取得失敗・標高根拠不足。地形は不明です。平坦地を仮定して試算します（物理的な開発不可の判定ではありません）。',
     (evidence.terrain.noData ?? 0) > 0 ? 'Official DEM no-data (water or unmapped land). Land / coastline unverified; fit assumes a flat site, platform feasibility unknown.' : 'DEM request failed / insufficient elevation evidence. Terrain unknown; test-fit assumes a flat site, not a physical no-development conclusion.',
@@ -192,9 +193,9 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     id, label, id === "substation154" && asset?.name ? text(asset.name+" · "+fmt(asset.km,2)+" km",asset.name+" · "+fmt(asset.km,2)+" km") : asset ? text(`${fmt(asset.km, 2)} km`, `${fmt(asset.km, 2)} km`) : UNKNOWN,
     !asset ? 'unknown' : asset.km <= threshold && !asset.outsideGuide ? 'pass' : 'caution',
     asset
-      ? text(`${asset.name || asset.id}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000}kV` : '電圧不明'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}。利用・接続可能性は未確認。${asset.outsideGuide ? '需要電圧目安外の候補ですが除外しません。電圧・容量・接続条件は電力会社に確認。' : ''}`, `${asset.name || asset.id}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000}kV` : 'voltage unknown'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}. Usability / connectability unverified.${asset.outsideGuide ? ' Candidate outside the indicative demand-voltage guide, not excluded. Confirm voltage, capacity and connection conditions with the utility.' : ''}`)
+      ? text(`${asset.name || asset.id}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000} kV` : '電圧不明'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}。利用・接続可能性は未確認。${asset.outsideGuide ? '需要電圧目安外の候補ですが除外しません。電圧・容量・接続条件は電力会社に確認。' : ''}`, `${asset.name || asset.id}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000} kV` : 'voltage unknown'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}. Usability / connectability unverified.${asset.outsideGuide ? ' Candidate outside the indicative demand-voltage guide, not excluded. Confirm voltage, capacity and connection conditions with the utility.' : ''}`)
       : power.reason ?? text('条件に合うOSM設備が収録範囲にありません。実際の不存在を示しません。', 'No matching OSM asset in the available extract; this does not prove absence.'),
-    id.startsWith("substation") ? text("敷地境界から変電所代表点までの直線距離。","Straight-line distance from the parcel boundary to the substation representative point.") : text(`敷地重心→設備代表点の測地線距離（線は最近接点）。目安${threshold}km以下。`, `Geodesic from site centroid to asset representative point (nearest point on lines). Screening threshold ≤${threshold}km.`),
+    id.startsWith("substation") ? text("敷地境界から変電所代表点までの直線距離。","Straight-line distance from the parcel boundary to the substation representative point.") : text(`敷地重心→設備代表点の測地線距離（線は最近接点）。目安${threshold} km以下。`, `Geodesic from site centroid to asset representative point (nearest point on lines). Screening threshold ≤${threshold} km.`),
     { sourceUrl: asset?.id ? `https://www.openstreetmap.org/${asset.id}` : 'https://www.openstreetmap.org/copyright' },
   )
   const withinCoverage = power.region ? (() => {
@@ -207,23 +208,23 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     : nearestSpecialHv?.km ?? Infinity
   const gridUnconfirmed = supplyDistance > a.maxPowerKm
   if (gridUnconfirmed && !landUnverified) evidenceWarnings.push({ ...(power.state === 'unavailable' ? power.reason ?? text('電力設備のデータを取得できませんでした。','Power data could not be retrieved.') : text(
-    `近傍の${fit.supplyKw < 2000 ? '電力' : '特別高圧'}設備が${a.maxPowerKm}km以内に確認できません。電圧目安は候補の除外条件ではありません。OSMは不完全なため不存在の足切りには使わず、電力会社確認を要します。`,
-    `No nearby ${fit.supplyKw < 2000 ? 'power' : 'special-HV'} asset confirmed within ${a.maxPowerKm}km. The indicative voltage guide does not exclude candidates. Incomplete OSM is not proof of absence: utility confirmation required.`,
+    `近傍の${fit.supplyKw < 2000 ? '電力' : '特別高圧'}設備が${a.maxPowerKm} km以内に確認できません。電圧目安は候補の除外条件ではありません。OSMは不完全なため不存在の足切りには使わず、電力会社確認を要します。`,
+    `No nearby ${fit.supplyKw < 2000 ? 'power' : 'special-HV'} asset confirmed within ${a.maxPowerKm} km. The indicative voltage guide does not exclude candidates. Incomplete OSM is not proof of absence: utility confirmation required.`,
   )), code: 'grid-unconfirmed', category: 'power', metricId: 'route' })
   add('power', [
-    assetMetric('substation66', text('最寄り変電所 ≥66kV', 'Nearest substation ≥66kV'), nearest66, 5),
-    assetMetric('substation154', text('最寄り変電所 ≥154kV', 'Nearest substation ≥154kV'), nearest154, 10),
+    assetMetric('substation66', text('最寄り変電所 ≥66 kV', 'Nearest substation ≥66 kV'), nearest66, 5),
+    assetMetric('substation154', text('最寄り変電所 ≥154 kV', 'Nearest substation ≥154 kV'), nearest154, 10),
     assetMetric('line', text('近傍線路の候補（全電圧）', 'Nearby line candidate (all voltages)'), nearestLine, 3),
-    metric('specialHv', text('特別高圧設備（交流7kV超）', 'Special-HV assets (AC >7kV)'),
+    metric('specialHv', text('特別高圧設備（交流7 kV超）', 'Special-HV assets (AC >7 kV)'),
       nearestSpecialHv ? text(`${fmt(nearestSpecialHv.km, 2)} km`, `${fmt(nearestSpecialHv.km, 2)} km`) : UNKNOWN,
       !nearestSpecialHv ? 'unknown' : nearestSpecialHv.km <= a.maxPowerKm ? 'pass' : 'caution',
       text(`特別高圧の法的区分と受電に適した電圧帯は別です。${withinCoverage ? '距離圏は収録範囲内ですが、' : '収録範囲も限定的で、'}OSMは完全な設備台帳ではありません。未確認は不存在ではなく事前相談事項です。`,
         `Statutory special HV and a suitable receiving band are different. ${withinCoverage ? 'The search radius is inside the extract, but ' : 'Extract coverage is limited and '}OSM is not a complete utility inventory. Missing evidence is not authoritative absence.`),
-      text('電気設備技術基準：交流7,000V超。契約需要2,000kW以上の特高受電を一次目安とし、地域・契約条件は電力会社確認。', 'Japanese electrical technical standard: AC >7,000V. Indicative special-HV receiving from 2,000kW contract demand; utility area and contract conditions require confirmation.'),
+      text('電気設備技術基準：交流7,000V超。契約需要2,000 kW以上の特高受電を一次目安とし、地域・契約条件は電力会社確認。', 'Japanese electrical technical standard: AC >7,000V. Indicative special-HV receiving from 2,000 kW contract demand; utility area and contract conditions require confirmation.'),
       { source: text('電気設備に関する技術基準を定める省令 第2条 / OSM', 'Japanese electrical technical standard, Article 2 / OSM'), sourceUrl: 'https://laws.e-gov.go.jp/law/409M50000400052' }),
-    metric('substationCount', text('半径5km内の変電所', 'Substations within 5km'), power.state === 'unavailable' ? UNKNOWN : text(`${count5km} 件`, `${count5km} mapped`), power.state === 'unavailable' ? 'unknown' : count5km > 0 ? 'pass' : 'caution',
+    metric('substationCount', text('半径5 km内の変電所', 'Substations within 5 km'), power.state === 'unavailable' ? UNKNOWN : text(`${count5km} 件`, `${count5km} mapped`), power.state === 'unavailable' ? 'unknown' : count5km > 0 ? 'pass' : 'caution',
       text('電圧タグ不明の設備も含みます。収録範囲内のみの件数。', 'Includes unknown-voltage assets; counts only the available extract.'),
-      text('重心から設備代表点までの距離≤5kmを集計。', 'Count representative points within 5km of site centroid.'), { confidence: power.state === 'unavailable' ? 'unknown' : 'measured' }),
+      text('重心から設備代表点までの距離≤5 kmを集計。', 'Count representative points within 5 km of site centroid.'), { confidence: power.state === 'unavailable' ? 'unknown' : 'measured' }),
     metric('route', roadDistance != null ? text('道路沿いの接続距離', 'Along-road connection distance') : text('最寄り変電所までの下限（直線）', 'Nearest substation lower bound (straight line)'),
       routeDistance == null ? UNKNOWN : text(`${fmt(routeDistance, 2)} km`, `${fmt(routeDistance, 2)} km`),
       routeDistance == null ? 'unknown' : routeDistance <= 5 && !(roadDistance != null ? connection.outsideGuide : nearestSupply?.outsideGuide) ? 'pass' : 'caution',
@@ -243,25 +244,34 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     const fraction = stats.total ? stats.affected / stats.total : 0
     const severeFraction = stats.total ? stats.severe / stats.total : 0
     const hasUnknown = stats.known !== stats.total || stats.known === 0
-    const range = (lower: number | null, upper: number | null) => lower === null ? '?' : upper === null ? `≥${fmt(lower, 2)}m` : lower === upper ? `${fmt(lower, 2)}m` : `${fmt(lower, 2)}–<${fmt(upper, 2)}m`
     const subset = hasUnknown && stats.known ? text(`一部不明 · 根拠あり${fmt(stats.known / stats.total * 100)}%：`, `Partial / unknown · evidence ${fmt(stats.known / stats.total * 100)}%: `) : text('', '')
     const value = stats.known && stats.classified === 0
       ? text(`公表想定区域外${hasUnknown ? '（取得済み部分）' : ''}`, `Outside published assumed area${hasUnknown ? ' (obtained portion)' : ''}`)
       : isFlood && stats.known
-      ? text(`最大 ${range(stats.maxLower, stats.maxUpper)} · 平均 ${range(stats.meanLower, stats.meanUpper)} · 区域色${hasUnknown ? '≥' : ''}${fmt(fraction * 100)}%`, `Max ${range(stats.maxLower, stats.maxUpper)} · mean ${range(stats.meanLower, stats.meanUpper)} · mapped ${hasUnknown ? '≥' : ''}${fmt(fraction * 100)}%`)
-      : stats.known ? text(`区域色 ${hasUnknown ? '≥' : ''}${fmt(fraction * 100)}%`, `Mapped overlap ${hasUnknown ? '≥' : ''}${fmt(fraction * 100)}%`) : UNKNOWN
+      ? text(`最大 ${depthRange(stats.maxLower, stats.maxUpper, 'ja')} · 平均 ${depthRange(stats.meanLower, stats.meanUpper, 'ja')} · 区域内の面積 ${hasUnknown ? '≥' : ''}${Number((fraction * 100).toFixed(2))}%`, `Max ${depthRange(stats.maxLower, stats.maxUpper, 'en')} · mean ${depthRange(stats.meanLower, stats.meanUpper, 'en')} · mapped ${hasUnknown ? '≥' : ''}${Number((fraction * 100).toFixed(2))}%`)
+      : stats.known ? text(`区域内の面積 ${hasUnknown ? '≥' : ''}${Number((fraction * 100).toFixed(2))}%`, `Mapped overlap ${hasUnknown ? '≥' : ''}${Number((fraction * 100).toFixed(2))}%`) : UNKNOWN
     const knownVerdict: Verdict = (isFlood && severeFraction > SCREENING.severeFraction) || (!isFlood && fraction > .2) ? 'fail' : fraction > 0 ? 'caution' : 'pass'
     const verdict: Verdict = knownVerdict === 'fail' ? 'fail' : !stats.known || (hasUnknown && fraction === 0) ? 'unknown' : knownVerdict
+    const checked = stats.total ? Math.floor(stats.known / stats.total * 1000) / 10 : 0
+    const overlap = Number((fraction * 100).toFixed(2))
+    const share = fraction > 0 && overlap === 0 ? text('0.01%未満', 'less than 0.01%') : text(overlap+'%', overlap+'%')
+    const summary = !hasUnknown && stats.outside === stats.total
+      ? text('国が公表している想定区域に、この敷地はかかっていません（敷地の100%を確認）。', 'The site is outside the published hazard zone (100% of the site checked).')
+      : text(`敷地の${checked}%を確認しました。${stats.known ? '確認した範囲で、区域にかかる面積は敷地全体の'+share.ja+'です。' : '区域にかかる面積は不明です。'}${hasUnknown && stats.known ? '残りは未確認です。' : ''}`, `We checked ${checked}% of the site. ${stats.known ? 'Mapped overlap accounts for '+share.en+' of the whole site.' : 'Overlap is unknown.'}${hasUnknown && stats.known ? ' The remainder is unverified.' : ''}`)
+    const counts = text(
+      `敷地内${stats.total}画素：分類済み${stats.classified}、区域外${stats.outside}、不明${stats.unknown}（凡例未一致${stats.unclassified ?? 0}）。区域内${stats.affected}、深刻な区分${stats.severe}。`,
+      `Site pixels: ${stats.total} total, ${stats.classified} classified, ${stats.outside} outside, ${stats.unknown} unknown (including ${stats.unclassified ?? 0} unrecognized). Affected: ${stats.affected}. Severe: ${stats.severe}.`)
+    const method = isFlood ? text('敷地内の地点ごとに、公表図の凡例から浸水の深さを読み取りました。平均は判定できた地点、面積割合は全地点を基にしています。','Depths follow the published legend at sampled locations. Mean depths use known locations and area shares use all locations.')
+        : text('敷地内の地点ごとに公表区域との重なりを確認しました。取得に失敗した地点は不明とし、土砂災害は種類ごとに判定しました。','Sampled locations were checked against published zones. Failed requests remain unknown. Landslide categories were checked separately.')
     return metric(id, label, text(subset.ja + value.ja, subset.en + value.en), verdict,
-      text(`${stats.reason?.ja ?? ''}敷地内${stats.total}画素：分類済み${stats.classified}、区域外${stats.outside}（公式404・取得済み透明画素）、不明${stats.unknown}。根拠あり${fmt(stats.known / Math.max(1, stats.total) * 100)}%。区域色${hasUnknown ? '少なくとも' : ''}${fmt(fraction * 100)}%${isFlood ? `、3m以上${hasUnknown ? '少なくとも' : ''}${fmt(severeFraction * 100)}%` : ''}。${stats.unclassified ? `凡例未一致${stats.unclassified}画素は不明。` : ''}不明面積${fmt(stats.unknown / Math.max(1, stats.total) * 100)}%。${hasUnknown ? '最大・平均は根拠のある部分のみ。' : ''}${HAZARD_CAVEAT.ja}`,
-        `${stats.reason?.en ?? ''} ${stats.total} interior pixels: ${stats.classified} classified, ${stats.outside} outside (official 404 / obtained transparent pixels), ${stats.unknown} unknown. Evidence coverage ${fmt(stats.known / Math.max(1, stats.total) * 100)}%. Mapped ${hasUnknown ? 'at least ' : ''}${fmt(fraction * 100)}%${isFlood ? `, ≥3m ${hasUnknown ? 'at least ' : ''}${fmt(severeFraction * 100)}%` : ''}. ${stats.unclassified ? `${stats.unclassified} unrecognized legend pixels remain unknown. ` : ''}Unknown area ${fmt(stats.unknown / Math.max(1, stats.total) * 100)}%. ${hasUnknown ? 'Max / mean describe evidenced pixels only. ' : ''}${HAZARD_CAVEAT.en}`),
-      isFlood ? text('z16画素中心を敷地でマスク（大区画は均等間引き）。公式RGB→深さ区間。公式404・取得済み透明画素は区域外として根拠に含む。平均は根拠のある部分の上下限平均（区域外は公表想定上の浸水なし）。割合の分母は全サンプル画素。', 'Mask z16 pixel centers (uniformly subsampled for large parcels). Official RGB → depth intervals. Official 404 / obtained transparent pixels count as outside-area evidence. Mean bounds cover evidenced pixels, treating outside as no inundation in the published scenario; overlap fractions divide by all site pixels.')
-        : text('z16の敷地内画素でalpha>0を計数。公式404・取得済み透明画素は区域外、未取得・通信失敗は不明。3層の土砂区域は別々に判定。', 'Count alpha>0 at interior z16 pixels. Official 404 / obtained transparent pixels are outside; unrequested / failed requests are unknown. Each landslide layer is evaluated separately.'),
+      text(summary.ja + HAZARD_CAVEAT.ja,
+        summary.en + ' ' + HAZARD_CAVEAT.en),
+      text((stats.reason?.ja ?? '') + counts.ja + method.ja, [stats.reason?.en, counts.en, method.en].filter(Boolean).join(' ')),
       { surveyValue: value, source: hazardSource, sourceUrl: HAZARD_CATALOG, retrievedAt: stats.retrievedAt, confidence: stats.known ? 'estimated' : 'unknown', partial: hasUnknown,
         knownFraction: stats.total ? stats.known / stats.total : 0, knownVerdict, decisive: true })
   }
   const flood = evidence.hazards.flood
-  if (flood.total > 0 && flood.severe / flood.total > SCREENING.severeFraction) knockouts.push({ ...text(`敷地の過半が洪水${SCREENING.severeDepthM}m以上の想定区域に重なります。`, `More than half of the site overlaps mapped flood depths ≥${SCREENING.severeDepthM}m.`), code: 'flood', category: 'hazards', metricId: 'flood' })
+  if (flood.total > 0 && flood.severe / flood.total > SCREENING.severeFraction) knockouts.push({ ...text(`敷地の過半が洪水${SCREENING.severeDepthM} m以上の想定区域に重なります。`, `More than half of the site overlaps mapped flood depths ≥${SCREENING.severeDepthM} m.`), code: 'flood', category: 'hazards', metricId: 'flood' })
   const landslides = ['debris', 'steep', 'landslip'] as const
   if (landslides.some(key => {
     const stats = evidence.hazards[key]
@@ -281,17 +291,17 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     const label = key === 'flood' ? text('洪水', 'Flood') : key === 'surge' ? text('高潮', 'Storm surge') : text('津波', 'Tsunami')
     if (key === 'flood' && stats.severe / stats.total > SCREENING.severeFraction) continue
     if (stats.severe / stats.total > SCREENING.severeFraction) knockouts.push({ ...text(
-      `${label.ja}の深さ${SCREENING.severeDepthM}m以上が敷地の過半を占めます（洪水と同じ一次基準）。`,
-      `${label.en} depths ≥${SCREENING.severeDepthM}m cover more than half the site (same screening rule as flood).`,
+      `${label.ja}の深さ${SCREENING.severeDepthM} m以上が敷地の過半を占めます（洪水と同じ一次基準）。`,
+      `${label.en} depths ≥${SCREENING.severeDepthM} m cover more than half the site (same screening rule as flood).`,
     ), code: key, category: 'hazards', metricId: key })
     else evidenceWarnings.push({ ...text(
-      `${label.ja}想定が敷地の${SCREENING.materialHazardFraction * 100}%以上。重要設備の防護・基盤高・浸水回避配置が未確認のため条件つき。深さ${SCREENING.severeDepthM}m以上が過半なら足切り。`,
-      `${label.en} maps ≥${SCREENING.materialHazardFraction * 100}% of the parcel: Conditional pending critical-plant protection / platform or hazard-avoiding layout. Majority depths ≥${SCREENING.severeDepthM}m trigger rejection.`,
+      `${label.ja}想定が敷地の${SCREENING.materialHazardFraction * 100}%以上。重要設備の防護・基盤高・浸水回避配置が未確認のため条件つき。深さ${SCREENING.severeDepthM} m以上が過半なら足切り。`,
+      `${label.en} maps ≥${SCREENING.materialHazardFraction * 100}% of the parcel: Conditional pending critical-plant protection / platform or hazard-avoiding layout. Majority depths ≥${SCREENING.severeDepthM} m trigger rejection.`,
     ), summary: text(`${label.ja}重複≥${SCREENING.materialHazardFraction * 100}%：重要設備の防護・基盤高・回避配置は未確認。`, `${label.en} overlap ≥${SCREENING.materialHazardFraction * 100}%: critical-plant protection / platform / avoidance unresolved.`), code: key, category: 'hazards', metricId: key })
   }
   const { boxArea } = orientedBounds(site)
   const shapeRatio = Math.min(1, areaM2 / boxArea)
-  if (areaM2 < a.minAreaHa * 10000) knockouts.push({ ...text(`敷地面積が最小${a.minAreaHa}ha未満です。`, `Site area is below the ${a.minAreaHa}ha minimum.`), code: 'area', category: 'site', metricId: 'area' })
+  if (areaM2 < a.minAreaHa * 10000) knockouts.push({ ...text(`敷地面積が最小${a.minAreaHa} ha未満です。`, `Site area is below the ${a.minAreaHa} ha minimum.`), code: 'area', category: 'site', metricId: 'area' })
   const terrain = evidence.terrain
   const noneMapped = power.state === 'live' && !existing.crossings.length && !existing.buildings.features.length
   const noneMappedLabel = text('見つからず（要現地確認）', 'None found (verify on site)')
@@ -300,14 +310,14 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   add('site', [
     metric('existingFeatures', text('敷地内の既存道路・建物等', 'Existing features inside parcel'),
       existing.state === 'unknown' ? text('不明 — 航空写真・現地で確認', 'Unknown — check aerial photo / on site')
-        : noneMapped ? noneMappedLabel : text(`道路等 ${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m · 建物${existing.buildings.features.length}件 / ${existing.buildingAreaM2.toFixed(0)}m²`,
-          `Crossings ${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m · ${existing.buildings.features.length} buildings / ${existing.buildingAreaM2.toFixed(0)}m²`),
+        : !existing.crossings.length && !existing.buildings.features.length && !existing.buildingAreaM2 ? text('敷地内に道路・建物なし', 'No roads or buildings on site') : text(`道路など ${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)} m ・ 建物 ${existing.buildings.features.length}棟（${existing.buildingAreaM2.toFixed(0)} m²）`,
+          `Crossings ${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)} m · ${existing.buildings.features.length} buildings / ${existing.buildingAreaM2.toFixed(0)} m²`),
       existing.state === 'unknown' || noneMapped ? 'unknown' : existing.crossings.length || existing.buildings.features.length ? 'caution' : 'pass',
-      existing.state === 'unknown' ? text('敷地内の道路・建物は未確認。仮の容量です。', 'Roads and buildings on site were not checked. Capacity is provisional.') : text(`${existing.reason?.ja ?? ''}${existing.crossings.length ? '既存道路・鉄道・水路が敷地を横断 — 廃止・移設には管理者との協議が必要、現地確認。' : ''}${existing.buildings.features.length ? '既存建物 — 取得・解体が必要。' : ''}コリドー控除${existing.corridorAreaM2.toFixed(0)}m²。${existing.crossings.map(f => `${f.class}: ${f.lengthM.toFixed(0)}m / 仮定幅${f.widthM}m`).join('、')}。${FEATURE_LIMITATION.ja}`,
-        `${existing.reason?.en ?? ''}${existing.crossings.length ? 'Existing road / railway / waterway crosses the site — closure or relocation needs the administrator; confirm on site. ' : ''}${existing.buildings.features.length ? 'Existing buildings — acquisition / demolition required. ' : ''}Corridor subtraction ${existing.corridorAreaM2.toFixed(0)}m². ${existing.crossings.map(f => `${f.class}: ${f.lengthM.toFixed(0)}m / assumed width ${f.widthM}m`).join('; ')}. ${FEATURE_LIMITATION.en}`),
+      existing.state === 'unknown' ? text('敷地内の道路・建物は未確認。仮の容量です。', 'Roads and buildings on site were not checked. Capacity is provisional.') : text(`${existing.reason?.ja ?? ''}${existing.crossings.length ? '既存道路・鉄道・水路が敷地を横断 — 廃止・移設には管理者との協議が必要、現地確認。' : ''}${existing.buildings.features.length ? '既存建物 — 取得・解体が必要。' : ''}コリドー控除${existing.corridorAreaM2.toFixed(0)} m²。${existing.crossings.map(f => `${f.class}: ${f.lengthM.toFixed(0)} m / 仮定幅${f.widthM} m`).join('、')}。${FEATURE_LIMITATION.ja}`,
+        `${existing.reason?.en ?? ''}${existing.crossings.length ? 'Existing road / railway / waterway crosses the site — closure or relocation needs the administrator; confirm on site. ' : ''}${existing.buildings.features.length ? 'Existing buildings — acquisition / demolition required. ' : ''}Corridor subtraction ${existing.corridorAreaM2.toFixed(0)} m². ${existing.crossings.map(f => `${f.class}: ${f.lengthM.toFixed(0)} m / assumed width ${f.widthM} m`).join('; ')}. ${FEATURE_LIMITATION.en}`),
       text('OSM線を敷地でクリップして測地線長を集計。クラス別仮定幅をバッファして差集合（分断はMultiPolygonとして維持）。建物の交差面積も配置から除外。未取得はゼロとしません。', 'Clip OSM lines to parcel and sum geodesic length. Buffer stated class widths and subtract, retaining split MultiPolygon components. Intersecting building footprints excluded from fit too. Unavailable is never zero.'),
       { source: text('OpenStreetMap / Overpass 現況抽出', 'OpenStreetMap / Overpass existing-feature extract'), sourceUrl: 'https://www.openstreetmap.org/copyright', retrievedAt: existing.state === 'unknown' ? '' : power.retrievedAt,
-        confidence: existing.state === 'known' ? 'estimated' : 'unknown', reportValue: noneMapped ? noneMappedLabel : existing.state === 'unknown' ? text('現況不明 — 航空写真・現地確認', 'Existing features unknown — aerial / site check') : text(`横断${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m、建物${existing.buildings.features.length}件 / ${existing.buildingAreaM2.toFixed(0)}m²。管理者・取得/解体確認、OSM網羅性未保証。`, `${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)}m crossings, ${existing.buildings.features.length} buildings / ${existing.buildingAreaM2.toFixed(0)}m². Administrator / acquisition / demolition checks; incomplete OSM.`) }),
+        confidence: existing.state === 'known' ? 'estimated' : 'unknown', reportValue: noneMapped ? noneMappedLabel : existing.state === 'unknown' ? text('現況不明 — 航空写真・現地確認', 'Existing features unknown — aerial / site check') : text(`横断${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)} m、建物${existing.buildings.features.length}件 / ${existing.buildingAreaM2.toFixed(0)} m²。管理者・取得/解体確認、OSM網羅性未保証。`, `${existing.crossings.reduce((s, f) => s + f.lengthM, 0).toFixed(0)} m crossings, ${existing.buildings.features.length} buildings / ${existing.buildingAreaM2.toFixed(0)} m². Administrator / acquisition / demolition checks; incomplete OSM.`) }),
     metric('landValidity', text('陸地・水域の確認', 'Land / water validity'),
       landUnverified ? (terrain.noData ?? 0) > 0 ? text('公式DEM no-data · 陸地未確認', 'Official DEM no-data · land unverified') : text('取得失敗・地形不明', 'Request failed / terrain unknown') : terrain.count ? text('標高データあり（現況確認要）', 'Elevation sampled (verify site conditions)') : UNKNOWN,
       landUnverified || !terrain.count ? 'unknown' : 'pass',
@@ -316,16 +326,16 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
       { source: text('国土地理院 DEM / 陸地成立性の一次チェック', 'GSI DEM / preliminary land-validity check'), sourceUrl: GSI_DEM_DOC, retrievedAt: terrain.retrievedAt, confidence: landUnverified ? 'unknown' : 'estimated' }),
     metric('area', text('敷地面積', 'Site area'), text(`${fmt(areaM2 / 10000, 2)} ha · ${fmt(areaM2, 0)} m²`, `${fmt(areaM2 / 10000, 2)} ha · ${fmt(areaM2, 0)} m²`), areaM2 < a.minAreaHa * 10000 ? 'fail' : 'pass',
       text('入力境界から算出。サンプルは地番・所有境界ではありません。', 'Calculated from the input boundary; samples are not cadastral or ownership boundaries.'),
-      text(`Turfの球面ポリゴン面積。最小面積${a.minAreaHa}ha。`, `Turf spherical polygon area. Minimum ${a.minAreaHa}ha.`), { source: text('ユーザー入力境界 / Turf', 'User-defined boundary / Turf'), sourceUrl: 'https://turfjs.org/docs/api/area', retrievedAt: evidence.sampledAt, confidence: 'estimated', decisive: true }),
+      text(`Turfの球面ポリゴン面積。最小面積${a.minAreaHa} ha。`, `Turf spherical polygon area. Minimum ${a.minAreaHa} ha.`), { source: text('ユーザー入力境界 / Turf', 'User-defined boundary / Turf'), sourceUrl: 'https://turfjs.org/docs/api/area', retrievedAt: evidence.sampledAt, confidence: 'estimated', decisive: true }),
     metric('shape', text('主軸外接矩形の充足率', 'Oriented bounding-box efficiency'), text(`${fmt(shapeRatio * 100)}%`, `${fmt(shapeRatio * 100)}%`), shapeRatio >= .6 ? 'pass' : 'caution',
       text('形状の一次指標。主軸配置の計算とは別です。', 'A first-pass shape indicator, separate from principal-axis layout.'),
       text('敷地面積÷局所メートル座標の最小面積外接矩形。目安60%以上。方位による減点なし。', 'Site area ÷ minimum-area oriented rectangle in a local metric projection. Threshold ≥60%; no compass-orientation penalty.'), { source: text('入力境界 / Turf', 'Input boundary / Turf'), sourceUrl: 'https://turfjs.org', confidence: 'estimated' }),
     metric('terrain', text('標高・傾斜・高低差', 'Elevation / slope / relief'),
-      terrain.mean === null ? UNKNOWN : text(`標高 ${fmt(terrain.mean)}m · 最大傾斜 ${terrain.maxSlope === null ? '不明' : `${fmt(terrain.maxSlope)}°`}`, `Elevation ${fmt(terrain.mean)}m · max slope ${terrain.maxSlope === null ? 'unknown' : `${fmt(terrain.maxSlope)}°`}`),
+      terrain.mean === null ? UNKNOWN : text(`標高 ${fmt(terrain.mean)} m · 最大傾斜 ${terrain.maxSlope === null ? '不明' : `${fmt(terrain.maxSlope)}°`}`, `Elevation ${fmt(terrain.mean)} m · max slope ${terrain.maxSlope === null ? 'unknown' : `${fmt(terrain.maxSlope)}°`}`),
       terrain.maxSlope === null || terrain.relief === null ? 'unknown' : terrain.maxSlope > SCREENING.terrainFailSlope || terrain.relief > SCREENING.terrainFailReliefM ? 'fail' : platformAdverse ? 'caution' : 'pass',
-      text(`${terrain.mean === null ? '標高タイル未取得・欠測により有効な標高サンプルがありません。' : ''}平均傾斜 ${terrain.meanSlope === null ? '不明' : `${fmt(terrain.meanSlope)}°`}、高低差 ${terrain.relief === null ? '不明' : `${fmt(terrain.relief)}m`}。有効${terrain.count}/${terrain.requested}点。測量ではありません。`,
-        `${terrain.mean === null ? 'No valid elevation samples: DEM tiles unavailable or contain no-data. ' : ''}Mean slope ${terrain.meanSlope === null ? 'unknown' : `${fmt(terrain.meanSlope)}°`}; relief ${terrain.relief === null ? 'unknown' : `${fmt(terrain.relief)}m`}. ${terrain.count}/${terrain.requested} valid points. Not a survey.`),
-      text(`GSI dem_png z14。格子のRGB符号付24bit×0.01m。傾斜=atan(hypot(dz/dx,dz/dy))、高低差=max−min。傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM}mは要確認・条件つき、>${SCREENING.terrainFailSlope}°または>${SCREENING.terrainFailReliefM}mは懸念として得点制限。造成量は不明。`, `GSI dem_png z14, grid RGB signed 24-bit × 0.01m. Slope = atan(hypot(dz/dx,dz/dy)); relief = max−min. Slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM}m: Review / Conditional; >${SCREENING.terrainFailSlope}° or >${SCREENING.terrainFailReliefM}m: Concern / score cap. Grading quantities unknown.`),
+      text(`${terrain.mean === null ? '標高タイル未取得・欠測により有効な標高サンプルがありません。' : ''}平均傾斜 ${terrain.meanSlope === null ? '不明' : `${fmt(terrain.meanSlope)}°`}、高低差 ${terrain.relief === null ? '不明' : `${fmt(terrain.relief)} m`}。有効${terrain.count}/${terrain.requested}点。測量ではありません。`,
+        `${terrain.mean === null ? 'No valid elevation samples: DEM tiles unavailable or contain no-data. ' : ''}Mean slope ${terrain.meanSlope === null ? 'unknown' : `${fmt(terrain.meanSlope)}°`}; relief ${terrain.relief === null ? 'unknown' : `${fmt(terrain.relief)} m`}. ${terrain.count}/${terrain.requested} valid points. Not a survey.`),
+      text(`GSI dem_png z14。格子のRGB符号付24bit×0.01 m。傾斜=atan(hypot(dz/dx,dz/dy))、高低差=max−min。傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM} mは要確認・条件つき、>${SCREENING.terrainFailSlope}°または>${SCREENING.terrainFailReliefM} mは懸念として得点制限。造成量は不明。`, `GSI dem_png z14, grid RGB signed 24-bit × 0.01 m. Slope = atan(hypot(dz/dx,dz/dy)); relief = max−min. Slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m: Review / Conditional; >${SCREENING.terrainFailSlope}° or >${SCREENING.terrainFailReliefM} m: Concern / score cap. Grading quantities unknown.`),
       { source: text('国土地理院 標高タイル', 'GSI elevation tiles'), sourceUrl: GSI_DEM_DOC, retrievedAt: terrain.retrievedAt, confidence: terrain.count ? 'estimated' : 'unknown', decisive: true }),
   ])
   if (zoning.residential) knockouts.push({ ...text(`公的${vintage}年データ：住居専用系が既知区域の${fmt(zoning.residentialKnownFraction * 100, 2)}%、既知区域は敷地の${fmt(zoning.knownFraction * 100, 2)}%。${ZONING_POLICY.ja}`, `Official ${vintage} zoning: exclusive residential ${fmt(zoning.residentialKnownFraction * 100, 2)}% of known zoning; known coverage ${fmt(zoning.knownFraction * 100, 2)}%. ${ZONING_POLICY.en}`),
@@ -360,7 +370,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
       national ? planningBasis : zoning.matches.length
         ? text(`${zoningCoverage.ja}。公的データの基準年${vintage}。未収録部分を未指定とは断定しません。現行の用途・条例・許認可は自治体に確認。`, `${zoningCoverage.en}. Official data vintage ${vintage}. Uncovered land is not assumed unzoned. Confirm current designation, ordinances and permissions with the municipality.`)
         : evidence.zoning.reason ?? text('同梱データに交差する区域がありません。未指定・収録外を区別できません。自治体で確認。', 'No intersecting zone in the bundled data; unzoned and out-of-coverage cannot be distinguished. Confirm with municipality.'),
-      text(`正の交差面積>${SCREENING.zoningMinClipM2}m²のみ。既知面積割合×既知評価＋不明割合×中立0.5。${ZONING_POLICY.ja}`, `Only positive clips >${SCREENING.zoningMinClipM2}m². Known share × known score + unknown share × neutral .5. ${ZONING_POLICY.en}`),
+      text(`正の交差面積>${SCREENING.zoningMinClipM2} m²のみ。既知面積割合×既知評価＋不明割合×中立0.5。${ZONING_POLICY.ja}`, `Only positive clips >${SCREENING.zoningMinClipM2} m². Known share × known score + unknown share × neutral .5. ${ZONING_POLICY.en}`),
       { source: national ? planningBasis : text(`国土数値情報 用途地域A29（${vintage}）`, `MLIT National Land Numerical Information A29 (${vintage})`), sourceUrl: national ? planningSource : ZONING_CATALOG, retrievedAt: national ? national.retrievedAt ?? '' : evidence.zoning.retrievedAt, partial: zoning.knownFraction < .999, knownFraction: zoning.knownFraction, knownVerdict: zoning.residential ? 'fail' : zoning.residentialFraction > 0 ? 'caution' : 'pass', confidence: zoning.knownFraction < .999 ? 'unknown' : 'estimated',
         reportValue: nationalValue ?? text(`${zoningStatus.ja} · ${zoningCoverage.ja} · A29分類 ${zoning.codes.join('/') || '不明'}（現行指定は要確認）`, `${zoningStatus.en} · ${zoningCoverage.en} · A29 codes ${zoning.codes.join('/') || 'unknown'} (verify current designation)`) }),
     metric('coverageFar', text('建蔽率 / 容積率', 'Coverage / FAR'),
@@ -378,7 +388,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   add('connectivity', [
     metric('fiber', text('光回線・冗長ルート', 'Fiber / diverse routes'), UNKNOWN, 'unknown',
       nearestDc
-        ? text(`既存DCが${fmt(nearestDc.km, 2)}kmに存在することは集積の手がかりのみ。回線の利用可否・冗長性は推定しません。`, `A mapped DC ${fmt(nearestDc.km, 2)}km away is only a clustering proxy. Fiber availability and route diversity cannot be inferred.`)
+        ? text(`既存DCが${fmt(nearestDc.km, 2)} kmに存在することは集積の手がかりのみ。回線の利用可否・冗長性は推定しません。`, `A mapped DC ${fmt(nearestDc.km, 2)} km away is only a clustering proxy. Fiber availability and route diversity cannot be inferred.`)
         : text('公開された利用可能回線データがありません。通信事業者への照会が必要。', 'No public usable-fiber data. Carrier consultation is required.'),
       text('通信は未確認のため、配点5の中立値2.5点として扱います。', 'Connectivity always unknown; neutral 2.5 of 5 points.')),
   ])
@@ -391,7 +401,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const farmland: NonNullable<Evaluation['farmland']> = { state: farmlandM2 > 0 ? 'detected' : 'unknown', areaM2: Math.min(areaM2, farmlandM2) }
   const mountainous = (terrain.maxSlope ?? 0) > SCREENING.terrainFailSlope
   categories.find(c => c.id === 'regulation')!.metrics.push(metric('farmland', text('農地転用の確認', 'Farmland conversion check'),
-    farmlandM2 > 0 ? text(`OSM農地重複 ${fmt(farmlandM2, 0)}m²`, `OSM farmland overlap ${fmt(farmlandM2, 0)}m²`) : UNKNOWN,
+    farmlandM2 > 0 ? text(`OSM農地重複 ${fmt(farmlandM2, 0)} m²`, `OSM farmland overlap ${fmt(farmlandM2, 0)} m²`) : UNKNOWN,
     farmlandM2 > 0 ? 'caution' : 'unknown',
     text('農業委員会で現況・登記・農地法の許可/届出を確認。OSMの未収録は農地なしの証明ではありません。', 'Confirm current / registered status and Agricultural Land Act permit / notification with the agricultural committee. Missing OSM tags do not prove absence.'),
     text('OSM landuse=farmland/farm/orchardと敷地の正の交差。法的農地台帳ではない。採点対象外。', 'Positive parcel overlap with OSM landuse=farmland/farm/orchard. Not a legal farmland register; unscored.'), { scored: false }))
@@ -399,7 +409,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     landUnverified ? text('標高データ不足', 'No usable terrain data') : platformAdverse ? text(mountainous ? '山地・急傾斜：造成許可の可能性あり' : '造成許可の可能性あり：窓口確認', mountainous ? 'Mountainous / steep terrain: earthwork permit may apply' : 'Earthwork permit may apply: confirm with office') : text('地形の閾値未満。許可要否は未確認', 'Below terrain screening threshold; permit applicability unconfirmed'),
     platformAdverse ? 'caution' : 'unknown',
     text('盛土規制法の適用は造成計画・区域で確認。DEM高低差を切土/盛土の高さとみなしません。', 'Confirm embankment-law applicability from works plan and regulated area. DEM relief is not cut / fill height.'),
-    text(`スクリーニング仮定：傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM}m。法定閾値ではない。採点対象外。`, `Screening assumption: slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM}m, not a statutory threshold; unscored.`),
+    text(`スクリーニング仮定：傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM} m。法定閾値ではない。採点対象外。`, `Screening assumption: slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m, not a statutory threshold; unscored.`),
     { source: text('GSI地形 / スクリーニング仮定', 'GSI terrain / screening assumptions'), sourceUrl: GSI_DEM_DOC, retrievedAt: terrain.retrievedAt, scored: false }))
   categories.find(c => c.id === 'regulation')!.metrics.push(metric('lots', lotsLabel, UNKNOWN, 'unknown',
     lotNote, registryCheck,
@@ -422,8 +432,8 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
 }
 
 export const SCORING_EXPLANATION = text(
-  `${routeScoring.ja} 良好=1／要確認=0.6／懸念=0／不明=0.5、分野内平均×重み。${SCORE_CAP_EXPLANATION.ja} 部分取得は根拠割合×観測評価＋不明割合×0.5。${ZONING_POLICY.ja} 洪水・高潮・津波の深さ${SCREENING.severeDepthM}m以上が過半で足切り、重複${SCREENING.materialHazardFraction * 100}%以上は重要設備の防護・回避配置確認まで条件つき。災害各層の不明${SCREENING.criticalHazardUnknownFraction * 100}%以上も条件つき（他層平均で相殺しない）。傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM}mは造成計画確認まで条件つき、>${SCREENING.terrainFailSlope}°または>${SCREENING.terrainFailReliefM}mは懸念。70点以上、懸念なし、注意分野3未満、充足度50%以上、近傍設備・地形根拠・概念配置あり、取得待ちなしで「建つ見込み」。電圧帯は候補除外条件ではありません。土砂は各層20%超で足切り。配置探索の失敗自体は物理的な足切りではありません。`,
-  `${routeScoring.en} Mean metric score (pass 1 / review .6 / concern 0 / unknown .5) × weight. ${SCORE_CAP_EXPLANATION.en} Partial evidence = known share × observed score + unknown share × .5. ${ZONING_POLICY.en} Majority flood / surge / tsunami depths ≥${SCREENING.severeDepthM}m reject; overlap ≥${SCREENING.materialHazardFraction * 100}% is Conditional pending protection / avoidance. Any hazard layer ≥${SCREENING.criticalHazardUnknownFraction * 100}% unknown is Conditional. Slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM}m needs a grading plan; >${SCREENING.terrainFailSlope}° or >${SCREENING.terrainFailReliefM}m is Concern. Promising requires ≥70, no failed category, <3 adverse categories, ≥50% completeness, nearby asset / terrain evidence, a concept fit and no pending requests. Voltage bands never exclude candidates. Each landslide layer >20% rejects. Packer failure alone is not a physical knockout.`,
+  `${routeScoring.ja} 良好=1／要確認=0.6／懸念=0／不明=0.5、分野内平均×重み。${SCORE_CAP_EXPLANATION.ja} 部分取得は根拠割合×観測評価＋不明割合×0.5。${ZONING_POLICY.ja} 洪水・高潮・津波の深さ${SCREENING.severeDepthM} m以上が過半で足切り、重複${SCREENING.materialHazardFraction * 100}%以上は重要設備の防護・回避配置確認まで条件つき。災害各層の不明${SCREENING.criticalHazardUnknownFraction * 100}%以上も条件つき（他層平均で相殺しない）。傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM} mは造成計画確認まで条件つき、>${SCREENING.terrainFailSlope}°または>${SCREENING.terrainFailReliefM} mは懸念。70点以上、懸念なし、注意分野3未満、充足度50%以上、近傍設備・地形根拠・概念配置あり、取得待ちなしで「建つ見込み」。電圧帯は候補除外条件ではありません。土砂は各層20%超で足切り。配置探索の失敗自体は物理的な足切りではありません。`,
+  `${routeScoring.en} Mean metric score (pass 1 / review .6 / concern 0 / unknown .5) × weight. ${SCORE_CAP_EXPLANATION.en} Partial evidence = known share × observed score + unknown share × .5. ${ZONING_POLICY.en} Majority flood / surge / tsunami depths ≥${SCREENING.severeDepthM} m reject; overlap ≥${SCREENING.materialHazardFraction * 100}% is Conditional pending protection / avoidance. Any hazard layer ≥${SCREENING.criticalHazardUnknownFraction * 100}% unknown is Conditional. Slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m needs a grading plan; >${SCREENING.terrainFailSlope}° or >${SCREENING.terrainFailReliefM} m is Concern. Promising requires ≥70, no failed category, <3 adverse categories, ≥50% completeness, nearby asset / terrain evidence, a concept fit and no pending requests. Voltage bands never exclude candidates. Each landslide layer >20% rejects. Packer failure alone is not a physical knockout.`,
 )
 
 export function reportMetrics(category: Category): Metric[] {

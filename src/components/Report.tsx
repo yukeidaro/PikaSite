@@ -57,13 +57,14 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
     catch { setCopyError(true) }
   }
   const unknownMetrics = result.categories.flatMap(c => c.metrics).filter(m => m.verdict === 'unknown' || m.partial)
+  const checks = checklist(result,evidence,assumptions,lang)
   const sources = [
     { title: tr('gsiSource', lang), url: GSI_DEM_DOC, date: evidence?.terrain.retrievedAt },
     { title: tr('hazardSource', lang), url: HAZARD_CATALOG, date: evidence?.hazards.flood.retrievedAt },
     { title: '© OpenStreetMap contributors · ODbL', url: 'https://www.openstreetmap.org/copyright', date: evidence?.power.retrievedAt },
     { title: planningBasis[lang]+' · CC BY 4.0', url: planningSource, date:result.planning?.state==='ready'?result.planning.retrievedAt:undefined },
-    ...landSources.map((url,i)=>({url,title:[landNames[5],landNames[11],landNames[14]][i][lang]+' · '+landBasis[lang]+' · CC BY 4.0 · '+okayamaNote[lang],date:''})),
-    { title: fillBasis[lang]+' · CC BY 4.0', url: fillSource, date:'2025-07-18' },
+    ...landSources.map((url,i)=>({url,title:[landNames[5],landNames[11],landNames[14]][i][lang]+' · '+landBasis[lang]+' · CC BY 4.0 · '+okayamaNote[lang],date:result.landUse?.state==='ready'?result.landUse.retrievedAt:undefined})),
+    { title: fillBasis[lang]+' · CC BY 4.0', url: fillSource, date:result.fill && 'shares' in result.fill ? result.fill.retrievedAt : undefined },
     { title: tr('zoningSource', lang), url: ZONING_CATALOG, date: evidence?.zoning.retrievedAt },
   ]
   return <Modal title={tr('reportTitle', lang)} lang={lang} onClose={onClose} className="report-dialog">
@@ -71,7 +72,6 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
       {tab === 'draft' && (copiedDraft !== null || copyError) && <p role="status" className={`copy-feedback ${copyError ? 'error-text' : 'success-text'}`}>{tr(copyError ? 'copyFailed' : copiedDraft === draft ? 'copied' : 'draftUpdated', lang)}</p>}
     </div>
     <div className={tab === 'report' ? 'report-document' : 'report-document print-only'}>
-      {!result.ocean && <SurveyDeliverable state={surveyState} assumptions={assumptions} frontage={frontage} site={site} result={result} records={inquiries} items={items} lang={lang} open={onInquiry} />}
       <article className="report-page">
         <div className="report-brand"><strong>PikaSite<span> / {tr('summary', lang)}</span></strong><span className="mono">{jstDate(result.evaluatedAt, lang)} JST</span></div>
         <p className="report-kicker">{tr('reportTitle', lang)}</p><h1>{site.name[lang]}</h1><p className="report-location">{sitePlace(site,lang)} · {coordinates(centroid(site.polygon).geometry.coordinates, lang)} · {(result.areaM2 / 10000).toFixed(2)} ha</p>
@@ -83,15 +83,15 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
         {hasRecordedUtilityValues(inquiries.utility) && <p className="report-small">{inquiries.utility.beforeBoundary ? BEFORE_BOUNDARY[lang] : text('電力会社回答', 'Utility reply')[lang]}: {inquiries.utility.capacityKva || '—'} kVA · {inquiries.utility.energizationDate || '—'} · {inquiries.utility.contributionYen || '—'} JPY</p>}
         {site.boundaryBasis && <p className="report-small">{site.boundaryBasis[lang]}</p>}
         {result.knockouts.length > 0 && <div className="report-hero-blocker">{result.knockouts.map((reason, i) => <p key={i}>{(reason.summary ?? reason)[lang]}</p>)}<b>{tr('scoreOverridden', lang)}</b></div>}
-        {!result.ocean && <section className="major-checklist"><h2>{lang === 'ja' ? '重大ハザード・制約チェックリスト' : 'Major hazard and constraint checklist'}</h2>
-          <table><thead><tr>{(lang === 'ja' ? ['項目','判定','備考'] : ['Item','Mark','Remarks']).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{checklist(result, evidence, assumptions, lang).map(row => <tr key={row.label}><th>{row.label}</th><td>{marks[row.mark][lang]}</td><td>{row.remarks}</td></tr>)}</tbody></table></section>}
+        {!result.ocean && (['constraint','condition'] as const).map(group=><section key={group} className="major-checklist"><h2>{(group==='constraint'?text('制約','Constraints'):text('立地条件','Site conditions'))[lang]}</h2>
+          <table><thead><tr>{(lang === 'ja' ? ['項目','判定','備考'] : ['Item','Mark','Remarks']).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{checks.filter(row=>row.group===group).map(row => <tr key={row.label}><th>{row.label}</th><td>{marks[row.mark][lang]}</td><td>{row.remarks}</td></tr>)}</tbody></table></section>)}
         <div className="report-warning-summary">{result.evidenceWarnings.map((reason, i) => <p className="report-evidence-warning" key={i}>{(reason.summary ?? reason)[lang]}</p>)}</div>
         {snapshot ? <figure className="report-map" data-site-id={site.id}><img src={snapshot} alt={tr('reportMap', lang)} /><figcaption>{tr('gsiSource', lang)} · {tr('hazardSource', lang)} · © OpenStreetMap contributors</figcaption></figure> : <div className="notice warning">{tr('mapSnapshotError', lang)}</div>}
       </article>
       <article className="report-page">
         <div className="report-brand"><strong>PikaSite<span> / {tr('method', lang)}</span></strong></div>
         <h2>{tr('results', lang)}</h2>
-        <table className="report-table"><thead><tr><th>{tr('results', lang)}</th><th>{tr('score', lang)}</th><th>{tr('details', lang)}</th></tr></thead><tbody>{result.categories.map(category => <tr key={category.id}><th>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}<a className="report-source-ref" href={category.metrics[0]?.sourceUrl}>{category.id === 'hazards' || category.id === 'site' ? 'GSI' : category.id === 'regulation' ? 'MLIT A29' : 'OSM'}</a></th><td className="mono">{category.score}/{category.weight}</td><td>{reportMetrics(category).map(m => <span key={m.id} className={`report-metric ${m.verdict}`} data-metric-id={m.id}><b>{m.label[lang]}</b>: {(m.reportValue ?? m.value)[lang]}{m.id !== 'lots' && <> · {METRIC_VERDICTS[m.verdict][lang]}</>}{m.id === 'fiber' && <> · {m.formula[lang]} <FiberReply record={inquiries.fiber} lang={lang} /></>}{m.id === 'terrain' && <span> · {m.detail[lang]}</span>}<br /></span>)}</td></tr>)}</tbody></table>
+        <table className="report-table"><thead><tr><th>{tr('results', lang)}</th><th>{tr('score', lang)}</th><th>{tr('details', lang)}</th></tr></thead><tbody>{result.categories.map(category => <tr key={category.id}><th>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}<a className="report-source-ref" href={category.metrics[0]?.sourceUrl}>{category.id === 'hazards' || category.id === 'site' ? 'GSI' : category.id === 'regulation' ? 'MLIT A29' : 'OSM'}</a></th><td className="mono">{category.score}/{category.weight}</td><td>{reportMetrics(category).map(m => <span key={m.id} className={`report-metric ${m.verdict}`} data-metric-id={m.id}><b>{m.label[lang]}</b>: {(m.reportValue ?? m.value)[lang]}{m.id !== 'lots' && (m.reportValue ?? m.value)[lang] !== METRIC_VERDICTS[m.verdict][lang] && <> · {METRIC_VERDICTS[m.verdict][lang]}</>}{m.id === 'fiber' && <> · {m.formula[lang]} <FiberReply record={inquiries.fiber} lang={lang} /></>}{m.id === 'terrain' && <span> · {m.detail[lang]}</span>}<br /></span>)}</td></tr>)}</tbody></table>
         <p className="report-small scoring-note">{tr('reportScoring', lang)} {!result.ocean && routeScoring[lang]} {lang === 'ja' ? '公開空容量は発電側で、受電余力を証明しません。容量・受電時期・工事費負担金は電力会社回答で確認。' : 'Published spare capacity is generation-side, not proof of receiving capacity. Capacity, date and contribution charge require the utility reply.'}</p>
         <h2>{tr('layout', lang)} · {tr(fit.edited ? 'editedLayout' : 'generatedLayout', lang)}</h2>
         {capacityNote(result, lang)}
@@ -101,10 +101,9 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
           [tr(result.knockouts.length ? 'blockedCapacity' : 'capacity', lang), `${fit.itMw.toFixed(2)} MW`],
           [tr('receiving', lang), `${fit.mva.toFixed(2)} MVA`],
           [tr('voltage', lang), fit.voltage],
-          [tr('transformers', lang), `${fit.transformers} × ${assumptions.transformerMva} MVA`],
           [tr('generators', lang), `${fit.generators} × ${assumptions.generatorMw} MW`],
           [tr('target', lang), assumptions.targetStated ? `${assumptions.targetMw} MW · ${fit.targetFits ? '✓' : '×'}` : text('未入力','Not stated')[lang]],
-          [tr('requiredArea', lang), fit.requiredAreaM2 === null ? '—' : `${(fit.requiredAreaM2 / 10000).toFixed(2)} ha`],
+          [tr('requiredArea', lang), !assumptions.targetStated || fit.requiredAreaM2 === null ? '—' : `${(fit.requiredAreaM2 / 10000).toFixed(2)} ha`],
         ].map(([label, value]) => <div key={label}><span>{label}</span><strong className="mono">{value}</strong></div>)}</div>
         {fit.reason && <p className="report-hero-blocker">{fit.reason[lang]}</p>}
         <p className={fit.platformWarning ? 'report-evidence-warning' : 'report-small'}>{fit.platformWarning?.[lang] ?? tr('terrainAssumption', lang)}</p>
@@ -117,13 +116,14 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
         <p className="report-small">{tr('coolingUnknown', lang)}</p>
         <p className="report-small">{fit.accessWarning?.[lang] ?? tr('accessHint', lang)}</p>
         <h2>{tr('assumptions', lang)} · {priorityLabel[lang]} — {PRIORITIES[assumptions.scoringPriority ?? 'standard'][lang]}</h2>
-        <div className="report-assumptions">{ASSUMPTION_FIELDS.filter(field => field.key !== 'routeFactor' || result.ocean).map(field => <div key={field.key}><span>{field.label[lang]}</span><strong className="mono">{assumptions.facilityType === 'container' && field.key === 'floors' ? 1 : assumptions.facilityType === 'container' && field.key === 'floorHeightM' ? 3 : assumptions[field.key]} {field.unit}</strong></div>)}</div>
+        <div className="report-assumptions">{ASSUMPTION_FIELDS.filter(field => (field.key !== 'routeFactor' || result.ocean) && (field.key !== 'targetMw' || assumptions.targetStated) && field.key !== 'transformerMva').map(field => <div key={field.key}><span>{field.label[lang]}</span><strong className="mono">{assumptions.facilityType === 'container' && field.key === 'floors' ? 1 : assumptions.facilityType === 'container' && field.key === 'floorHeightM' ? 3 : assumptions[field.key]} {field.unit}</strong></div>)}</div>
         <p className="report-small report-plan">{tr('supplyDate', lang)}: {assumptions.supplyDate || tr('unspecified', lang)} · {tr('phasing', lang)}: {plan.summary || tr('unspecified', lang)}</p>
         {plan.shortened && <p className="report-small report-plan-appendix">{tr('fullPlanInDraft', lang)}</p>}
-        <h2>{tr('dataSources', lang)}</h2><div className="report-sources">{!result.ocean && <LotSource lang={lang} />}{sources.map(source => <p key={source.url}><a href={source.url}>{source.title}</a><span className="mono"> · {source.date ? jstDate(source.date, lang) + ' JST' : text('未取得', 'Not retrieved')[lang]}</span></p>)}</div>
+        <h2>{tr('dataSources', lang)}</h2><div className="report-sources">{!result.ocean && <LotSource lang={lang} />}{sources.map(source => <p key={source.url}><a href={source.url}>{source.title}</a><span className="mono"> · {source.date ? jstDate(source.date, lang) + ' JST' : text('取得日未記録', 'Retrieval date unavailable')[lang]}</span></p>)}</div>
         <p className="report-small">{tr('reportDataMethod', lang)}</p>
         <footer className="report-small">{tr('illustrative', lang)} {tr('disclaimer', lang)}</footer>
       </article>
+      {!result.ocean && <SurveyDeliverable state={surveyState} assumptions={assumptions} frontage={frontage} site={site} result={result} records={inquiries} items={items} lang={lang} open={onInquiry} />}
       <article className="report-page"><UtilityFormDraft compact site={site} result={result} assumptions={assumptions} lang={lang} address={address} onReady={setFormsReady} /></article>
       <section className={`inquiry-appendix inquiry-report ${printInquiries ? 'print-inquiries' : 'no-print'}`}>
         <label className="no-print"><input type="checkbox" checked={printInquiries} onChange={event => setPrintInquiries(event.target.checked)} />{lang === 'ja' ? '照会・法規制出典の別紙も印刷（ページ追加）' : 'Print inquiry / regulatory source appendix (adds pages)'}</label>

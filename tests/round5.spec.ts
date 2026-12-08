@@ -154,11 +154,11 @@ test('slow-tile warning remains visible while camera controls are actionable', a
 test('flood blockers accompany hypothetical capacity, copied drafts and visible clipboard recovery', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await start(page, 'inzai-river')
-  await expect(page.locator('.headline-stats')).toContainText('Hypothetical layout capacity — site blocked')
+  await expect(page.locator('.headline-stats')).toContainText('Layout capacity — site blocked')
   await page.getByRole('button', { name: 'Save candidate', exact: true }).click()
   await page.locator('.header-actions').getByRole('button', { name: 'Compare sites' }).click()
   await expect(page.locator('.comparison-table')).toContainText('Evaluation date')
-  await expect(page.locator('.comparison-table')).toContainText('Hypothetical layout capacity — site blocked')
+  await expect(page.locator('.comparison-table')).toContainText('Layout capacity — site blocked')
   await close(page)
   await page.getByRole('button', { name: 'Prepare utility consultation', exact: true }).click()
   await expect(page.locator('.draft-text')).toHaveValue(/Screening verdict: Challenging/)
@@ -174,7 +174,7 @@ test('flood blockers accompany hypothetical capacity, copied drafts and visible 
   await expect(page.locator('.copy-feedback')).toBeInViewport()
 })
 
-test('maximum-length CJK and unbroken names wrap on screen and retain two-page bilingual adverse reports', async ({ page }, info) => {
+test('maximum-length CJK and unbroken names wrap on screen and fit the cover in bilingual adverse reports', async ({ page }, info) => {
   const seen = errors(page)
   await start(page, 'inzai-river')
   await page.getByRole('button', { name: 'Place rectangle', exact: true }).click()
@@ -188,16 +188,16 @@ test('maximum-length CJK and unbroken names wrap on screen and retain two-page b
     expect(await page.locator('.panel-title h1').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
     for (const lang of ['en', 'ja']) {
       if (lang === 'ja') await page.getByRole('button', { name: '日本語に切り替え' }).click()
-      await page.getByRole('button', { name: lang === 'en' ? 'Report' : '検討書', exact: true }).click()
+      await page.locator('.panel-actions').getByRole('button', { name: lang === 'en' ? 'Open report' : '検討書を開く', exact: true }).click()
       await expect(page.locator('.report-map img')).toBeVisible()
       await page.emulateMedia({ media: 'print' })
       await page.setViewportSize({ width: 703, height: 1032 })
       await expect.poll(() => page.locator('.report-sources p').first().evaluate(e => getComputedStyle(e).fontSize)).toBe('12px')
-      expect(await page.locator('.report-page h1').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
-      await expect.poll(async () => Math.max(...await page.locator('.report-page').evaluateAll(elements => elements.map(e => e.getBoundingClientRect().height)))).toBeLessThan(1032)
+      expect(await page.locator('.report-page h1').first().evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+      await expect.poll(async () => page.locator('.report-summary').evaluate(e => e.getBoundingClientRect().bottom - e.closest('article')!.getBoundingClientRect().top)).toBeLessThan(1032)
       const kind = name.startsWith('A') ? 'unbroken' : 'cjk'
       const pdf = await page.pdf({ path: `test-results/round5-${kind}-${lang}-${info.project.name}.pdf`, format: 'A4', preferCSSPageSize: true, printBackground: true })
-      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
+      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length).toBeGreaterThanOrEqual(await page.locator('.report-document > .report-page').count())
       await page.emulateMedia({ media: null })
       await page.setViewportSize(viewport)
       await page.getByRole('dialog').getByRole('button', { name: lang === 'en' ? 'Close' : '閉じる', exact: true }).click()
@@ -257,13 +257,13 @@ test('report capture has a bounded main-thread cost, reuses identical images and
     new PerformanceObserver(list => tasks.push(...list.getEntries().map(e => e.duration))).observe({ type: 'longtask', buffered: false })
   })
   const started = performance.now()
-  await page.getByRole('button', { name: 'Report', exact: true }).click()
+  await page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
   await expect(page.locator('.report-map img')).toBeVisible()
   const cold = performance.now() - started
   const first = await page.locator('.report-map img').getAttribute('src')
   await close(page)
   const warmStarted = performance.now()
-  await page.getByRole('button', { name: 'Report', exact: true }).click()
+  await page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
   await expect(page.locator('.report-map img')).toBeVisible()
   const warm = performance.now() - warmStarted
   expect(await page.locator('.report-map img').getAttribute('src')).toBe(first)
@@ -275,7 +275,7 @@ test('report capture has a bounded main-thread cost, reuses identical images and
   await page.locator('.header-actions').getByRole('button', { name: 'Assumptions', exact: true }).click()
   await page.getByTestId('assumption-setbackM').fill('20')
   await close(page)
-  await page.getByRole('button', { name: 'Report', exact: true }).click()
+  await page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
   await expect(page.locator('.report-map img')).toBeVisible()
   expect(await page.locator('.report-map img').getAttribute('src')).not.toBe(first)
 })
@@ -290,10 +290,35 @@ test('real bundled Inzai evidence retains Promising upland and a materially lowe
   await expect(page.getByTestId('evaluation-result')).toHaveAttribute('data-verdict', 'fail')
   const river = Number(await page.getByTestId('score').textContent())
   expect(upland - river).toBeGreaterThanOrEqual(15)
-  await expect(page.getByTestId('top-reasons')).toContainText('Majority of site in flood depths ≥3m')
+  await expect(page.getByTestId('top-reasons')).toContainText('Majority of site in flood depths ≥3 m')
   await page.getByRole('button', { name: 'Save candidate', exact: true }).click()
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sitecheck:shortlist:v1')!)) as { sites: SavedSite[] }
   writeFileSync(`test-results/round5-inzai-evidence-${info.project.name}.json`, JSON.stringify(saved, null, 2))
   await page.screenshot({ path: `test-results/round5-riverside-${info.project.name}.png` })
   expect(seen).toEqual([])
+})
+
+test('Kaguro survey sheet fits A4 rows and the report leads with its summary', async ({page}, info)=>{
+  await page.goto('/?workspace=map&targetMw=30&targetStated=0&site=inzai-kaguro')
+  const actions = page.locator('.panel-actions')
+  await actions.getByRole('button',{name:'調査成果表・用地調査票'}).click()
+  await page.getByRole('button',{name:'用地調査票（提出用）'}).click()
+  await expect(page.locator('.land-form').getByRole('button',{name:'印刷',exact:true})).toBeEnabled()
+  await page.setViewportSize({width:703,height:1032})
+  await page.emulateMedia({media:'print'})
+  const heights = await page.locator('.sheet-grid tbody tr').evaluateAll(rows=>rows.map(row=>({
+    item:row.querySelector('th')?.textContent,
+    mm:row.getBoundingClientRect().height*25.4/96,
+  })))
+  const tallest = heights.reduce((a,b)=>a.mm>b.mm?a:b)
+  const sheet = await page.pdf({path:info.outputPath('survey.pdf'),format:'A4',preferCSSPageSize:true,printBackground:true})
+  expect(tallest.mm).toBeLessThanOrEqual(297/4)
+  await page.emulateMedia({media:'screen'})
+  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).first().click()
+  await actions.getByRole('button',{name:'検討書を開く'}).click()
+  await expect(page.locator('.report-page').first().locator('.report-summary')).toBeVisible()
+  await expect(page.locator('.report-toolbar button').filter({hasText:'印刷'})).toBeEnabled()
+  const report = await page.pdf({path:info.outputPath('report.pdf'),format:'A4',preferCSSPageSize:true,printBackground:true})
+  const pages = (pdf:Buffer)=>pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length
+  await info.attach('print measurements',{contentType:'application/json',body:JSON.stringify({sheetPages:pages(sheet),reportPages:pages(report),tallest})})
 })

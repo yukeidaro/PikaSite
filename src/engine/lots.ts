@@ -6,7 +6,7 @@ export type Lot = Feature<Polygon, { o: string; c: string; b: string }>
 export type LotResult = { state: 'counted' | 'partial' | 'not-locatable' | 'no-data'; lots: number; coveredShare: number; names: string[] }
 export const noLots: LotResult = { state: 'no-data', lots: 0, coveredShare: 0, names: [] }
 export const lotSourceUrl = 'https://www.geospatial.jp/ckan/dataset/houmusyouchizu-2026-1-648'
-export const lotCredit = text('出典：「登記所備付地図データ 印西市」（法務省）（2026年12月6日に利用）を加工して作成', 'Adapted from the Ministry of Justice registry map for Inzai, used 6 Dec 2026.')
+export const lotCredit = text('出典：「登記所備付地図データ 印西市」（法務省）（2026-12-06に利用）を加工して作成', 'Adapted from the Ministry of Justice registry map for Inzai, used 2026-12-06.')
 export const lotNote = text('筆数は交渉相手の数の目安です。同じ人が複数の筆を持つ場合や、1筆を複数人で共有する場合があります。所有者は登記で確認します（有料）。', 'Lot counts are a rough guide for talks. One person can hold several lots, and a lot can be shared. Check each lot in the paid registry.')
 export function lotText(result = noLots, route = false) {
   if (result.state === 'counted') return text(`${result.lots}筆（登記所備付地図）`, `${result.lots} ${result.lots === 1 ? 'lot' : 'lots'} (registry map)`)

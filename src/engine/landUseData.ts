@@ -16,7 +16,7 @@ export const okayamaNote = text('岡山県は公開データの利用条件に�
 type Parcel = Feature<Polygon|MultiPolygon>
 export type LandFile = FeatureCollection<Polygon|MultiPolygon,{l:Layer;y:string;n?:string}>
 type Measurement = {share:number;sliver?:boolean;years:string[];names:string[];metres?:number}
-export type LandResult = {state:'missing'|'failed'|'loading'} | {state:'ready';layers:Partial<Record<Layer,Measurement>>}
+export type LandResult = {state:'missing'|'failed'|'loading'} | {state:'ready';retrievedAt?:string;layers:Partial<Record<Layer,Measurement>>}
 export function landUseData(site:Parcel,file:LandFile|null|undefined):LandResult {
   if (!file) return {state:file===null?'missing':'failed'}
   const total=area(site)
@@ -90,7 +90,7 @@ export function landValue(r:LandResult,farm:boolean,lang:Lang) {
   }
   for (const id of ids) {
     const d=r.layers[id]?.metres
-    if (d!==undefined) values.push(landNames[id][lang]+t('の境界まで約',' boundary about ')+Math.round(d)+' m')
+    if (d!==undefined) values.push(landNames[id][lang]+(d < 1 ? t('の境界に接しています',' boundary touches the site') : t('の境界まで約',' boundary about ')+Math.round(d)+' m'))
   }
   values.push(farm?t('農用地区域（農振農用地）かどうかと農地転用の要否は窓口で確認','Confirm agricultural land designation and conversion requirements with the office'):t('条例・景観計画は市町村に確認','Confirm ordinances and landscape plans with the municipality'))
   return values.join(t('。','. '))

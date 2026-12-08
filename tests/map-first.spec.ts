@@ -124,7 +124,7 @@ test('parcel tools are reachable on demand, name the active mode, and cancel wit
     await page.setViewportSize(viewport)
     const toggle = page.locator('.parcel-tools-toggle')
     await expect(toggle).toHaveText('Select parcel')
-    await expect(page.getByRole('button', { name: 'Pick block', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Choose a block', exact: true })).toHaveCount(0)
     // A real pointer click catches the former map-canvas interception bug.
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -143,7 +143,7 @@ test('parcel tools are reachable on demand, name the active mode, and cancel wit
     await expect(toggle).toHaveText('Select parcel')
     await expect(toggle).toBeFocused()
     await toggle.click()
-    await options.getByRole('button', { name: 'Pick block', exact: true }).click()
+    await options.getByRole('button', { name: 'Choose a block', exact: true }).click()
     await expect(page.locator('.block-message')).toContainText('not a cadastral lot')
     await page.keyboard.press('Escape')
     await expect(page.locator('.block-message')).toHaveCount(0)

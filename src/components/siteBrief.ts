@@ -1,9 +1,10 @@
+import { depthRange } from '../format'
 import { text, type Evaluation, type Lang, type RasterStats } from '../types'
 import { planningValue } from '../engine/planningData'
 
 export type Section = 'power' | 'hazards' | 'regulation' | 'fit'
 export type Callout = { section: Section; label: string; point?: number[] }
-export function facts(r: Evaluation | null, lang: Lang) {
+export function facts(r: Evaluation | null, lang: Lang, targetMw?: number) {
   const t = (ja: string, en: string) => text(ja,en)[lang]
   const unknown = t('不明','Unknown')
   const station = r?.nearestSupply
@@ -14,9 +15,9 @@ export function facts(r: Evaluation | null, lang: Lang) {
   const plan = r?.planning
   return [
     { section:'power', title:t('電力','Power'), value:station ? station.km.toFixed(2)+' km' : unknown, note:[t('最寄り変電所','Nearest substation'),station?.voltage ? station.voltage/1000+' kV' : t('電圧不明','Voltage unknown')].join(' · '), status:station ? 'estimate' : 'unknown' },
-    { section:'hazards', title:t('災害','Hazards'), value:worst?.label[lang] ?? (clear ? t('該当なし','None mapped') : unknown), note:worst?.surveyValue?.[lang].split(' · ')[0] ?? t('公表された想定区域','Published hazard areas'), status:worst || clear ? 'estimate' : 'unknown' },
+    { section:'hazards', title:t('災害','Hazards'), value:worst?.label[lang] ?? (clear ? t('該当なし','None mapped') : unknown), note:worst?.surveyValue?.[lang].split(' · ')[0] ?? t('公表された想定区域','Published hazard areas'), tooltip:(worst ?? hazards.find(m => m.partial || m.verdict === 'unknown') ?? hazards[0])?.detail[lang], status:worst || clear ? 'estimate' : 'unknown' },
     { section:'regulation', title:t('法規制','Regulation'), value:zone || t('公開データなし','No public data'), note:plan?.state === 'ready' ? planningValue(plan,'classification',lang).split(' / ')[0] : t('都市計画区域は不明','Planning area unknown'), status:zone || plan?.state === 'ready' ? 'office' : 'unknown' },
-    { section:'fit', title:t('規模','Size'), value:r ? (r.areaM2/10000).toFixed(2)+' ha' : unknown, note:t('仮の配置容量','Concept capacity')+' · '+(r ? r.fit.itMw.toFixed(1)+' MW' : unknown), status:r ? 'estimate' : 'unknown' },
+    { section:'fit', title:t('規模','Size'), value:r ? (r.areaM2/10000).toFixed(2)+' ha' : unknown, note:t('配置案での容量','Layout capacity')+' · '+(r ? r.fit.itMw.toFixed(1)+' MW'+(targetMw ? t(`（目標${targetMw} MW）`,` (target ${targetMw} MW)`) : '') : unknown), status:r ? 'estimate' : 'unknown' },
   ] as const
 }
 
@@ -27,7 +28,7 @@ export function briefCallouts(r: Evaluation, lang: Lang, flood?: RasterStats, na
     if (asset && Number.isFinite(asset.km)) items.push({section:'power',point:asset.coordinates,label:[label, asset.voltage && asset.voltage/1000+' kV',asset.km.toFixed(2)+' km'].filter(Boolean).join(' · ')})
   }
   addAsset(station, station?.registeredName || station?.name || text('変電所','Substation')[lang])
-  if (flood && flood.affected > 0 && flood.maxLower !== null) items.push({section:'hazards',label:text('洪水','Flood')[lang]+' · '+(flood.maxUpper === null ? '≥'+flood.maxLower : flood.maxLower+'–<'+flood.maxUpper)+' m'})
+  if (flood && flood.affected > 0 && flood.maxLower !== null) items.push({section:'hazards',label:text('洪水','Flood')[lang]+' · '+depthRange(flood.maxLower, flood.maxUpper, lang)})
   addAsset(r.nearestLine,text('送電線','Transmission line')[lang])
   if (r.zoningNames?.[lang]) items.push({section:'regulation',label:r.zoningNames[lang]})
   if (Number.isFinite(r.areaM2)) items.push({section:'fit',label:text('敷地','Parcel')[lang]+' · '+(r.areaM2/10000).toFixed(2)+' ha'})

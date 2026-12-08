@@ -38,7 +38,7 @@ type Fields = { cells:Record<string,string>;date:string; number:string; author:s
 type Props = {retry:()=>void;pendingRows:number[];site:Site; result:Evaluation; rows:SurveyRow[]; lang:Lang; assumptions:Assumptions}
 
 function readFields(key: string): Fields {
-  const defaults: Fields = {cells:{},date:jstDate(new Date().toISOString()), number:'', author:'', recipient:'', notes:'', sources:'', checked:[]}
+  const defaults: Fields = {cells:{},date:'', number:'', author:'', recipient:'', notes:'', sources:'', checked:[]}
   try {
     const stored = JSON.parse(projectRead(key,localStorage) || '{}')
     if (stored?.cells && Object.hasOwn(stored.cells,'property.4')) {
@@ -93,7 +93,10 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
         const found = metrics.filter(m => ids.includes(m.id) && m.knownFraction)
         const value = found.map(m => (ids.length > 1 ? m.label[lang]+' ' : '')+(m.surveyValue ?? m.value)[lang]).join(' / ')
         const dates = [...new Set(found.flatMap(m => m.retrievedAt ? [jstDate(m.retrievedAt)] : []))]
-        return ['',label[lang],'',value,'','',dates.join(' / '),found.length ? method : '','']
+        const applies = found.some(m=>m.knownVerdict === 'caution' || m.knownVerdict === 'fail') ? 0
+          : ids.length && found.length === ids.length && found.every(m=>m.knownFraction === 1 && m.knownVerdict === 'pass') ? 1 : -1
+        const mark = yesNo.map((name,i)=>(i === applies ? '☑' : '□')+name).join(' ')
+        return ['',label[lang],mark,value,'',found.length ? t('公開データ（窓口未確認）','Public data (office unverified)') : '',dates.join(' / '),found.length ? method : '','']
       })
       const summary = [...row]
       if (item.status !== 'answered') summary[3] = ''
@@ -144,15 +147,14 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
   const verifyFill = fill && 'shares' in fill && (fill.metres !== undefined || ['both','partial','unspecified'].includes(fill.state))
   const pending = rows.filter(r => !procedure.includes(r) && (r.status === 'estimate' && [1,9].includes(r.no) && /窓口|収録なし|不明|office|unavailable|unknown/i.test(r.value+' '+(r.no===1?classification:'')) || r.status === 'ask' || r.status === 'partial' || r.no === 6 && r.status === 'estimate' && verifyFill))
   const outstanding = pending.map(r => {
-    const reason = r.note || (r.status==='estimate' && r.no===1 ? [r.value,classification].join(' / ') : r.status==='estimate' ? r.value : r.status === 'ask' ? t('窓口未確認','Awaiting office confirmation') : t('公開資料は一部のみ','Partial public coverage'))
+    const reason = r.status === 'ask' ? t('窓口未確認','Awaiting office confirmation') : r.status === 'estimate' ? t('概略図のため窓口で確認','Approximate map. Confirm with the office.') : t('公開資料は一部のみ','Partial public coverage')
     return '№'+r.no+' '+reason
   })
   const remarks = [
-    [t('手続が必要になりそうな項目','Items to check for procedures'),procedure.map(r=>'№'+r.no+' '+r.label).join(' / ')],
-    [t('未確認の項目と理由','Outstanding items and reasons'),outstanding.join(' / ')],
+    [t('手続が必要になりそうな項目','Items to check for procedures'),procedure.map(r=>'№'+r.no+' '+r.label).join('\n')],
+    [t('未確認の項目と理由','Outstanding items and reasons'),outstanding.join('\n')],
   ]
-  const publicSources = rows.flatMap(r => (r.sourceRefs ?? []).map(ref => [ref.title,ref.url,ref.date && jstDate(ref.date)].filter(Boolean).join(' · ')))
-  const references = [...new Set(publicSources),...fields.sources.split('\n').map(v=>v.trim()).filter(Boolean)]
+  const references = [...model.references,...fields.sources.split('\n').map(v=>v.trim()).filter(Boolean)]
   const exportSheet = (csv = false) => {
     const cells = [
       [titles[0]], ...metadata.map(({key,label}) => [label[lang],key === 'recipient' ? recipient : fields[key]]),
@@ -176,7 +178,8 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
     </div>
     <h1>{titles[0]}</h1>
     <div className="sheet-meta">{metadata.map(({key,label}) => <label key={key}>{label[lang]}
-      <input type={key==='date'?'date':'text'} value={fields[key]} onChange={e => update({[key]:e.target.value})}/>
+      {key==='date' && <span className="print-field">{fields.date}</span>}
+      <input className={key==='date'?'no-print':undefined} data-iso={key==='date' ? fields.date : undefined} type={key==='date'?'date':'text'} value={fields[key]} onChange={e => update({[key]:e.target.value})}/>
       {key==='recipient' && lang==='ja' && !fields.recipient.trimEnd().endsWith('殿') && <span>殿</span>}
     </label>)}</div>
     <h2>{titles[1]}</h2>
@@ -186,7 +189,7 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
       : <input className="no-print" aria-label={k} value={v} onChange={e=>setCell('property.'+i,e.target.value)}/>}</> : v}</dd></div>)}</dl>
     <h2>{titles[2]}</h2>
     <div className="sheet-grid"><table>
-      <colgroup>{[3,13,6,0,9,11,13,14,9].map((width,i) => <col key={i} style={{width:width ? width+'%' : undefined}}/>)}</colgroup>
+      <colgroup>{[3,14,7,0,9,13,8,9,13].map((width,i) => <col key={i} style={{width:width ? width+'%' : undefined}}/>)}</colgroup>
       <thead><tr>{model.columns.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
       <tbody>{editedBody.map((row,i) => loadingLines.has(i) ? <tr key={i}><td>{row[0]}</td><th scope="row">{row[1]}</th><td colSpan={7}>{t('取得中…','Loading…')}</td></tr> : <tr key={i}>{row.map((value,j) => {
         const key = sheetCellKey(i,j)
@@ -194,22 +197,23 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
         if (j === 1 && i < body.length-2) return <th key={j} scope="row">{value}</th>
         let control
         if (j === 2 || j === 7) control = (j === 2 ? yesNo : methods).map((name,n) => {
-          const checked = j === 2 ? fields.cells[key] === String(n) : methodSelections(i)[n]
+          const checked = j === 2 ? value.includes('☑'+name) : methodSelections(i)[n]
           return <label key={name}><input type="checkbox" checked={checked} aria-label={label+' · '+name} onChange={e=>{
             if (j === 2) setCell(key,e.target.checked ? String(n) : '')
             else setCell(key,methods.flatMap((_,m)=>(m === n ? e.target.checked : methodSelections(i)[m]) ? [m] : []).join(','))
           }}/>{name}</label>
         })
-        else if (j === 8) control = <textarea aria-label={label} rows={2} value={value} onChange={e=>setCell(key,e.target.value)}/>
-        else if ([5,6].includes(j) || i >= body.length-2 && j > 0) control = <input aria-label={label} type={j === 6 ? 'date' : 'text'} value={value} onChange={e=>setCell(key,e.target.value)}/>
-        return <td key={j}>{control ? <><div className="no-print">{control}</div><span className="print-field">{value}</span></> : value}{j===3 && rows[Number(row[0])-1]?.status!=='answered' && (['1','9'].includes(row[0]) && result.planning?.state==='failed' || ['3','8'].includes(row[0]) && result.landUse?.state==='failed') && <button className="no-print" onClick={retry}>{t('再試行','Retry')}</button>}</td>
+        else if (j === 8 || j === 5) control = <textarea aria-label={label} rows={2} value={value} onChange={e=>setCell(key,e.target.value)}/>
+        else if (j === 6 && value.includes(' / ')) control = <span>{value}</span>
+        else if (j === 6 || i >= body.length-2 && j > 0) control = <input aria-label={label} data-iso={j===6 ? value : undefined} type={j === 6 ? 'date' : 'text'} value={value} onChange={e=>setCell(key,e.target.value)}/>
+        return <td key={j}>{j===6 && value && <small>{body[i][7]===method ? t('データ取得日','Retrieved') : body[i][7]===methods[1] ? t('回答日','Reply date') : ''}</small>}{control ? <><div className="no-print">{control}</div><span className="print-field">{value}</span></> : value}{j===3 && rows[Number(row[0])-1]?.status!=='answered' && (['1','9'].includes(row[0]) && result.planning?.state==='failed' || ['3','8'].includes(row[0]) && result.landUse?.state==='failed') && <button className="no-print" onClick={retry}>{t('再試行','Retry')}</button>}</td>
       })}</tr>)}</tbody>
     </table></div>
     <section className="sheet-end">
       <h2>{titles[3]}</h2>
-      {remarks.map(([k,v]) => <p key={k}><b>{k}</b> {v}</p>)}
+      {remarks.map(([k,v]) => <div key={k}><b>{k}</b><p className="sheet-writing">{v}</p></div>)}
       <label>{t('自由記入','Comments')}<textarea value={fields.notes} onChange={e => update({notes:e.target.value})}/></label>
-      <p className="print-field">{fields.notes}</p>
+      <p className="print-field sheet-writing">{fields.notes}</p>
       <h2>{titles[4]}</h2>
       <div className="sheet-attachments">{attachments.map((a,i) => <label key={a.ja}>
         <input type="checkbox" checked={fields.checked.includes(i)} onChange={e => update({checked:e.target.checked

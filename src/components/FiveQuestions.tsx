@@ -5,7 +5,7 @@ import { text, type Evaluation, type InquiryRecords, type Lang } from '../types'
 export function FiveQuestions({ result, items, records, lang, required, compact }: {
   result: Evaluation; items: Inquiry[]; records: InquiryRecords; lang: Lang; required: number; compact?: boolean
 }) {
-  return <section className="five-questions"><h2>{text('まず答える5つの問い', 'Five questions to answer first')[lang]}</h2>
+  return <section className="five-questions">{!compact && <h2>{text('まず答える5つの問い', 'Five questions to answer first')[lang]}</h2>}
     <ol>{fiveQuestions(result, items, records, lang, required).map(q => <li key={q.title.en}>
       <strong>{q.title[lang]}</strong> <span className="diligence-chip">{levels[q.status][lang]}</span>
       {q.detail && (compact ? <details><summary>{text('根拠', 'Details')[lang]}</summary><p>{q.detail}</p></details> : <p>{q.detail}</p>)}

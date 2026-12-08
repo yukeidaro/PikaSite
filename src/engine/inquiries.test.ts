@@ -53,7 +53,8 @@ describe('site-specific inquiry work list', () => {
     expect(first).toContain('<ul><li>Zoning</li></ul>')
     expect(first).not.toContain('data-metric-id')
     expect(second).toContain('data-metric-id="zoning"')
-    expect(second).toContain('Not retrieved')
+    expect(second).toContain('Retrieval date unavailable')
+    expect(html.indexOf('report-summary')).toBeLessThan(html.indexOf('report-page survey-sheet'))
   })
   it('uses the requested IT load for the filing, including a target above the layout limit', () => {
     const evaluation = result()
@@ -428,6 +429,6 @@ it('carries the resolved offices through all 15 rows and the survey form', () =>
     expect(rows[2].askWho).toBe(farm)
     expect(rows[7].askWho).toBe(landscape)
     for (const row of rows) expect(row.askWho).toBe(items.find(i=>i.id===row.inquiryId)?.office.ja)
-    expect(surveyForm(rows,'ja').rows.map(r=>r[5])).toEqual(rows.map(r=>r.askWho))
+    expect(surveyForm(rows,'ja').rows[2][5]).toBe('公開データ（窓口未確認）')
   }
 })

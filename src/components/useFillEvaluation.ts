@@ -25,7 +25,8 @@ export function useFillEvaluation(site:Site|null,enabled:boolean,retry:number) {
           return {state:'missing'}
         }
       }
-      return fillRegulation(parcel,data)
+      const result = fillRegulation(parcel,data)
+      return 'shares' in result ? {...result,retrievedAt:data.retrievedAt} : result
     }
     void measure().catch(():FillResult=>({state:'failed'})).then(result=>{
       if (active) setLoaded({parcel,address,code,retry,result})

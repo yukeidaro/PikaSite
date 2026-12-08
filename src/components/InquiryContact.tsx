@@ -16,7 +16,7 @@ import { Icon, Modal } from './ui'
 import type { InquiryMapUpdate } from '../engine/inquiryMap'
 
 const CANCEL = text('キャンセル', 'Cancel')
-const START_DEMO = text('AIエージェントと通話を開始（デモ）', 'Start AI agent call (demo)')
+const START_DEMO = text('デモ通話を開始', 'Start demo call')
 type Props = {
   item: Inquiry
   record: InquiryRecord
@@ -77,12 +77,12 @@ export function InquiryContact({ item, record, voiceService, request, script, pa
   return <>
     {address && item.id !== 'utility' && item.id !== 'lots' && <p className="small">{text('メール推奨 — 回答が記録に残ります', 'Email recommended — the reply stays on record')[lang]}</p>}
     <div className="inquiry-action-row">
-      <button className="button primary action-pill" disabled={!voiceService} onClick={() => setAction('demo')}><Icon name="phone" />{text('AI通話のデモ','AI call demo')[lang]}</button>
-      {phone && <button className="button secondary" onClick={async () => {
+      {phone && <button className="button primary action-pill" onClick={async () => {
         try { await navigator.clipboard.writeText(phone); setCopyState('ok') } catch { setCopyState('error') }
       }}>{text('電話番号をコピー','Copy phone number')[lang]}</button>}
+      <button className="button secondary" disabled={!voiceService} onClick={() => setAction('demo')}><Icon name="phone" />{text('AI通話を試す（デモ・発信なし）','Try the AI call (demo, no dialing)')[lang]}</button>
       {copyState && <small role="status">{copyState === 'ok' ? tr('copied', lang) : phone}</small>}
-      {address && <button className="button primary action-pill" onClick={() => setAction('email')}><Icon name="email" />{tr('emailOffice', lang)}</button>}
+      {address && <button className="button secondary" onClick={() => setAction('email')}><Icon name="email" />{tr('emailOffice', lang)}</button>}
       <StakeholderPacketButton packet={packet} site={site} result={result} lang={lang} requestedDate={requestedDate} onRequestedDate={onRequestedDate} />
       {!address && (officialPage ? <a className="small" href={officialPage} target="_blank" rel="noreferrer">{text('メールアドレスは公式ページで確認','Check the official page for an email address')[lang]}</a> : <small>{text('メールアドレスは公式ページで確認（窓口は未確認）','Check the official page for an email address. The office is unconfirmed.')[lang]}</small>)}
     </div>

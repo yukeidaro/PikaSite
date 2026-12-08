@@ -19,6 +19,9 @@ const KEY = 'sitecheck:shortlist:v1'
 const EXTERNAL_KEY = 'sitecheck:external-services:v1'
 const LANGUAGE_KEY = 'sitecheck:language:v1'
 export function readLanguage(): { lang: Lang; error: boolean } {
+  // A link can ask for a language (?lang=en); it wins over the saved preference for this visit.
+  const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('lang')
+  if (asked === 'en' || asked === 'ja') return { lang: asked, error: false }
   try {
     const raw = localStorage.getItem(LANGUAGE_KEY)
     if (raw !== null && raw !== 'ja' && raw !== 'en') throw new Error('Invalid language preference')

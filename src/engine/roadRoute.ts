@@ -130,10 +130,10 @@ export function routeSummary(route: GridEstimate | undefined, lang: Lang) {
   if (!route) return text('不明・受電設備または系統候補が未確認。道路経路なし。', 'Unknown · receiving yard or grid candidate unavailable. No road path found.')[lang]
   const road = route.roadKm === null
     ? `${roadMissing[lang]} · ${roadReasons[route.reason ?? 'disconnected'][lang]}`
-    : `${roadLabel[lang]} ${route.roadKm.toFixed(2)} km`
-  const parts = [`${route.km.toFixed(2)} km`, road]
+    : text(`道路沿い ${route.roadKm.toFixed(2)} km（概算）`, `Along roads ${route.roadKm.toFixed(2)} km (estimate)`)[lang]
+  const parts = [`${text('直線', 'Straight line')[lang]} ${route.km.toFixed(2)} km`, road]
   if (route.crossings !== null) {
-    parts.push(`${text('経路上の水路横断', 'Mapped waterway crossings on route')[lang]} ${route.crossings}`)
+    parts.push(`${text('水路の横断', 'Mapped waterway crossings on route')[lang]} ${route.crossings}`)
   }
   return parts.join(' · ')
 }

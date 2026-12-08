@@ -1,11 +1,11 @@
 import { jstDate } from '../format'
 import { text, type Evaluation, type Lang } from '../types'
-import type { SurveyRow } from './deliverable'
+import { surveyReferences, usesPublicData, type SurveyRow } from './deliverable'
 
 export const sheetColumns = [
   text('№','No.'), text('調査項目','Survey item'), text('該当','Applies'), text('調査結果','Result'),
   text('根拠法令・条項','Governing law'), text('確認先（部署・担当者・電話）','Office, contact and phone'),
-  text('確認日','Date checked'), text('確認方法','Method'), text('備考','Notes'),
+  text('取得日／回答日','Retrieved / replied'), text('確認方法','Method'), text('備考','Notes'),
 ]
 const laws = [
   text('都市計画法','City Planning Act'), text('都市計画法','City Planning Act'),
@@ -43,7 +43,7 @@ export function sheetMethods(edits:Record<string,string>,index:number,source:str
 export function sheetValues(row:string[],index:number,edits:Record<string,string>,yesNo:string[],methods:string[]) {
   return row.map((value,column)=>{
     const edited = edits[sheetCellKey(index,column)]
-    if (column === 2) return yesNo.map((name,n)=>(edited === String(n) ? '☑' : '□')+name).join(' ')
+    if (column === 2) return yesNo.map((name,n)=>((edited === undefined ? value.includes('☑'+name) : edited === String(n)) ? '☑' : '□')+name).join(' ')
     if (column === 7) {
       const checked = sheetMethods(edits,index,value,methods)
       return methods.filter((_,i)=>checked[i]).join(' / ')
@@ -54,12 +54,13 @@ export function sheetValues(row:string[],index:number,edits:Record<string,string
 
 export function surveyForm(rows: SurveyRow[], lang: Lang) {
   const publicMethod = text('HP・公開地図','Website / public map')[lang]
-  return { owner: '', columns:sheetColumns.map(c => c[lang]), rows:rows.map(r => {
+  const {references,notes} = surveyReferences(rows,lang)
+  return { references, owner: '', columns:sheetColumns.map(c => c[lang]), rows:rows.map((r,index) => {
     const answered = r.status === 'answered'
-    const published = r.status === 'estimate' || r.status === 'confirmed' || (r.status === 'partial' && !!(r.sourceRefs?.length || r.date))
-    return [String(r.no), r.label, text('□有 □無','□Yes □No')[lang],
-      answered || published || [1,3,6,8,9].includes(r.no) ? r.value : '', laws[r.no-1]?.[lang] ?? '', (answered && r.replyOffice) || r.askWho,
-      (answered || published) && r.date ? jstDate(r.date) : '', answered ? text('窓口・電話','Office / phone')[lang] : published ? publicMethod : '', [3,8].includes(r.no) && r.status==='partial' && r.sourceRefs?.length ? [r.basis,...r.links].join(' · ') : [1,6,9].includes(r.no) && r.status==='estimate' ? [text('公開データで確認（目安）','Public data checked (estimate)')[lang],r.basis,...r.links].join(' · ') : r.note || '']
+    const published = usesPublicData(r)
+    return [String(r.no), r.label, [text('有','Yes'),text('無','No')].map((v,i)=>(r.applies === (i===0) ? '☑' : '□')+v[lang]).join(' '),
+      answered || published || [1,3,6,8,9].includes(r.no) ? r.value : '', laws[r.no-1]?.[lang] ?? '', answered ? r.replyOffice || '' : published ? text('公開データ（窓口未確認）','Public data (office unverified)')[lang] : '',
+      (answered || published) && r.date ? jstDate(r.date) : '', answered ? text('窓口・電話','Office / phone')[lang] : published ? publicMethod : '', notes[index]]
   })}
 }
 

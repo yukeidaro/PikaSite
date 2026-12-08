@@ -1,4 +1,4 @@
-import type { Lang } from './types'
+import { text, type Lang } from './types'
 import type { Position } from 'geojson'
 
 export function coordinates([lon, lat]: Position, lang: Lang): string {
@@ -16,5 +16,14 @@ export function jstDate(value: string | undefined, lang: Lang = 'en'): string {
   if (!Number.isFinite(date.getTime())) return '—'
   return new Intl.DateTimeFormat(lang === 'ja' ? 'ja-JP' : 'en-CA', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(date)
+  }).format(date).replaceAll('/', '-')
+}
+
+export function depthRange(lower: number | null, upper: number | null, lang: Lang) {
+  if (lower === null) return '—'
+  const metres = (n: number) => Number(n.toFixed(2)).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' m'
+  const low = metres(lower)
+  if (upper === lower) return low
+  if (upper === null) return text(low + '以上', low + ' or more')[lang]
+  return text(low + '以上 ' + metres(upper) + '未満', low + ' to under ' + metres(upper))[lang]
 }
