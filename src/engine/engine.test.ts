@@ -1,3 +1,4 @@
+import { briefCallouts, facts } from '../components/siteBrief'
 import { evaluateSite } from './project'
 import { checklist } from './checklist'
 import { gridEstimate, routeSummary } from './roadRoute'
@@ -94,7 +95,7 @@ describe('evidence-led evaluation', () => {
       expect(metric.confidence).toBe('unknown')
       expect(metric.knownFraction).toBeCloseTo(.0547, 3)
     }
-    expect(regulation.metrics[0].value.en).toContain('Mostly unknown')
+    expect(regulation.metrics[0].value.en).toContain('No public data for 94.5% of the site')
     expect(result.evidenceWarnings.some(w => w.code === 'zoning-unknown')).toBe(true)
   })
   it('ignores boundary contacts and never rejects minor residential overlap on mostly unknown land', () => {
@@ -240,7 +241,7 @@ describe('evidence-led evaluation', () => {
     expect(fraction).toBeCloseTo(.01, 3)
     const partial = evaluate(site, DEFAULTS, data)
     const metric = partial.categories.flatMap(c => c.metrics).find(m => m.id === 'zoning')!
-    expect(metric.value.en).toContain('unknown 99.00%')
+    expect(metric.value.en).toContain('No public data for 99% of the site')
     expect(metric.partial).toBe(true)
     expect(partial.completeness).toBeLessThan(after.completeness)
   })
@@ -891,4 +892,37 @@ it('uses the parcel boundary distance for the headline and the substation route'
   expect(route?.km).toBe(result.nearest66?.km)
   expect(result.nearestSupply?.km).toBe(route?.km)
   expect(route?.km).toBeLessThan(nearestAsset(point([140.138,35.801]),evidence().power.assets.features.slice(0,1))!.km)
+})
+
+it.each([[1,'第１種低層住居専用地域',true],[13,'工業専用地域',false]] as const)('uses the nationwide zoning classification %i only when regional zoning is unavailable',async(code,name,knockout)=>{
+  const {planningData,planningSource}=await import('./planningData')
+  const data=evidence()
+  data.planning=planningData(site,{type:'FeatureCollection',features:[{...site,properties:{t:'youto',YoutoName:name,YoutoCode:code}}]})
+  const result=evaluate(site,DEFAULTS,data)
+  expect(result.knockouts.some(w=>w.code==='residential')).toBe(knockout)
+  expect(result.categories.flatMap(c=>c.metrics).find(m=>m.id==='zoning')?.sourceUrl).toBe(planningSource)
+  data.zoning.features.features.push({...site,properties:{A29_004:12}})
+  expect(evaluate(site,DEFAULTS,data).knockouts.some(w=>w.code==='residential')).toBe(false)
+})
+
+describe('site brief', () => {
+  it('uses mapped facts and prioritizes station and flood on small screens', () => {
+    const data = evidence()
+    data.hazards.flood = raster([248,225,166,255])
+    const result = evaluate(site,DEFAULTS,data)
+    result.zoningNames = {ja:'工業地域',en:'Industrial'}
+    const labels = briefCallouts(result,'ja',data.hazards.flood)
+    expect(labels.map(v=>v.section)).toEqual(['power','hazards','power','regulation','fit'])
+    expect(briefCallouts(result,'ja',data.hazards.flood,true)).toEqual(labels.slice(0,2))
+    const tiles = facts(result,'ja')
+    expect(tiles.map(f=>f.value)).toEqual([result.nearestSupply!.km.toFixed(2)+' km',result.categories.find(c=>c.id==='hazards')!.metrics[0].label.ja,'工業地域',(result.areaM2/10000).toFixed(2)+' ha'])
+  })
+  it('omits unknown assets and zones and distinguishes missing from clear hazard evidence', () => {
+    const data = evidence()
+    data.power.assets.features=[]
+    const result=evaluate(site,DEFAULTS,data)
+    expect(briefCallouts(result,'ja',data.hazards.flood).map(v=>v.section)).toEqual(['fit'])
+    expect(facts(result,'ja').map(f=>f.value).slice(0,3)).toEqual(['不明','該当なし','公開データなし'])
+    expect(facts(null,'ja')[1].value).toBe('不明')
+  })
 })

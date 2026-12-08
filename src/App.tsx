@@ -1,3 +1,4 @@
+import { loadOverlaySelection, officialLayers, overlayGroups, type OverlayId } from './officialLayers'
 import { Feedback, FeedbackView } from './backend/launcher'
 import { recordUsage } from './backend/client'
 import { cloudAccount } from './backend/cloudStore'
@@ -8,6 +9,10 @@ import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } 
 import { area, centroid } from '@turf/turf'
 import type { Position } from 'geojson'
 import { DEFAULTS, HAZARD_CATALOG } from './config'
+import { usePlanningEvaluation } from './components/usePlanningEvaluation'
+import { planningBasis,planningSource } from './engine/planningData'
+import { useLandUseEvaluation } from './components/useLandUseEvaluation'
+import { landNames, landBasis, landSources, okayamaNote } from './engine/landUseData'
 import { useFillEvaluation } from './components/useFillEvaluation'
 import { fillBasis, fillKinds, fillSource } from './engine/fillRegulation'
 import { combinedAddressName, importedAddress, addressLots, sitePlace } from './engine/addressLots'
@@ -49,6 +54,7 @@ const SeabedView = lazy(() => import('./components/SeabedView').then(module => (
 const MapView = lazy(() => import('./components/MapView').then(module => ({ default: module.MapView })))
 
 export default function App() {
+  const [sectionRequest, jumpSection] = useState<{section: import('./components/siteBrief').Section} | null>(null)
   const [languagePreference] = useState(readLanguage)
   const [lang, setLang] = useState(languagePreference.lang)
   const [agent, setAgent] = useState(() => location.hash === '#agent' || (new URLSearchParams(location.search).get('workspace') !== 'map' && location.hash !== '#map'))
@@ -80,7 +86,12 @@ export default function App() {
   const [notice, setNotice] = useState<UiKey | null>(null)
   const [basemap, setBasemap] = useState<'pale' | 'std' | 'seamlessphoto'>('pale')
   const [lotsInView,setLotsInView] = useState(false)
-  const [layers, setLayers] = useState<Layers>({ fillZones:false, lots: false, slope: false, flood: false, surge: false, tsunami: false, landslide: false, lines: true, gsiLines: false, substations: true, dc: true })
+  const [overlays, setOverlays] = useState<OverlayId[]>(loadOverlaySelection)
+  const [overlayOpacity, setOverlayOpacity] = useState(.6)
+  useEffect(() => {
+    try { sessionStorage.setItem('pika-official-layers', JSON.stringify(overlays)) } catch { /* Storage may be disabled. */ }
+  }, [overlays])
+  const [layers, setLayers] = useState<Layers>({ landUseZones:false,planningZones:false,fillZones:false, lots: false, slope: false, flood: false, surge: false, tsunami: false, landslide: false, lines: true, gsiLines: false, substations: true, dc: true })
   const [discipline, setDiscipline] = useState<Discipline>('all')
   const [modal, setModal] = useState<'assumptions' | 'compare' | 'survey' | 'report' | 'sources' | 'answers' | 'seabed' | null>(null)
   const [snapshot, setSnapshot] = useState<string | null>(null)
@@ -140,7 +151,8 @@ export default function App() {
   const routeAssets = external && parcel === roadExtras?.parcel ? roadExtras?.roads : undefined
   const siteId = site?.id, ocean = site?.ocean
   const [fillRetry,setFillRetry] = useState(0)
-  const localityCached = !!(site?.localityVerified && site.municipality && site.reverseLocality)
+  const [localityAttempt,setLocalityAttempt]=useState<{parcel:Site['polygon'];retry:number}>()
+  const localityCached = !!(site?.localityVerified && site.municipalityCode && site.municipality && site.reverseLocality)
   useEffect(() => {
     if (!external || !siteId || !parcel || mode !== 'none' || localityCached) return
     const abort = new AbortController()
@@ -154,15 +166,17 @@ export default function App() {
       })
     }).catch(() => {
       if (!abort.signal.aborted) setSite(current => current?.polygon === parcel ? {...current,localityVerified:false} : current)
-    })
+    }).finally(()=>{if (!abort.signal.aborted) setLocalityAttempt({parcel,retry:fillRetry})})
     return () => abort.abort()
   }, [external,siteId,parcel,mode,localityCached,fillRetry])
+  const planning = usePlanningEvaluation(ocean ? null : site,fillRetry,external && mode==='none' && !localityCached && (localityAttempt?.parcel!==parcel || localityAttempt?.retry!==fillRetry))
   const baseEvaluation = useMemo(() => siteId && parcel && evidence
-    ? evaluateSite({id:siteId, polygon:parcel, ocean}, assumptions, evidence, layout, routeAssets)
-    : null, [siteId, parcel, ocean, assumptions, evidence, layout, routeAssets])
+    ? evaluateSite({id:siteId, polygon:parcel, ocean}, assumptions, {...evidence,planning}, layout, routeAssets)
+    : null, [siteId, parcel, ocean, assumptions, evidence, planning, layout, routeAssets])
   const evaluated = useLotEvaluation(site, baseEvaluation)
   const {pp,fill} = useFillEvaluation(site,!!evaluated && !ocean,fillRetry)
-  const result = useMemo(()=>evaluated && {...evaluated,fill},[evaluated,fill])
+  const landUse = useLandUseEvaluation(evaluated && !ocean ? site : null,pp,fillRetry)
+  const result = useMemo(()=>evaluated && {...evaluated,fill,landUse},[evaluated,fill,landUse])
   const needsRoads = external && !loading && !evidence?.power.roadsPending && evidence?.power.state === 'bundled'
     && result?.candidates?.some(route => route.roadKm == null)
   const bundledAssets = evidence?.power.assets
@@ -275,7 +289,7 @@ export default function App() {
     controller.current?.abort()
     request.current++
     updateMapUrl(next.id)
-    setSite(next); setView('site'); setEvidence(null); setLoading(false); setNotice(null)
+    setBasemap('pale'); setSite(next); setView('site'); setEvidence(null); setLoading(false); setNotice(null)
     setLayout({ option: 'A', rotation: 0, edited: false }); setLayoutReason(null); removedHalls.current = []
   }
   const runEvaluation = async (next: Site, nextAssumptions?: Assumptions, allowLive = external) => {
@@ -321,7 +335,6 @@ export default function App() {
       setStages([...complete])
       publish(collected)
       void recordUsage('evaluate', next.id,abort)
-      setBasemap('seamlessphoto')
     } catch {
       if (id === request.current && !abort.signal.aborted) { abort.abort(); setEvaluationError(true); setNotice('evaluateError') }
     } finally { fast = true; if (id === request.current) setLoading(false) }
@@ -334,7 +347,7 @@ export default function App() {
     setModal(null)
     setBoundaryEdited(false)
     setLayout({ option: 'A', rotation: 0, edited: false }); setLayoutReason(null); setEditingLayout(false); removedHalls.current = []
-    setBasemap('seamlessphoto')
+    setBasemap('pale')
     const currentUse = sample.id === 'tama' ? text('現況は運動場。再開発・管理者の権利は未確認。', 'Existing sports ground; redevelopment / administrator rights unverified.')
       : sample.id === 'sagamihara' ? text('現況は駐車場。再開発・管理者の権利は未確認。', 'Existing parking ground; redevelopment / administrator rights unverified.') : text('現況利用・取得・所有権は未確認。', 'Current use / acquisition / ownership unverified.')
     const ocean = sample.kind === 'ocean'
@@ -483,7 +496,8 @@ export default function App() {
       }).finally(() => setBlockLoading(false))
     }
   }
-  const importLabel = text('ファイルから区画を読み込む', 'Import site from file')[lang]
+  const importLabel = text('ファイルから読み込む', 'Import site from file')[lang]
+  const japanTool = <span className="hover-tip japan-tip"><button className="map-tool" aria-label={tr('japanView', lang)} aria-describedby="national-coverage" onClick={japan}><Icon name="globe" size={16} />{tr('japanShort', lang)}</button><span id="national-coverage" role="tooltip" className="tip-bubble national-coverage">{tr('nationwideCoverage', lang)}</span></span>
   const exportLabel = text('KMLで書き出す', 'Export KML')[lang]
   const fileInput = useRef<HTMLInputElement>(null)
   const [fileQueue, setFileQueue] = useState<{ files: File[]; index: number } | null>(null)
@@ -580,7 +594,7 @@ export default function App() {
     setModal(null)
     setWorkingReplies(savedSite)
     setLayout(savedSite.layout ?? { option: 'A', rotation: 0, edited: false })
-    setBasemap('seamlessphoto')
+    setBasemap('pale')
     void runEvaluation(savedSite.site.id.startsWith('parcel-') ? { ...savedSite.site, ocean: false } : savedSite.site, { ...DEFAULTS, ...savedSite.assumptions, ...(keepTarget && activeTarget) })
   }
   const search = async (event: React.FormEvent) => {
@@ -623,10 +637,10 @@ export default function App() {
     || evidence && Object.values(evidence.hazards).some(h=>h.state === 'error') || roadExtras?.parcel === parcel && roadExtras?.failed)
   const surveyState = {
     allLoading:loading, roadLoading, offline:!external,
-    pending:[...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
-    failed:fill?.state === "failed" || evaluationFailed || municipal.error,
+    pending:[...(!ocean && result && landUse.state==="loading"?["landUse"]:[]),...(!ocean && planning.state==="loading"?["planning"]:[]),...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
+    failed:(!ocean && planning.state==="failed") || (fill?.state === "failed" || !ocean && landUse.state === "failed") || evaluationFailed || municipal.error,
     retry: () => {
-      if (fill?.state === "failed") setFillRetry(n=>n+1)
+      if (planning.state==="failed" || (fill?.state === "failed" || !ocean && landUse.state === "failed")) setFillRetry(n=>n+1)
       if (site && evaluationFailed) { map.current?.retryTiles(); void runEvaluation(site) }
       if (municipal.error) municipal.retry()
       if (frontage === undefined) void readFrontage()
@@ -657,6 +671,16 @@ export default function App() {
   ] satisfies { href: string; label: UiKey }[]
   const polygon = site?.polygon
   const feedbackPosition = useMemo(() => polygon ? centroid(polygon).geometry.coordinates : undefined, [polygon])
+  const secondaryTools = <>
+          <button className="map-tool file-tool" aria-label={importLabel} title={importLabel} onClick={() => fileInput.current?.click()}><Icon name="import" /><span>{importLabel}</span></button>
+          {fileQueue && fileQueue.index + 1 < fileQueue.files.length && <button className="map-tool" disabled={readingFile || loading || !!choices} onClick={() => {
+            const index = fileQueue.index + 1
+            setFileQueue({...fileQueue, index})
+            void importFile(fileQueue.files[index])
+          }}>{text('次の区画へ','Next parcel')[lang]} ({fileQueue.index + 2}/{fileQueue.files.length})</button>}
+
+          {result && !site?.ocean && <button className="map-tool" disabled={capturing} onClick={()=>void openSurvey()}>{text('調査成果表','Survey')[lang]}</button>}
+  </>
   return <FeedbackView.Provider value={{
     page: inquiriesOpen ? 'inquiries' : 'map', siteName: site?.name[lang], position: feedbackPosition,
   }}><main className="app-shell">
@@ -680,6 +704,24 @@ export default function App() {
           </> : <>
             <div className="section-label"><h3>{tr('basemap', lang)}</h3><Tip label={tr('aboutBasemap', lang)} placement="end" className="basemap-note">{tr('aerialFallback', lang)}</Tip></div><div className="basemap-options">{(['pale', 'std', 'seamlessphoto'] as const).map(key => <button className={basemap === key ? 'selected' : ''} key={key} aria-pressed={basemap === key} onClick={() => setBasemap(key)}><span className={`basemap-preview ${key}`} /><span>{tr(key, lang)}</span></button>)}</div>
             <div className="layer-list">{(Object.keys(layers) as (keyof Layers)[]).map(key => <div key={key}><label className="layer-row"><span className={`layer-swatch ${key}`} /><span>{tr(key === 'landslide' ? 'landslide' : key === 'substations' ? 'substations' : key, lang)}</span><input type="checkbox" disabled={key === 'gsiLines' && !external} checked={layers[key] && (key !== 'gsiLines' || external)} onChange={event => setLayers(previous => ({ ...previous, [key]: event.target.checked }))} /><span className="switch" /></label>
+              {(key === 'slope' || key === 'landslide') && (() => {
+                const group = key === 'slope' ? 'terrain' : 'hazards'
+                return <details className="official-group"><summary>{overlayGroups[group].label[lang]}</summary>
+                  {officialLayers.filter(layer => layer.group === group).map(layer => <div key={layer.id}>
+                    <label className="layer-row"><span aria-hidden="true" /><span>{layer.label[lang]}</span>
+                      <input type="checkbox" disabled={!external} checked={external && overlays.includes(layer.id)} onChange={({target: {checked}}) => setOverlays(previous => checked ? [...previous, layer.id] : previous.filter(id => id !== layer.id))} /><span className="switch" /></label>
+                    <p className="small">{layer.description[lang]} <a href={overlayGroups[group].legend} target="_blank" rel="noreferrer">{text('凡例を開く','Open legend')[lang]}</a></p>
+                  </div>)}
+                  {!external && <p className="small">{text('外部サービスをオンにすると表示できます。','Enable external services to show these layers.')[lang]}</p>}
+                </details>
+              })()}
+              {key === 'landslide' && <label className="overlay-opacity">{text('地形・災害レイヤーの不透明度','Terrain and hazard overlay opacity')[lang]} {Math.round(overlayOpacity * 100)}%
+                <input type="range" min="0" max="100" value={Math.round(overlayOpacity * 100)} onChange={event => setOverlayOpacity(Number(event.target.value) / 100)} /></label>}
+              {key === 'planningZones' && layers.planningZones && <div className="line-legend">{([
+                [text('住居専用・田園住居','Exclusive or rural residential'),'#72ac67'],[text('その他の住居系','Other residential'),'#ddd273'],
+                [text('商業系','Commercial'),'#e47990'],[text('工業系','Industrial'),'#8196ce'],
+              ] as const).map(([label,color])=><span key={color}><i style={{background:color}}/>{label[lang]}</span>)}<span>{text('破線：都市計画区域','Dashed line: planning area')[lang]}</span></div>}
+              {key === 'landUseZones' && layers.landUseZones && <div className="line-legend">{Object.entries(landNames).map(([id,name])=><span key={id}><i style={{background:id==='5'?'#cbe4a8':id==='6'?'#76aa49':Number(id)<14?'#157c79':'#845e98'}}/>{name[lang]}</span>)}<small>{pp==='33'?okayamaNote[lang]:text('2015年度版。原図は主に2002〜2013年度。','FY2015 edition. Most original maps date to FY2002–2013.')[lang]}</small></div>}
               {key === 'fillZones' && layers.fillZones && <div className="line-legend">{(['1','2'] as const).map(k=><span key={k}><i style={{background:k==='1'?'#0072b2':'#e69f00'}}/>{fillKinds[k][lang]}</span>)}</div>}
               {key === 'lots' && <p className="small">{lotCaption(site,lotsInView)[lang]}</p>}
               {key === 'gsiLines' && <p className="small">{!external ? text('外部サービスをオンにすると表示できます。', 'Enable external services to show this layer.')[lang] : text('拡大すると表示されます。電圧の情報はありません。線の折れ点は鉄塔の位置とは限りません。', 'Zoom in to see the lines. Voltage is unknown. A bend in a line may not mark a tower.')[lang]}</p>}
@@ -710,10 +752,10 @@ export default function App() {
         {addresses.length > 0 && <div className="address-results">{addresses.map((address, i) => <button key={i} onClick={() => { setIntake(addressLots(searchInput) ?? {addressText:searchInput,lotText:''}); map.current?.flyTo(address.geometry.coordinates); setAddresses([]); setVertices([]); setParcelToolsOpen(false); setMode('rectangle') }}><Icon name="pin" size={14} />{address.properties.title}</button>)}</div>}
         </div>
         <Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
-        {!agent && <MapView fillPrefecture={pp} fillRetry={fillRetry} lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={site} vertices={vertices} mode={mode} power={power} evaluation={result} lang={lang} layers={layers} basemap={basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
+        {!agent && <MapView onBrief={()=>setBasemap('pale')} jump={section=>jumpSection({section})} displayTools={<>{secondaryTools}{japanTool}{site && <button className="map-tool file-tool" aria-label={exportLabel} title={exportLabel} onClick={downloadKml}><Icon name="export" /><span>{exportLabel}</span></button>} </>} layoutTools={layoutTools} overlays={overlays} overlayOpacity={overlayOpacity} fillPrefecture={pp} fillRetry={fillRetry} lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={site} vertices={vertices} mode={mode} power={power} evaluation={result} lang={lang} layers={layers} basemap={basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
         </Suspense>
         <div className="parcel-tools" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setParcelToolsOpen(false) }}>
-          <span className="hover-tip japan-tip"><button className="map-tool" aria-label={tr('japanView', lang)} aria-describedby="national-coverage" onClick={japan}><Icon name="globe" size={16} />{tr('japanShort', lang)}</button><span id="national-coverage" role="tooltip" className="tip-bubble national-coverage">{tr('nationwideCoverage', lang)}</span></span>
+
           <button ref={parcelToolsToggle} className={`map-tool parcel-tools-toggle ${mode !== 'none' ? 'active' : ''}`} aria-expanded={parcelToolsOpen} aria-controls="parcel-tools-options" onClick={() => setParcelToolsOpen(open => !open)}><Icon name="draw" size={17} />{tr(mode === 'block' ? 'pickBlock' : mode === 'polygon' ? 'draw' : mode === 'rectangle' ? 'rectangle' : mode === 'edit' ? 'edit' : 'parcelTools', lang)}<Icon name="chevron" size={14} /></button>
           <input hidden multiple type="file" ref={fileInput} accept=".kml,.kmz,.geojson,.json" onChange={event => {
             const files = Array.from(event.target.files ?? [])
@@ -724,13 +766,7 @@ export default function App() {
               void importFile(files[0])
             }
           }} />
-          <button className="map-tool file-tool" aria-label={importLabel} title={importLabel} onClick={() => fileInput.current?.click()}><Icon name="import" /><span>{importLabel}</span></button>
-          {fileQueue && fileQueue.index + 1 < fileQueue.files.length && <button className="map-tool" disabled={readingFile || loading || !!choices} onClick={() => {
-            const index = fileQueue.index + 1
-            setFileQueue({...fileQueue, index})
-            void importFile(fileQueue.files[index])
-          }}>{text('次の区画へ','Next parcel')[lang]} ({fileQueue.index + 2}/{fileQueue.files.length})</button>}
-          {site && <button className="map-tool file-tool" aria-label={exportLabel} title={exportLabel} onClick={downloadKml}><Icon name="export" /><span>{exportLabel}</span></button>}
+          {!site && <>{secondaryTools}{japanTool}</>}
           {parcelToolsOpen && <div className="drawing-toolbar" id="parcel-tools-options" role="group" aria-label={tr('parcelTools', lang)}>
           <button className={`map-tool ${mode === 'block' ? 'active' : ''}`} aria-pressed={mode === 'block'} onClick={() => chooseDrawMode('block')}><Icon name="pin" size={17} />{tr('pickBlock', lang)}</button>
           <button className={`map-tool ${mode === 'polygon' ? 'active' : ''}`} aria-pressed={mode === 'polygon'} onClick={() => chooseDrawMode('polygon')}><Icon name="draw" size={17} />{tr('draw', lang)}</button>
@@ -758,7 +794,7 @@ export default function App() {
         {capturing && <div className="capture-status" role="status">{tr('snapshotLoading', lang)}</div>}
         </div>
       </div>
-{site && <EvaluationPanel dirty={dirty} isSaved={!!savedEntry} onInquiryView={setInquiriesOpen} onSurvey={() => void openSurvey()} requestedInquiry={reportInquiry} onAddress={(key,value) => setSite(current => current && ({ ...current, [key]: value, ...(key === "addressText" && {addressFromFile:false}) }))} records={inquiryRecords} items={inquiryItems} external={external} needsLotCounts={ids.includes('lots') && !inquiryRecords.lots?.lots} pending={pending} inquiryProgress={progress} inquiries={target => site && result && <Suspense fallback={<p>{tr('loadingView', lang)}</p>}><Inquiries onMapUpdate={setLiveMapUpdate} target={target} key={site.id} site={site} result={result} assumptions={assumptions} records={inquiryRecords} saved={saved} lang={lang} data={municipal.data} sourceError={municipal.error} voiceService={voice.service} probeVoice={voice.probe} onSupplyDate={supplyDate => setAssumptions(current => ({ ...current, supplyDate }))} onChange={updateInquiry} /></Suspense>} layoutTools={site?.ocean ? undefined : <><Suspense fallback={<p>{tr('loadingView', lang)}</p>}><FacilityEditor values={assumptions} onChange={changeFacility} lang={lang} result={result} /></Suspense>{layoutTools}</>} site={site} result={result} assumptions={assumptions} lang={lang} loading={loading} stages={stages} boundaryEdited={boundaryEdited} drawing={mode !== 'none'} capturing={capturing} onRename={name => site && setSite({ ...site, name: text(name, name) })} onEvaluate={() => site && void runEvaluation(site)} onSample={() => chooseSample(SAMPLES[0])} onSave={save} onReport={() => void openReport()} onDraft={() => void openReport('draft')} onFlood={() => { setDrawerOpen(true); setLeftTab('layers'); setLayers(previous => ({ ...previous, flood: true })); map.current?.focus() }} onAssumptions={() => setModal('assumptions')} />}
+{site && <EvaluationPanel powerLoading={!!evidence?.pending?.includes('power')} powerError={evaluationError} sectionRequest={sectionRequest} jump={section=>jumpSection({section})} dirty={dirty} isSaved={!!savedEntry} onInquiryView={setInquiriesOpen} requestedInquiry={reportInquiry} onAddress={(key,value) => setSite(current => current && ({ ...current, [key]: value, ...(key === "addressText" && {addressFromFile:false}) }))} records={inquiryRecords} items={inquiryItems} external={external} needsLotCounts={ids.includes('lots') && !inquiryRecords.lots?.lots} pending={pending} inquiryProgress={progress} inquiries={target => site && result && <Suspense fallback={<p>{tr('loadingView', lang)}</p>}><Inquiries onMapUpdate={setLiveMapUpdate} target={target} key={site.id} site={site} result={result} assumptions={assumptions} records={inquiryRecords} saved={saved} lang={lang} data={municipal.data} sourceError={municipal.error} voiceService={voice.service} probeVoice={voice.probe} onSupplyDate={supplyDate => setAssumptions(current => ({ ...current, supplyDate }))} onChange={updateInquiry} /></Suspense>} layoutTools={site?.ocean ? undefined : <><Suspense fallback={<p>{tr('loadingView', lang)}</p>}><FacilityEditor values={assumptions} onChange={changeFacility} lang={lang} result={result} /></Suspense><button className="button secondary" popoverTarget="brief-layout">{tr('editLayout',lang)}</button></>} site={site} result={result} assumptions={assumptions} lang={lang} loading={loading} stages={stages} boundaryEdited={boundaryEdited} drawing={mode !== 'none'} capturing={capturing} onRename={name => site && setSite({ ...site, name: text(name, name) })} onEvaluate={() => site && void runEvaluation(site)} onSample={() => chooseSample(SAMPLES[0])} onSave={save} onReport={() => void openReport()} onDraft={() => void openReport('draft')} onFlood={() => { setDrawerOpen(true); setLeftTab('layers'); setLayers(previous => ({ ...previous, flood: true })); map.current?.focus() }} onAssumptions={() => setModal('assumptions')} />}
     </div>
     <Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
     {modal === 'assumptions' && <AssumptionsEditor values={assumptions} result={result} onChange={setAssumptions} onClose={() => setModal(null)} lang={lang} />}
@@ -777,7 +813,7 @@ export default function App() {
     {modal === 'report' && site && result && <Report surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} />}
     {modal === 'answers' && <AnswerLog saved={saved} lang={lang} onClose={() => setModal(null)} />}
     </Suspense>
-    {modal === 'sources' && <Modal title={tr('dataSources', lang)} lang={lang} onClose={() => setModal(null)} className="sources-dialog"><div className="dialog-content"><p>{tr('evidenceLed', lang)}</p><LotSource lang={lang} /><p><a href={fillSource} target="_blank" rel="noreferrer">{text('国土数値情報 盛土規制区域データ（A56）','MLIT embankment regulation zones (A56)')[lang]}</a> · CC BY 4.0<br/>{fillBasis[lang]}</p><div className="source-links">{dataLinks.map(link => <a key={link.href} href={link.href} target="_blank" rel="noreferrer"><Icon name="report" />{tr(link.label, lang)}<Icon name="arrow" size={15} /></a>)}</div>
+    {modal === 'sources' && <Modal title={tr('dataSources', lang)} lang={lang} onClose={() => setModal(null)} className="sources-dialog"><div className="dialog-content"><p>{tr('evidenceLed', lang)}</p><LotSource lang={lang} /><p>{landBasis[lang]} · CC BY 4.0 · {okayamaNote[lang]}<br/>{landSources.map((url,i)=><a key={url} href={url}>{[landNames[5],landNames[11],landNames[14]][i][lang]} </a>)}</p><p><a href={planningSource}>{planningBasis[lang]}</a> · CC BY 4.0</p><p><a href={fillSource} target="_blank" rel="noreferrer">{text('国土数値情報 盛土規制区域データ（A56）','MLIT embankment regulation zones (A56)')[lang]}</a> · CC BY 4.0<br/>{fillBasis[lang]}</p><div className="source-links">{dataLinks.map(link => <a key={link.href} href={link.href} target="_blank" rel="noreferrer"><Icon name="report" />{tr(link.label, lang)}<Icon name="arrow" size={15} /></a>)}</div>
       {evidence && <div className="evidence-ledger">{Object.entries(evidence.hazards).map(([key, stats]) => <details key={key}><summary>{tr(key as 'flood' | 'surge' | 'tsunami' | 'debris' | 'steep' | 'landslip', lang)} · <span className="mono">{stats.known}/{stats.total}</span> · {tr(stats.state === 'ok' ? 'available' : stats.state === 'partial' ? 'partialData' : stats.state === 'outside' ? 'unpublished' : 'dataFailed', lang)}</summary>{stats.urls.map(url => <a key={url} href={url} target="_blank" rel="noreferrer">{url}</a>)}<p className="mono small">{stats.retrievedAt ? jstDate(stats.retrievedAt, lang) + ' JST' : text('未取得', 'Not retrieved')[lang]}</p></details>)}</div>}
       <p className="small muted">{tr('disclaimer', lang)}</p><details className="local-data-controls"><summary>{cloudAccount() ? text('アカウントの保存データ','Saved account data')[lang] : tr('localData', lang)}</summary><p>{cloudAccount() ? text('候補地、調査票、会話をこのアカウントのすべての端末から削除します。','This deletes saved sites, sheets and conversations across devices for this account.')[lang] : tr('clearDataWarning', lang)}</p>{confirmClear ? <button className="button secondary" onClick={() => {
         try { clearLocalSiteData(); setSaved([]); setConfirmClear(false); setNotice('dataCleared') }

@@ -1,3 +1,4 @@
+import { planningValue } from '../engine/planningData'
 import { projectRead, projectWrite } from '../backend/cloudStore'
 import { recordUsage } from '../backend/client'
 import { useEffect, useState } from 'react'
@@ -34,7 +35,7 @@ const notice = text(
   'This sheet reflects public information and office replies available on the survey date. Confirm requirements and complete procedures with the responsible authorities. Local ordinances and guidelines may require additional procedures.',
 )
 type Fields = { cells:Record<string,string>;date:string; number:string; author:string; recipient:string; notes:string; sources:string; checked:number[]}
-type Props = {pendingRows:number[];site:Site; result:Evaluation; rows:SurveyRow[]; lang:Lang; assumptions:Assumptions}
+type Props = {retry:()=>void;pendingRows:number[];site:Site; result:Evaluation; rows:SurveyRow[]; lang:Lang; assumptions:Assumptions}
 
 function readFields(key: string): Fields {
   const defaults: Fields = {cells:{},date:jstDate(new Date().toISOString()), number:'', author:'', recipient:'', notes:'', sources:'', checked:[]}
@@ -54,7 +55,7 @@ function readFields(key: string): Fields {
   return defaults
 }
 
-export default function SurveyForm({pendingRows,site, result, rows, lang, assumptions}: Props) {
+export default function SurveyForm({retry,pendingRows,site, result, rows, lang, assumptions}: Props) {
   const key = 'pika:survey:'+site.id
   const [fields,setFields] = useState(() => readFields(key))
   useEffect(() => {
@@ -80,6 +81,7 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
   const setCell = (key:string,value:string) => update({cells:{...fields.cells,[key]:value}})
   const yesNo = [t('有','Yes'),t('無','No')]
   const methods = [t('HP・公開地図','Website / public map'),t('窓口・電話','Office / phone'),t('現地','Site visit')]
+  const classification=result.planning?planningValue(result.planning,'classification',lang):''
   const options = [t('市街化区域','Urbanization area'),t('市街化調整区域','Urbanization control area'),t('非線引き区域','Undivided planning area'),t('準都市計画区域','Quasi-planning area'),t('都市計画区域外','Outside planning area')]
   const metrics = result.categories.flatMap(c => c.metrics)
   const method = t('HP・公開地図','Website / public map')
@@ -89,7 +91,7 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
       // Individual layers can have different retrieval dates and coverage.
       const breakdown = hazardGroups.map(({label,ids}) => {
         const found = metrics.filter(m => ids.includes(m.id) && m.knownFraction)
-        const value = found.map(m => (ids.length > 1 ? m.label[lang]+' ' : '')+m.value[lang]).join(' / ')
+        const value = found.map(m => (ids.length > 1 ? m.label[lang]+' ' : '')+(m.surveyValue ?? m.value)[lang]).join(' / ')
         const dates = [...new Set(found.flatMap(m => m.retrievedAt ? [jstDate(m.retrievedAt)] : []))]
         return ['',label[lang],'',value,'','',dates.join(' / '),found.length ? method : '','']
       })
@@ -135,14 +137,14 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
     if (paired[i]) {
       const pair = paired[i].map((_,n)=>fields.cells['property.'+i+'.'+n] ?? '')
       property[i][1] = pair.some(Boolean) ? pair.join(' ／ ') : ''
-    } else property[i][1] = i === 5 ? options[Number(value || -1)] || '' : value
+    } else property[i][1] = i === 5 ? options[Number(value || -1)] || classification : value
   }
   const procedure = procedureRows(rows,result)
   const fill = result.fill
   const verifyFill = fill && 'shares' in fill && (fill.metres !== undefined || ['both','partial','unspecified'].includes(fill.state))
-  const pending = rows.filter(r => !procedure.includes(r) && (r.status === 'ask' || r.status === 'partial' || r.no === 6 && r.status === 'estimate' && verifyFill))
+  const pending = rows.filter(r => !procedure.includes(r) && (r.status === 'estimate' && [1,9].includes(r.no) && /窓口|収録なし|不明|office|unavailable|unknown/i.test(r.value+' '+(r.no===1?classification:'')) || r.status === 'ask' || r.status === 'partial' || r.no === 6 && r.status === 'estimate' && verifyFill))
   const outstanding = pending.map(r => {
-    const reason = r.note || (r.no === 6 ? r.value : r.status === 'ask' ? t('窓口未確認','Awaiting office confirmation') : t('公開資料は一部のみ','Partial public coverage'))
+    const reason = r.note || (r.status==='estimate' && r.no===1 ? [r.value,classification].join(' / ') : r.status==='estimate' ? r.value : r.status === 'ask' ? t('窓口未確認','Awaiting office confirmation') : t('公開資料は一部のみ','Partial public coverage'))
     return '№'+r.no+' '+reason
   })
   const remarks = [
@@ -179,7 +181,7 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
     </label>)}</div>
     <h2>{titles[1]}</h2>
     <dl>{property.map(([k,v],i) => <div key={k}><dt>{k}</dt><dd>{[1,2,5].includes(i) ? <><span className="print-field">{v}</span>{i === 5
-      ? <select className="no-print" aria-label={k} value={fields.cells['property.5'] ?? ''} onChange={e=>setCell('property.5',e.target.value)}><option value=""></option>{options.map((o,n)=><option key={n} value={n}>{o}</option>)}</select>
+      ? <select className="no-print" aria-label={k} value={fields.cells['property.5'] ?? ''} onChange={e=>setCell('property.5',e.target.value)}><option value="">{classification}</option>{options.map((o,n)=><option key={n} value={n}>{o}</option>)}</select>
       : paired[i] ? <div className="property-pair no-print">{paired[i].map((label,n)=><label key={n}>{label}<input value={fields.cells['property.'+i+'.'+n] ?? ''} onChange={e=>setCell('property.'+i+'.'+n,e.target.value)}/></label>)}</div>
       : <input className="no-print" aria-label={k} value={v} onChange={e=>setCell('property.'+i,e.target.value)}/>}</> : v}</dd></div>)}</dl>
     <h2>{titles[2]}</h2>
@@ -200,7 +202,7 @@ export default function SurveyForm({pendingRows,site, result, rows, lang, assump
         })
         else if (j === 8) control = <textarea aria-label={label} rows={2} value={value} onChange={e=>setCell(key,e.target.value)}/>
         else if ([5,6].includes(j) || i >= body.length-2 && j > 0) control = <input aria-label={label} type={j === 6 ? 'date' : 'text'} value={value} onChange={e=>setCell(key,e.target.value)}/>
-        return <td key={j}>{control ? <><div className="no-print">{control}</div><span className="print-field">{value}</span></> : value}</td>
+        return <td key={j}>{control ? <><div className="no-print">{control}</div><span className="print-field">{value}</span></> : value}{j===3 && rows[Number(row[0])-1]?.status!=='answered' && (['1','9'].includes(row[0]) && result.planning?.state==='failed' || ['3','8'].includes(row[0]) && result.landUse?.state==='failed') && <button className="no-print" onClick={retry}>{t('再試行','Retry')}</button>}</td>
       })}</tr>)}</tbody>
     </table></div>
     <section className="sheet-end">

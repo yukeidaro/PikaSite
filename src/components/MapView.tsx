@@ -1,9 +1,12 @@
+import { BriefMap, ring } from './BriefMap'
+import { briefCallouts, voltageLegend, type Section } from './siteBrief'
+import { officialLayers, type OverlayId } from '../officialLayers'
 import { visiblePadding } from './mapFrame'
 import { text } from '../types'
 import { aerialFallbackTiles, unavailableHazardTiles } from '../data'
 import { fittingTarget, capacityNote } from '../engine/project'
 import { boundsOverlap, lotCredit, lotSourceUrl } from '../engine/lots'
-import { loadFill, loadLotCells } from '../data'
+import { loadLandUse,loadPlanning,loadFill, loadLotCells } from '../data'
 import { lotCaption } from './LotSource'
 import { candidateLines, straightLabel, routeNote, routeSummary } from '../engine/roadRoute'
 import { lazy, Suspense, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
@@ -23,7 +26,8 @@ import type { InquiryMapUpdate } from '../engine/inquiryMap'
 import { disciplineGeometry, disciplineFigures } from './discipline'
 
 import { RouteLegend } from './RouteCandidates'
-const SlopeLegend = lazy(() => import('./SlopeLayer'))
+import SlopeLegend from './SlopeLayer'
+import { displayTile } from '../tileProtocol'
 
 const mapLayers = [...DISPLAY_LAYERS, 'slope'] as const
 
@@ -34,9 +38,9 @@ function overviewPoints(evaluation?: Evaluation | null) {
 }
 
 export type DrawMode = 'none' | 'polygon' | 'rectangle' | 'edit' | 'block'
-export type Layers = { fillZones:boolean; lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
+export type Layers = { landUseZones:boolean;planningZones:boolean;fillZones:boolean; lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
 export type MapHandle = { capture: () => Promise<string | null>; center: () => Position; focus: (site?: Site) => void; flyTo: (location: Position) => void; retryTiles: () => void; resetJapan: () => void }
-type Props = {
+type Props = { displayTools:React.ReactNode;layoutTools:React.ReactNode;jump:(section:Section)=>void;onBrief:()=>void;
   fillPrefecture?:string;fillRetry:number
   lotsInView:boolean; onLotCoverage:(visible:boolean)=>void
   inquiryUpdate: InquiryMapUpdate | null
@@ -44,7 +48,7 @@ type Props = {
   view: string; onRegion: (region: string) => void; onSample: (sample: Sample) => void
   editingLayout: boolean; onMoveModule: (id: string, to: Position, preview: boolean) => void; terrain?: TerrainStats
   site: Site | null; vertices: Position[]; mode: DrawMode; power: PowerData | null; evaluation: Evaluation | null
-  lang: Lang; basemap: 'pale' | 'std' | 'seamlessphoto'; layers: Layers; assumptions: Assumptions; flood?: RasterStats; external: boolean
+  lang: Lang; basemap: 'pale' | 'std' | 'seamlessphoto'; layers: Layers; overlays: OverlayId[]; overlayOpacity: number; assumptions: Assumptions; flood?: RasterStats; external: boolean
   discipline: Discipline; setDiscipline: (value: Discipline) => void; onAerial: () => void
   onClick: (point: Position) => void; onMoveVertex: (index: number, position: Position) => void
   onCancel: () => void; onError: (message: 'tileError' | 'mapError' | 'dataFailed') => void
@@ -56,7 +60,6 @@ function installProtocol(onError: () => void) {
   if (installed) return
   installed = true
   maplibregl.addProtocol('sitecheck', async (request, controller) => {
-    const { displayTile } = await import('../tileProtocol')
     return displayTile(request.url, controller.signal, onError)
   })
 }
@@ -85,6 +88,14 @@ function frame(map: GLMap, site: Site, tilted: boolean, duration = 850, overview
     bearing: tilted ? -18 : 0, maxZoom,
   })
   if (camera) map.flyTo({ ...camera, pitch: tilted ? (width < 768 ? 32 : 58) : 0, padding: { left: 0, right: 0, top: 0, bottom: 0 }, duration: reducedMotion() ? 0 : duration })
+}
+function frameBrief(map: GLMap, site: Site) {
+  const bounds = new maplibregl.LngLatBounds()
+  for (const [lng,lat] of ring(site,4)) bounds.extend([lng,lat])
+  const padding = Math.min(32,map.getContainer().clientHeight*.1,map.getContainer().clientWidth*.1)
+  const camera = map.cameraForBounds(bounds,{padding,bearing:0,maxZoom:15})
+  const [lng,lat] = centroid(site.polygon).geometry.coordinates
+  if (camera) map.stop().jumpTo({...camera,center:[lng,lat],pitch:0})
 }
 function frameDiscipline(map: GLMap, site: Site, discipline: Exclude<Discipline, 'all' | 'power'>) {
   map.stop()
@@ -262,10 +273,11 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   const latest = useRef(props)
   latest.current = props
   const [mapBusy,setMapBusy] = useState(true)
-  const [dockOpen,setDockOpen] = useState(false)
+  const [briefSelected,setBrief] = useState(true)
   const [ready, setReady] = useState(false)
   const [hiddenCall, setHiddenCall] = useState<string | null>(null)
   const showInquiry = props.inquiryUpdate && (props.inquiryUpdate.live || hiddenCall !== props.inquiryUpdate.callId)
+  const brief = briefSelected && !!props.site && props.view === 'site' && props.mode === 'none' && !showInquiry && props.basemap === 'pale'
   const [hazardMissing, setHazardMissing] = useState(false)
   const [fallback, setFallback] = useState(false)
   const [tilted, setTilted] = useState(false)
@@ -331,6 +343,11 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
         map.addLayer({ id: layer, type: 'raster', source: layer, layout: { visibility: layer === 'pale' ? 'visible' : 'none' }, paint: { 'raster-opacity': basemap ? 1 : .6, 'raster-fade-duration': 0 } })
       }
       for (const id of ['lots', 'assets', 'asset-points', 'site', 'setback', 'draft', 'along-road', 'connection', 'connection-endpoints', 'layout', 'separation', 'water', 'water-edge', 'samples', 'discipline-objects', 'discipline-lines', 'context-assets', 'unused']) map.addSource(id, { type: 'geojson', data: EMPTY })
+      for (const {id, minzoom, maxzoom} of officialLayers) {
+        map.addSource(id, {type: 'raster', tiles: [`sitecheck://${id}/{z}/{x}/{y}`], tileSize: 256, minzoom, maxzoom})
+        map.addLayer({id, type: 'raster', source: id, layout: {visibility: 'none'},
+          paint: {'raster-opacity': .6, 'raster-resampling': 'nearest', 'raster-fade-duration': 0}})
+      }
       map.addLayer({ id: 'lot-fill', type: 'fill', source: 'lots', paint: { 'fill-color': '#e6a638', 'fill-opacity': .10 } })
       map.addLayer({ id: 'lot-outline', type: 'line', source: 'lots', paint: { 'line-color': '#916015', 'line-width': 1 } })
       map.addLayer({ id: 'lot-label', type: 'symbol', source: 'lots', minzoom: 16, layout: { 'text-field': ['get', 'b'], 'text-font': ['sans-serif'], 'text-size': 11 }, paint: { 'text-color': '#523500', 'text-halo-color': '#ffffff', 'text-halo-width': 1 } })
@@ -338,6 +355,12 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addLayer({ id: 'sample-outline', type: 'line', source: 'samples', paint: { 'line-color': '#19584f', 'line-width': 2 } })
       map.addLayer({ id: 'substation-area', type: 'fill', source: 'assets', filter: ['all', ['==', ['get', 'power'], 'substation'], ['==', ['geometry-type'], 'Polygon']], paint: { 'fill-color': '#c08e3c', 'fill-opacity': .23 } })
       map.addLayer({ id: 'power-lines', type: 'line', source: 'assets', filter: ['all', ['in', ['get', 'power'], ['literal', ['line', 'minor_line']]], ['==', ['geometry-type'], 'LineString']], paint: { 'line-color': ['case', ['>=', ['get', '_voltage'], 154000], '#9b5b98', ['>=', ['get', '_voltage'], 66000], '#ac7121', ['>', ['get', '_voltage'], 0], '#718a8d', '#9ca5ac'], 'line-width': 2.2, 'line-opacity': .85 } })
+      map.addSource('planning',{type:'geojson',data:EMPTY})
+      map.addLayer({id:'planning-zones',source:'planning',type:'fill',filter:['==','t','youto'],paint:{'fill-color':['match',['get','YoutoCode'],[1,2,3,4,8],'#72ac67',[5,6,7],'#ddd273',[9,10],'#e47990',[11,12,13],'#8196ce','#aaa'],'fill-opacity':0.45}},'lot-fill')
+      map.addLayer({id:'planning-outline',source:'planning',type:'line',filter:['==','t','tokei'],paint:{'line-color':'#53565a','line-dasharray':[4,3]}},'lot-fill')
+      map.addSource('land-use',{type:'geojson',data:EMPTY})
+      for (const id of [5,6]) map.addLayer({id:'land-use-'+id,source:'land-use',type:'fill',filter:['==','l',id],paint:{'fill-color':id===5?'#cbe4a8':'#76aa49','fill-opacity':id===5?.22:.42}},'lot-fill')
+      map.addLayer({id:'land-use-parks',source:'land-use',type:'line',filter:['>=','l',11],paint:{'line-color':['case',['<',['get','l'],14],'#157c79','#845e98'],'line-width':2}},'lot-fill')
       map.addSource('fill-zones',{type:'geojson',data:EMPTY})
       map.addLayer({id:'fill-zones',source:'fill-zones',type:'fill',filter:['in','k','1','2'],paint:{'fill-color':['match',['get','k'],'1','#0072b2','#e69f00'],'fill-opacity':0.36}},'lot-fill')
       map.addSource('gsiLines', GSI_POWER_SOURCE)
@@ -361,6 +384,9 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addLayer({ id: 'separation-outline', type: 'line', source: 'separation', paint: { 'line-color': '#b76d24', 'line-width': 2, 'line-dasharray': [2, 2] } })
       map.addLayer({ id: 'water-volume', type: 'fill-extrusion', source: 'water', paint: { 'fill-extrusion-color': '#087eee', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-opacity': .55 } })
       map.addLayer({ id: 'water-top-edge', type: 'fill-extrusion', source: 'water-edge', paint: { 'fill-extrusion-color': '#075eb2', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['max', 0, ['-', ['get', 'height'], .15]], 'fill-extrusion-opacity': 1 } })
+      map.addLayer({id:'brief-fill',type:'fill',source:'site',paint:{'fill-color':'#ffd66a','fill-opacity':.35}})
+      map.addLayer({id:'brief-halo',type:'line',source:'site',paint:{'line-color':'#fff3cf','line-width':6,'line-blur':1}})
+      map.addLayer({id:'brief-outline',type:'line',source:'site',paint:{'line-color':'#76500e','line-width':2.5}})
       frameJapan(map, 0)
       setReady(true)
     })
@@ -423,6 +449,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.easeTo({ bearing: map.getBearing() + event.deltaX * .15, pitch: Math.max(0, Math.min(75, map.getPitch() - event.deltaY * .1)), duration: reducedMotion() ? 0 : 80 })
     }
     map.getCanvas().addEventListener('wheel', onWheel, { capture: true, passive: false })
+    map.on('pitchstart', event => { if (event.originalEvent) setBrief(false) })
     map.on('dragstart', () => setAutoRotate(false))
     return () => { map.getCanvas().removeEventListener('keydown', onKey); map.getCanvas().removeEventListener('wheel', onWheel, true); map.remove(); mapRef.current = null }
   }, [])
@@ -438,33 +465,53 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addControl(navigation.current, 'bottom-right')
     }
     if (attribution.current) map.removeControl(attribution.current)
-    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.fillZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
+    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.landUseZones || props.layers.fillZones || props.layers.planningZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
     map.addControl(attribution.current, 'bottom-right')
     for (const [selector, key] of [['.maplibregl-ctrl-zoom-in', 'zoomIn'], ['.maplibregl-ctrl-zoom-out', 'zoomOut'], ['.maplibregl-ctrl-compass', 'resetBearing'], ['.maplibregl-ctrl-attrib-button', 'attribution']] as const) {
       const control = container.current?.querySelector(selector)
       control?.setAttribute('title', tr(key, props.lang)); control?.setAttribute('aria-label', tr(key, props.lang))
     }
     map.getCanvas().setAttribute('aria-label', tr('mapLabel', props.lang))
-  }, [ready, props.lang, props.basemap, props.layers.gsiLines, props.layers.lots, props.layers.fillZones, props.external])
+  }, [ready, props.lang, props.basemap, props.layers.gsiLines, props.layers.lots, props.layers.landUseZones, props.layers.fillZones, props.layers.planningZones, props.external])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map || props.basemap === 'seamlessphoto') return
     if (props.view === 'site' && props.site) {
-      frame(map, props.site, false, 850, undefined, 15)
+      if (brief) frameBrief(map,props.site)
+      else frame(map, props.site, false, 850, undefined, 15)
     }
     setOverview(false)
   }, [ready, props.basemap])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map) return
-    for (const id of ['pale', 'std', 'seamlessphoto']) map.setLayoutProperty(id, 'visibility', props.basemap === id ? 'visible' : 'none')
-    map.setLayoutProperty('survey-roads', 'visibility', props.view === 'site' && props.external ? 'visible' : 'none')
-    map.setLayoutProperty('slope', 'visibility', props.layers.slope ? 'visible' : 'none')
-    map.setLayoutProperty('gsiLines', 'visibility', props.layers.gsiLines && props.external ? 'visible' : 'none')
-    for (const key of ['flood', 'surge', 'tsunami'] as const) map.setLayoutProperty(key, 'visibility', props.layers[key] ? 'visible' : 'none')
-    for (const id of HAZARD_KEYS.filter(key => !['flood', 'surge', 'tsunami'].includes(key))) map.setLayoutProperty(id, 'visibility', props.layers.landslide ? 'visible' : 'none')
-    for (const [layer, visible] of [['power-lines', props.layers.lines], ['substation-points', props.layers.substations], ['substation-area', props.layers.substations], ['dc-points', props.layers.dc]] as const) map.setLayoutProperty(layer, 'visibility', visible && props.view !== 'japan' ? 'visible' : 'none')
-  }, [ready, props.basemap, props.layers, props.view, props.external])
+    const normal = new Map<string, boolean>([
+      ['pale', props.basemap === 'pale'], ['std', props.basemap === 'std'], ['seamlessphoto', props.basemap === 'seamlessphoto'],
+      ['survey-roads', props.view === 'site' && props.external], ['slope', props.layers.slope],
+      ['gsiLines', props.layers.gsiLines && props.external], ['power-lines', props.layers.lines && props.view !== 'japan'],
+      ['substation-points', props.layers.substations && props.view !== 'japan'], ['substation-area', props.layers.substations && props.view !== 'japan'],
+      ['dc-points', props.layers.dc && props.view !== 'japan'], ['water-volume', waterVisible], ['water-top-edge', waterVisible],
+    ])
+    for (const id of HAZARD_KEYS) normal.set(id, id === 'flood' || id === 'surge' || id === 'tsunami' ? props.layers[id] : props.layers.landslide)
+    for (const {id} of officialLayers) {
+      normal.set(id, props.external && props.overlays.includes(id))
+      map.setPaintProperty(id, 'raster-opacity', props.overlayOpacity)
+    }
+    const briefLayers = new Set(['pale','flood','power-lines','substation-points','brief-fill','brief-halo','brief-outline'])
+    for (const id of map.getLayersOrder()) {
+      if (id === 'background') continue
+      const visible = brief ? briefLayers.has(id) : normal.get(id) ?? !id.startsWith('brief-')
+      map.setLayoutProperty(id,'visibility',visible ? 'visible' : 'none')
+    }
+    map.setPaintProperty('pale','raster-opacity',brief ? .6 : 1)
+    map.setPaintProperty('pale','raster-saturation',brief ? -.7 : 0)
+    map.setPaintProperty('pale','raster-contrast',brief ? -.12 : 0)
+    map.setPaintProperty('flood','raster-opacity',brief ? .32 : .6)
+    map.setPaintProperty('power-lines','line-width',brief ? ['step',['get','_voltage'],1.5,154000,2,275000,2.5] : props.discipline === 'power' ? 4 : 2.2)
+    map.setPaintProperty('substation-points','circle-radius',brief ? ['case',['==',['get','assetId'],props.evaluation?.nearestSupply?.id ?? '__none__'],6,3] : 5)
+    map.setPaintProperty('substation-points','circle-color',brief ? '#fff3cf' : '#a9742f')
+    map.setPaintProperty('substation-points','circle-stroke-color',brief ? '#76500e' : '#fff')
+  }, [ready, brief, waterVisible, props.basemap, props.layers, props.view, props.external, props.overlays, props.overlayOpacity,props.discipline,props.evaluation?.nearestSupply?.id])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map) return
@@ -479,7 +526,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     setData(map, 'assets', { type: 'FeatureCollection', features: assets.filter(f => f.properties.power).map(f => ({ ...f, properties: { ...f.properties, _voltage: parseVoltage(f.properties.voltage) ?? 0 } })) })
     setData(map, 'asset-points', { type: 'FeatureCollection', features: assets.flatMap(asset => {
       const kind = asset.properties.power === 'substation' ? 'substation' : ['telecom', 'building', 'man_made', 'industrial'].some(key => asset.properties[key] === 'data_center') ? isExistingDc(asset, props.evaluation?.evaluatedAt ?? new Date().toISOString()) ? 'dc' : 'dc-uncommissioned' : null
-      return kind ? [{ ...pointOnFeature(asset), properties: { kind } }] : []
+      return kind ? [{ ...pointOnFeature(asset), properties: { kind, assetId:String(asset.id ?? asset.properties.id ?? '') } }] : []
     }) })
   }, [ready, props.power])
   useEffect(()=>{
@@ -492,6 +539,27 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     }).catch(()=>{if (active) latest.current.onError('dataFailed')})
     return ()=>{active=false}
   },[ready,props.fillPrefecture,props.layers.fillZones,props.fillRetry])
+  useEffect(()=>{
+    const source = ready && mapRef.current?.getSource<GeoJSONSource>('land-use')
+    if (!source) return
+    let active = true
+    source.setData(EMPTY)
+    if (props.layers.landUseZones && props.fillPrefecture) void loadLandUse(props.fillPrefecture).then(data=>{
+      if (active && data) source.setData(data)
+    }).catch(()=>{if (active) latest.current.onError('dataFailed')})
+    return ()=>{active=false}
+  },[ready,props.fillPrefecture,props.layers.landUseZones,props.fillRetry])
+  const planningCode=props.site?.municipalityCode
+  useEffect(()=>{
+    const source=ready && mapRef.current?.getSource<GeoJSONSource>('planning')
+    if (!source) return
+    let active=true
+    source.setData(EMPTY)
+    if (props.layers.planningZones && planningCode) void loadPlanning(planningCode).then(data=>{
+      if (active && data) source.setData(data.file)
+    }).catch(()=>{if (active) latest.current.onError('dataFailed')})
+    return ()=>{active=false}
+  },[ready,planningCode,props.layers.planningZones,props.fillRetry])
   const hasEvaluation = !!props.evaluation
   useEffect(() => {
     if (ready && hasEvaluation && mapRef.current && !mapRef.current.loaded()) setMapBusy(true)
@@ -512,8 +580,9 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       if (latest.current.view === 'japan') frameJapan(map, 0)
       else if (props.site && latest.current.mode === 'none') {
         const photo = latest.current.basemap === 'seamlessphoto'
-        if (photo && props.discipline !== 'all' && props.discipline !== 'power') frameDiscipline(map, props.site, props.discipline)
-        else frame(map, props.site, photo && map.getPitch() > 1, 0, overview ? overviewPoints(props.evaluation) : undefined, photo ? 18.5 : 15)
+        if (brief) frameBrief(map,props.site)
+        else if (photo && props.discipline !== 'all' && props.discipline !== 'power') frameDiscipline(map, props.site, props.discipline)
+        else frame(map, props.site, !brief && photo && map.getPitch() > 1, 0, overview ? overviewPoints(props.evaluation) : undefined, photo ? 18.5 : 15)
       }
     }
     const observer = new ResizeObserver(refit)
@@ -522,11 +591,11 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     observer.observe(container.current)
     window.visualViewport?.addEventListener('resize',refit)
     return () => { observer.disconnect(); window.visualViewport?.removeEventListener('resize',refit) }
-  }, [ready, props.site, props.evaluation, props.discipline, overview, tilted])
+  }, [ready, props.site, props.evaluation, props.discipline, overview, tilted,brief])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map || props.mode !== 'none') return
-    setInspection(null); setOverview(false)
+    setBrief(true); setInspection(null); setOverview(false)
     setAutoRotate(false)
     setMapBusy(true)
     if (props.view === 'japan') frameJapan(map)
@@ -635,7 +704,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map) return
-    const drawing = props.mode !== 'none'
+    const drawing = brief || props.mode !== 'none'
     setData(map, 'layout', !drawing && props.evaluation ? campus(props.evaluation, props.assumptions) : EMPTY)
     setData(map, 'separation', !drawing && props.evaluation ? separationBands(props.evaluation.fit.features, props.assumptions, props.site?.polygon) : EMPTY)
     const nearest = !drawing ? props.evaluation?.nearestSupply : null
@@ -656,7 +725,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     const markers: maplibregl.Marker[] = []
     const endpoints = candidates.map(r => ({ point: r.straight[1], name: r.label?.[props.lang], tap: r.kind === 'tap' }))
     if (landing && nearest) endpoints.push({ point: nearest.coordinates, name: nearest.name, tap: false })
-    if (overview) for (const endpoint of endpoints) {
+    if (!brief && overview) for (const endpoint of endpoints) {
       const element = document.createElement('div')
       element.className = 'supply-endpoint'
       element.dataset.testid = endpoint.tap ? 'tap-endpoint' : 'supply-endpoint'
@@ -664,7 +733,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       markers.push(new maplibregl.Marker({ element, anchor: endpoint.tap ? 'bottom' : 'top', offset: [0, endpoint.tap ? -10 : 10] }).setLngLat([endpoint.point[0], endpoint.point[1]]).addTo(map))
     }
     const labels: { element: HTMLButtonElement; priority: number; polygon: Position[] }[] = []
-    if (props.evaluation && props.mode === 'none') for (const f of props.evaluation.fit.features.features.filter(f => f.properties.role !== 'road' && !(props.evaluation?.ocean && !['pod-1'].includes(f.properties.id)))) {
+    if (!brief && props.evaluation && props.mode === 'none') for (const f of props.evaluation.fit.features.features.filter(f => f.properties.role !== 'road' && !(props.evaluation?.ocean && !['pod-1'].includes(f.properties.id)))) {
       const element = document.createElement('button')
       element.className = `module-label ${props.discipline !== 'all' && props.discipline !== f.properties.discipline ? 'dimmed' : ''}`
       element.textContent = moduleText(f.properties, props.evaluation, props.lang, props.discipline !== 'building' && props.discipline !== 'cooling', props.discipline, props.assumptions)
@@ -697,7 +766,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     map.on('render', placeLabels)
     placeLabels()
     let animation = 0
-    if (props.evaluation && !reducedMotion()) {
+    if (!brief && props.evaluation && !reducedMotion()) {
       const started = performance.now()
       const rise = (now: number) => {
         const progress = Math.min(1, (now - started) / 850)
@@ -707,11 +776,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       animation = requestAnimationFrame(rise)
     } else for (const id of ['layout', 'layout-muted']) map.setPaintProperty(id, 'fill-extrusion-height', ['get', 'height'])
     return () => { map.off('render', placeLabels); cancelAnimationFrame(animation); markers.forEach(marker => marker.remove()) }
-  }, [ready, props.evaluation, props.site, props.assumptions, props.lang, props.flood, props.discipline, props.mode, overview, waterVisible, props.editingLayout])
-  useEffect(() => {
-    if (!ready) return
-    for (const id of ['water-volume', 'water-top-edge']) mapRef.current?.setLayoutProperty(id, 'visibility', waterVisible ? 'visible' : 'none')
-  }, [ready, waterVisible])
+  }, [ready, props.evaluation, props.site, props.assumptions, props.lang, props.flood, props.discipline, props.mode, overview, waterVisible, props.editingLayout,brief])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map) return
@@ -724,7 +789,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map) return
-    if (!props.site || !props.evaluation || props.mode !== 'none') {
+    if (brief || !props.site || !props.evaluation || props.mode !== 'none') {
       for (const source of ['discipline-objects', 'discipline-lines', 'context-assets', 'unused']) setData(map, source, EMPTY)
       return
     }
@@ -741,7 +806,6 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     const projectedCampus = props.evaluation.fit.features.features.flatMap(f => f.geometry.coordinates[0].map(p => map.project([p[0], p[1]])))
     container.current?.setAttribute('data-campus-width', String(projectedCampus.length ? (Math.max(...projectedCampus.map(p => p.x)) - Math.min(...projectedCampus.map(p => p.x))) / map.getContainer().clientWidth : 0))
     map.setPaintProperty('layout-muted', 'fill-extrusion-opacity', ['civil', 'access'].includes(props.discipline) ? .05 : .18)
-    map.setPaintProperty('power-lines', 'line-width', props.discipline === 'power' ? 4 : 2.2)
     if (props.discipline !== 'all') {
       const campus = props.evaluation.fit.features.features
       map.setFilter('layout', props.discipline === 'cooling' ? ['in', ['get', 'role'], ['literal', ['hall', 'cooling']]] : props.discipline === 'civil' ? ['==', ['get', 'id'], '__none__'] : props.discipline === 'access' ? ['==', ['get', 'role'], 'road'] : ['==', ['get', 'discipline'], props.discipline])
@@ -754,12 +818,12 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       else map.setPaintProperty('layout', 'fill-extrusion-color', ['get', 'color'])
       if (!campus.length) setAutoRotate(false)
     } else map.setPaintProperty('layout', 'fill-extrusion-color', ['get', 'color'])
-  }, [ready, props.evaluation, props.discipline, props.site, props.assumptions, props.terrain, props.power, props.mode])
+  }, [ready, props.evaluation, props.discipline, props.site, props.assumptions, props.terrain, props.power, props.mode,brief])
   useEffect(() => {
     const map = mapRef.current
     const changed = previousDiscipline.current !== props.discipline
     previousDiscipline.current = props.discipline
-    if (!ready || !map || !props.site || !props.evaluation || props.mode !== 'none') return
+    if (!ready || !map || brief || !props.site || !props.evaluation || props.mode !== 'none') return
     if (props.discipline === 'power') {
       frame(map, props.site, true, 1000, overviewPoints(props.evaluation))
       setOverview(true)
@@ -785,7 +849,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   }, [ready, autoRotate])
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !ready || !props.layers.lots) return
+    if (!map || !ready || brief || !props.layers.lots) return
     let sequence = 0
     const update = () => {
       const id = ++sequence
@@ -815,33 +879,51 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.off('moveend', update)
       if (mapRef.current === map) setData(map, 'lots', EMPTY)
     }
-  }, [ready, props.layers.lots])
+  }, [ready, brief, props.layers.lots])
+  useEffect(()=>{
+    const map=mapRef.current
+    if (!ready || !map) return
+    if (brief && props.site)
+      frameBrief(map,props.site)
+  },[ready,brief,props.site])
+  const voltageKey = voltageLegend(props.lang)
   const editingSummary = props.editingLayout && props.discipline === 'all'
   const disciplineCard = props.mode === 'none' && props.evaluation && !props.evaluation.ocean && <details className={`discipline-card ${editingSummary ? 'layout-editing-card' : ''}`} data-testid={`discipline-card-${props.discipline}`}><summary>{DISCIPLINES[props.discipline][props.lang]}</summary><section className="chip-popup"><p>{fittingTarget(props.evaluation,props.assumptions,props.lang)}</p>{disciplineFigures(props.discipline, props.evaluation, props.assumptions, props.terrain, props.lang).map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</section></details>
   return <section className={`map-stage ${showInquiry ? 'has-inquiry-update' : ''}`} aria-label={tr('mapLabel', props.lang)}>
     <div className="map-command-row">
-    {props.site && <div className="map-view-tools">
+    {props.site && <><button className="map-tool" popoverTarget="brief-display">{text('表示','Display')[props.lang]}</button>
+    <div className="brief-menu" popover="auto" id="brief-display">{props.displayTools}<button className="map-tool" onClick={()=>{setBrief(false);props.onAerial()}}>{tr('aerialView', props.lang)}</button>{brief && disciplineCard}<div className="map-view-tools">
       {props.inquiryUpdate && !showInquiry && <button className="map-tool icon-button" title={props.lang === 'ja' ? '通話による地図の更新' : 'Call update on map'} aria-label={props.lang === 'ja' ? '通話による地図の更新' : 'Call update on map'} onClick={() => setHiddenCall(null)}><Icon name="phone" size={16} /></button>}
-      <button className="map-tool" aria-label={tr(tilted ? 'switch2d' : 'switch3d', props.lang)} onClick={() => { if (mapRef.current && props.site) { if (mapRef.current.getPitch() <= 1) props.onAerial(); frame(mapRef.current, props.site, mapRef.current.getPitch() <= 1) } }}><Icon name="cube" />{tilted ? '2D' : '3D'}</button>
-      <button className="map-tool icon-button" title={tr('focus', props.lang)} aria-label={tr('focus', props.lang)} onClick={() => { if (mapRef.current && props.site) { frame(mapRef.current, props.site, tilted, 850, undefined, props.basemap === 'seamlessphoto' ? 18.5 : 15); setOverview(false) } }}><Icon name="focus" /></button>
-    </div>}
+      <button className="map-tool" aria-label={tr(tilted ? 'switch2d' : 'switch3d', props.lang)} onClick={() => { if (mapRef.current && props.site) { setBrief(false); if (mapRef.current.getPitch() <= 1) props.onAerial(); frame(mapRef.current, props.site, mapRef.current.getPitch() <= 1) } }}><Icon name="cube" />{tilted ? '2D' : '3D'}</button>
+      <button className="map-tool icon-button" title={tr('focus', props.lang)} aria-label={tr('focus', props.lang)} onClick={() => { if (mapRef.current && props.site) { setBrief(false); frame(mapRef.current, props.site, tilted, 850, undefined, props.basemap === 'seamlessphoto' ? 18.5 : 15); setOverview(false) } }}><Icon name="focus" /></button>
+    </div>
       {props.mode === 'none' && props.evaluation && <>
-      <div className="camera-controls"><button className={!overview ? 'selected' : ''} onClick={() => { props.onAerial(); if (mapRef.current && props.site) frame(mapRef.current, props.site, true); setOverview(false) }}>{tr('siteView', props.lang)}</button><button className={overview ? 'selected' : ''} onClick={() => { if (mapRef.current && props.site) frame(mapRef.current, props.site, false, 850, overviewPoints(props.evaluation)); setOverview(true) }}>{tr('overview', props.lang)}</button><button onClick={props.onAerial}>{tr('aerialView', props.lang)}</button></div>
+
       {props.evaluation.fit.features.features.length > 0 && <div className="orbit-controls" aria-label={tr('resetView', props.lang)}>
         {(['rotateLeft', 'rotateRight', 'tiltUp', 'tiltDown'] as const).map((key, i) => <button key={key} className="icon-button" title={tr(key, props.lang)} aria-label={tr(key, props.lang)} onClick={() => {
           const map = mapRef.current
           if (!map) return
           setAutoRotate(false)
+          setBrief(false)
           map.easeTo({ bearing: map.getBearing() + (i === 0 ? -45 : i === 1 ? 45 : 0), pitch: Math.max(0, Math.min(75, map.getPitch() + (i === 2 ? 10 : i === 3 ? -10 : 0))), duration: reducedMotion() ? 0 : 600 })
         }}><Icon name={key} size={16} /></button>)}
-        <button className="icon-button" title={tr('resetView', props.lang)} aria-label={tr('resetView', props.lang)} onClick={() => { setAutoRotate(false); if (mapRef.current && props.site) frame(mapRef.current, props.site, true); setOverview(false) }}><Icon name="resetView" size={16} /></button>
-        <button className="icon-button" title={tr('autoRotate', props.lang)} aria-label={tr('autoRotate', props.lang)} aria-pressed={autoRotate} disabled={reducedMotion()} onClick={() => setAutoRotate(value => !value)}><Icon name="autoRotate" size={16} /></button>
+        <button className="icon-button" title={tr('resetView', props.lang)} aria-label={tr('resetView', props.lang)} onClick={() => { setBrief(false);setAutoRotate(false); if (mapRef.current && props.site) frame(mapRef.current, props.site, true); setOverview(false) }}><Icon name="resetView" size={16} /></button>
+        <button className="icon-button" title={tr('autoRotate', props.lang)} aria-label={tr('autoRotate', props.lang)} aria-pressed={autoRotate} disabled={reducedMotion()} onClick={() => {setBrief(false);setAutoRotate(value => !value)}}><Icon name="autoRotate" size={16} /></button>
         <Tip label={tr('cameraHelp', props.lang)} placement="end">{tr('orbitHint', props.lang)}</Tip>
       </div>}
       </>}
+    {props.mode === 'none' && props.evaluation && !props.evaluation.ocean && <>
+      {props.evaluation.fit.features.features.length > 0 ? <div><div className="discipline-buttons">{(Object.keys(DISCIPLINES) as Discipline[]).map(key => <button key={key} className={props.discipline === key ? 'selected' : ''} aria-pressed={props.discipline === key} onClick={() => {setBrief(false);props.setDiscipline(key)}}><Icon name={key} size={17} />{DISCIPLINES[key][props.lang]}</button>)}</div>
+        <div className={`discipline-legend legend-${props.discipline}`} data-testid={`discipline-legend-${props.discipline}`}><span>{tr(`${props.discipline}Scene`, props.lang)}</span>{props.discipline === 'power' && <Tip label={straightLabel[props.lang]} placement="up end">{routeNote[props.lang]}</Tip>}{props.discipline === 'power' && <span className="brief-key">{voltageKey.map(([color,label])=><span key={label}><i style={{background:color}}/>{label}</span>)}</span>}{props.discipline === 'civil' && <span>{tr('unusedCorners', props.lang)}</span>}
+          {['civil', 'access', 'cooling'].includes(props.discipline) && <Tip label={tr('moreInfo', props.lang)} placement="up end">{props.discipline === 'civil' ? tr('civilHint', props.lang) : props.discipline === 'access' ? props.evaluation.fit.accessWarning?.[props.lang] ?? tr('accessHint', props.lang) : tr('coolingUnknown', props.lang)}</Tip>}</div>
+      </div> : <div className="discipline-dock no-layout" role="status">{tr('noLayout', props.lang)}</div>}
+    </>}</div>
+    {props.evaluation && !props.evaluation.ocean && <><button className="map-tool" popoverTarget="brief-layout">{text('配置','Layout')[props.lang]}</button><div id="brief-layout" onToggle={e=>{if(e.newState==='open' && mapRef.current && props.site){setBrief(false);props.onAerial();frame(mapRef.current,props.site,true)}}} className="brief-menu" popover="auto">{props.layoutTools}</div></>}
+    {props.mode==='none' && props.evaluation && <div className="camera-controls"><button aria-pressed={brief} className={brief?'selected':''} onClick={()=>{props.onBrief();setBrief(true);setOverview(false);setAutoRotate(false);if(brief && mapRef.current && props.site)frameBrief(mapRef.current,props.site)}}>{text('概要','Site brief')[props.lang]}</button><button className={!brief && !overview ? 'selected' : ''} onClick={() => { setBrief(false); props.onAerial(); if (mapRef.current && props.site) frame(mapRef.current, props.site, true); setOverview(false) }}>{tr('siteView', props.lang)}</button><button className={!brief && overview ? 'selected' : ''} onClick={() => { setBrief(false); if (mapRef.current && props.site) frame(mapRef.current, props.site, false, 850, overviewPoints(props.evaluation)); setOverview(true) }}>{tr('overview', props.lang)}</button></div>}</>}
     </div>
     <div className="map-viewport">
     <div ref={container} className={`map-canvas ${overview ? 'overview' : ''} ${tilted ? '' : 'flat'}`} data-testid="map" />
+    {ready && mapRef.current && brief && props.site && <BriefMap map={mapRef.current} site={props.site} items={props.evaluation ? briefCallouts(props.evaluation,props.lang,props.flood) : []} jump={props.jump}/>}
     {mapBusy && !mapFailed && <span role="status" className="map-loading">{text("地図を読み込み中…","Loading map…")[props.lang]}</span>}
     {mapFailed && <div className="map-failed"><Icon name="hazards" size={32} /><p>{tr('mapError', props.lang)}</p></div>}
     {ready && mapRef.current && props.site && props.inquiryUpdate && showInquiry && <Suspense fallback={null}><InquiryMapUpdates key={`${props.site.id}:${props.inquiryUpdate.callId}`} map={mapRef.current} site={props.site} update={props.inquiryUpdate} lang={props.lang} onHide={() => setHiddenCall(props.inquiryUpdate!.callId)} /></Suspense>}
@@ -859,29 +941,30 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     {capacityNote(props.evaluation, props.lang) && <p className="capacity-note">{capacityNote(props.evaluation, props.lang)}</p>}
     {fallback && props.basemap === 'seamlessphoto' && <span className="aerial-fallback">{aerialNote[props.lang]}</span>}
       {props.mode === 'none' && props.evaluation && <>
-        {waterVisible && props.flood && (props.flood.maxLower ?? 0) > 0 && <span data-testid="water-volume">{props.flood.maxLower}–{props.flood.maxUpper ?? '∞'} m · {tr('waterVolume',props.lang)}</span>}
+        {!brief && waterVisible && props.flood && (props.flood.maxLower ?? 0) > 0 && <span data-testid="water-volume">{props.flood.maxLower}–{props.flood.maxUpper ?? '∞'} m · {tr('waterVolume',props.lang)}</span>}
       {overview && !props.evaluation.ocean && <div className="connection-caption mono">{straightLabel[props.lang]} · {routeSummary(props.evaluation.gridEstimate, props.lang)}</div>}
       {overview && props.evaluation.ocean && props.evaluation.nearestSupply && <div className="connection-caption mono">{props.evaluation.nearestSupply.km.toFixed(2)} km · {props.evaluation.nearestSupply.voltage ? `${props.evaluation.nearestSupply.voltage / 1000} kV` : tr('voltageUnknown', props.lang)} · {tr('candidateOnly', props.lang)}</div>}
       </>}
     </div>
     <div className="map-bottom-stack">
-    {disciplineCard}
-    {props.mode === "none" && (props.evaluation || props.layers.lots || props.layers.slope || props.layers.flood || props.layers.surge || props.layers.tsunami || props.layers.landslide) && <details className="map-legends"><summary>{text("凡例","Legend")[props.lang]}</summary><div className="map-layer-notes chip-popup">
-      {props.layers.lots && <div className="overlay-coverage-note">{lotCaption(props.site,props.lotsInView)[props.lang]}</div>}
-      {ready && props.layers.slope && mapRef.current && <Suspense fallback={null}><SlopeLegend map={mapRef.current} lang={props.lang} terrain={props.terrain} /></Suspense>}
+    {!brief && disciplineCard}
+    {props.mode === "none" && (props.evaluation || props.layers.lots || props.layers.slope || props.layers.flood || props.layers.surge || props.layers.tsunami || props.layers.landslide) && <details className="map-legends" key={String(brief)} ><summary>{text("凡例","Legend")[props.lang]}</summary><div className="map-layer-notes chip-popup">
+      {brief && <div className="brief-key">{[
+        ...voltageKey,
+        ['#ffd66a',text('敷地','Parcel')[props.lang]],
+        ['#76500e',text('変電所（大は最寄り）','Substation (larger = nearest)')[props.lang]],
+        ['#60594d','1 / 2 / 4 km'],
+        ['#ffc0bc',text('洪水','Flood')[props.lang]]
+      ].map(([color,label])=><span key={label}><i style={{background:color}}/>{label}</span>)}</div>}
+      {!brief && <>{props.layers.lots && <div className="overlay-coverage-note">{lotCaption(props.site,props.lotsInView)[props.lang]}</div>}
+      {ready && props.layers.slope && mapRef.current && <SlopeLegend map={mapRef.current} lang={props.lang} terrain={props.terrain} />}
       {(overview || props.discipline === 'power') && !props.evaluation?.ocean && <RouteLegend lang={props.lang} />}
       {props.basemap !== 'seamlessphoto' && props.site && <button className="cartographic-note" aria-label={tr(detailLimit ? 'maxDetailReached' : 'cartographicZoom', props.lang)} onClick={props.onAerial}><Icon name="layers" size={14} />{tr(detailLimit ? 'maxDetailShort' : 'cartographicShort', props.lang)}<span className="tip-bubble" aria-hidden="true">{tr(detailLimit ? 'maxDetailReached' : 'cartographicZoom', props.lang)}</span></button>}
       {(props.layers.flood || props.layers.surge || props.layers.tsunami || props.layers.landslide) && <div className="overlay-coverage-note"><span>{hazardMissing ? text('この地域では重ね表示を取得できません（評価は別に取得した結果です）','Overlay unavailable in this area. The evaluation uses separately retrieved results.')[props.lang] : tr('overlayCoverageShort', props.lang)}</span><Tip label={tr('aboutHazards', props.lang)} placement="up">{tr('overlayCoverage', props.lang)}</Tip></div>}
       {props.mode === 'none' && props.evaluation && !props.evaluation.ocean && props.evaluation.fit.features.features.length > 0 && <div className="map-layout-key"><i className="hall-key" />{ROLE_LABELS.hall[props.lang]}<i className="power-key" />{DISCIPLINES.power[props.lang]}<i className="cooling-key" />{DISCIPLINES.cooling[props.lang]}<span>┄ {tr('setback', props.lang)}</span><span>┄ {props.lang === 'ja' ? '消防離隔（仮定）' : 'Fire separation (assumed)'}</span>{props.evaluation.fit.features.features.some(f => f.properties.id === 'provisional-access') && <span><i className="gate-key" /> {tr('provisionalGate', props.lang)}</span>}{(props.flood?.maxLower ?? 0) > 0 && <label><input type="checkbox" checked={waterVisible} onChange={event => setWaterVisible(event.target.checked)} />{tr('conceptWater', props.lang)}</label>}</div>}
       {props.mode === 'none' && props.evaluation?.ocean && <div className="map-layout-key ocean-key"><i className="pod-key" />{props.lang === 'ja' ? 'ポッド（海底に設置）' : 'Pods (seabed)'}<i className="cable-key" />{props.lang === 'ja' ? '海底ケーブル → 陸揚げ → 変電所' : 'Subsea cable → landing → substation'}<span>┄ {tr('setback', props.lang)}</span></div>}
-    </div></details>}
-    {props.mode === 'none' && props.evaluation && !props.evaluation.ocean && <>
-      {props.evaluation.fit.features.features.length > 0 ? <div className={`discipline-dock ${dockOpen ? "dock-open" : ""}`}><button className="discipline-toggle" aria-expanded={dockOpen} onClick={() => setDockOpen(!dockOpen)}>{text("表示項目","Map views")[props.lang]}</button>
-        <div className="discipline-buttons">{(Object.keys(DISCIPLINES) as Discipline[]).map(key => <button key={key} className={props.discipline === key ? 'selected' : ''} aria-pressed={props.discipline === key} onClick={() => props.setDiscipline(key)}><Icon name={key} size={17} />{DISCIPLINES[key][props.lang]}</button>)}</div>
-        <div className={`discipline-legend legend-${props.discipline}`} data-testid={`discipline-legend-${props.discipline}`}><span>{tr(`${props.discipline}Scene`, props.lang)}</span>{props.discipline === 'power' && <Tip label={straightLabel[props.lang]} placement="up end">{routeNote[props.lang]}</Tip>}{props.discipline === 'power' && <span className="voltage-key">≥154kV <i style={{ background: '#9b5b98' }} /> ≥66kV <i style={{ background: '#ac7121' }} /> {tr('voltageUnknown', props.lang)} <i style={{ background: '#718a8d' }} /></span>}{props.discipline === 'civil' && <span>{tr('unusedCorners', props.lang)}</span>}
-          {['civil', 'access', 'cooling'].includes(props.discipline) && <Tip label={tr('moreInfo', props.lang)} placement="up end">{props.discipline === 'civil' ? tr('civilHint', props.lang) : props.discipline === 'access' ? props.evaluation.fit.accessWarning?.[props.lang] ?? tr('accessHint', props.lang) : tr('coolingUnknown', props.lang)}</Tip>}</div>
-      </div> : <div className="discipline-dock no-layout" role="status">{tr('noLayout', props.lang)}</div>}
-    </>}
+    </>}</div></details>}
+
     </div>
   </section>
 })

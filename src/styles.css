@@ -1127,3 +1127,96 @@ details.account-header {position:relative;display:block;color:var(--ink)}
 .login-card h1 {grid-area:1/1;justify-self:start}
 .login-card input {border:1px solid var(--line);border-radius:6px}
 .login-card small {color:var(--muted)}
+
+.official-group { padding: 0 7px 8px; }
+.official-group summary { padding: 10px 0; cursor: pointer; }
+.official-group .small { margin: 0 0 10px; overflow-wrap: anywhere; }
+.overlay-opacity { display: grid; gap: 5px; padding: 8px 7px; font-size: 12px; }
+.overlay-opacity input { width: 100%; min-width: 0; }
+
+@media screen {
+  .fact-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line) }
+  .fact-grid button {display:grid;align-content:start;gap:4px;padding:8px 16px;min-height:104px;background:var(--soft);text-align:start;color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
+  .fact-grid strong {font-size:17px;line-height:1.3}
+  .fact-grid small {font-size:12px;color:var(--muted)}
+  .fact-grid i {display:inline-block;margin-right:8px}
+  .fact-skeleton {background:var(--line);border-radius:4px;width:70%}
+  .evaluation-panel .score-number strong {font-size:21px}
+  .evaluation-panel summary {cursor:pointer}
+  .evaluation-panel .category-card,.evaluation-panel .next-actions {padding:16px;border:0;border-radius:0;border-bottom:1px solid var(--line);box-shadow:none}
+  .evaluation-panel .next-actions li {border:0;border-radius:0;padding:8px}
+  .evaluation-panel .category-heading {display:inline-flex;align-items:baseline;gap:8px}
+  .brief-overlay,.brief-overlay svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .brief-overlay polyline,.brief-overlay line {fill:none;stroke:var(--muted);stroke-width:1}
+  .brief-overlay polyline {stroke-width:1.5;stroke-dasharray:4 5}
+  .brief-overlay text {font-size:12px;fill:var(--ink);stroke:white;stroke-width:3px;paint-order:stroke}
+  .brief-overlay button {position:absolute;left:8px;pointer-events:auto;background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 12px);padding:4px 8px;font-size:12px}
+  .brief-menu:popover-open {position:fixed;inset:auto;margin:8px;position-area:bottom span-right;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:16px;max-width:min(420px,95vw);max-height:65vh;overflow:auto;z-index:12}
+  .brief-menu :is(.map-view-tools,.orbit-controls,.discipline-buttons,.discipline-legend) {position:static;display:flex;flex-wrap:wrap;transform:none;margin:8px 0}
+  .map-command-row button,.brief-menu button {min-height:32px}
+  .workspace-grid :focus-visible {outline:2px solid var(--accent-ink);outline-offset:-2px}
+}
+@media screen and (min-width:901px) {
+  .workspace-grid.has-site {grid-template-columns:minmax(55%,1fr) minmax(0,min(40%,420px))}
+  .has-site .map-workspace {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
+  .has-site .map-workspace > .map-stage {grid-column:1/-1}
+  .has-site .map-workspace > .parcel-tools {width:auto}
+  .has-site .map-workspace > :is(.block-message,.draw-instructions,.site-ready-chip,.vertex-editor) {grid-column:1/-1}
+}
+@media screen {
+  .brief-key {display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px}
+  .brief-key span {white-space:nowrap}
+  .brief-key i {display:inline-block;width:16px;height:3px;margin-right:4px;vertical-align:middle}
+  .evaluation-panel:has(.fact-grid) {overflow:auto;display:block;scrollbar-width:thin}
+  .evaluation-panel:has(.fact-grid) .panel-scroll {overflow:visible}
+
+}
+@media screen and (max-width:480px) {
+  .workspace-grid.has-site:has(.fact-grid) {display:grid;grid-template-rows:auto auto minmax(400px,60dvh) auto auto;align-content:start}
+  .workspace-grid.has-site .evaluation-panel:has(.fact-grid) {display:contents}
+  .workspace-grid.has-site .panel-title {grid-row:1}
+  .workspace-grid.has-site .fact-grid {grid-row:2}
+  .workspace-grid.has-site:has(.fact-grid) .map-column {grid-row:3}
+}
+@media screen {
+  .fact-grid em {font-weight:400;font-style:normal}
+  .evaluation-panel .panel-title,.evaluation-panel .result-overview {padding:16px}
+  .evaluation-panel .top-reasons p > span:last-child {display:inline;overflow:visible;white-space:normal}
+  .evaluation-panel {--panel-title:17px;--panel-body:15px;--panel-detail:13px;--panel-caption:12px;font-variant-numeric:tabular-nums}
+  .evaluation-panel :is(.panel-title h1,.fact-grid strong,.category-heading h2) {font-size:var(--panel-title)}
+  .evaluation-panel :is(.next-actions summary,.category-heading b) {font-size:var(--panel-body)}
+  .evaluation-panel :is(.metric-label,.metric-detail,.next-actions li,.panel-tabs button,.fit-values,.category-heading small) {font-size:var(--panel-detail)}
+  .evaluation-panel :is(.fact-grid small,.score-caption,.top-reasons,.location-line) {font-size:var(--panel-caption)}
+  .brief-menu .discipline-card {position:static;transform:none}
+  .brief-menu .discipline-buttons button {flex:none}
+  .map-command-row {padding:4px 8px;gap:8px}
+}
+@media screen {
+  .evaluation-panel [id^="brief-"] {scroll-margin-block-start:56px}
+  .fact-grid button:disabled {opacity:1}
+  .brief-menu:popover-open .discipline-card {max-width:none}
+  .brief-menu:popover-open .discipline-buttons {white-space:normal;flex-wrap:wrap}
+}
+@media screen {
+  .fact-grid {grid-auto-rows:1fr}
+  .fact-grid button {min-height:0;align-content:start;gap:5px;overflow-wrap:anywhere}
+  .brief-menu .file-tool {width:auto}
+  .brief-menu .file-tool span {display:inline}
+}
+@media screen and (min-width:901px) {
+  .has-site .parcel-tools .file-tool {width:auto}
+  .has-site .parcel-tools .file-tool span {display:inline}
+}
+
+@media screen {
+  .brief-overlay button::before {content:attr(data-tick)}
+  .map-search .address-search input {min-width:220px;flex:1}
+  .map-search .search-submit {height:34px;min-height:34px;padding-block:6px}
+  .map-command-row {flex-wrap:wrap;overflow:visible;gap:4px}
+  .map-command-row .camera-controls {max-width:100%;flex-wrap:wrap;padding:2px;gap:1px}
+  .map-command-row .camera-controls button {padding:3px 6px;font-size:12px}
+  .evaluation-panel .score-line {align-items:baseline;gap:10px;flex-wrap:wrap}
+  .evaluation-panel .score-number {gap:6px}
+  .evaluation-panel .score-number strong {letter-spacing:normal}
+  .brief-menu:popover-open {max-width:calc(100vw - 16px);position-try-fallbacks:flip-inline,flip-block}
+}

@@ -58,8 +58,8 @@ export function surveyForm(rows: SurveyRow[], lang: Lang) {
     const answered = r.status === 'answered'
     const published = r.status === 'estimate' || r.status === 'confirmed' || (r.status === 'partial' && !!(r.sourceRefs?.length || r.date))
     return [String(r.no), r.label, text('□有 □無','□Yes □No')[lang],
-      answered || published || r.no === 6 ? r.value : '', laws[r.no-1]?.[lang] ?? '', answered ? r.replyOffice || '' : '',
-      (answered || published) && r.date ? jstDate(r.date) : '', answered ? text('窓口・電話','Office / phone')[lang] : published ? publicMethod : '', r.no === 6 && published ? [text('公開データで確認（目安）','Public data checked (estimate)')[lang],r.basis,...r.links].join(' · ') : r.note || '']
+      answered || published || [1,3,6,8,9].includes(r.no) ? r.value : '', laws[r.no-1]?.[lang] ?? '', (answered && r.replyOffice) || r.askWho,
+      (answered || published) && r.date ? jstDate(r.date) : '', answered ? text('窓口・電話','Office / phone')[lang] : published ? publicMethod : '', [3,8].includes(r.no) && r.status==='partial' && r.sourceRefs?.length ? [r.basis,...r.links].join(' · ') : [1,6,9].includes(r.no) && r.status==='estimate' ? [text('公開データで確認（目安）','Public data checked (estimate)')[lang],r.basis,...r.links].join(' · ') : r.note || '']
   })}
 }
 

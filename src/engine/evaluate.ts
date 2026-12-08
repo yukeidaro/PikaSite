@@ -8,6 +8,7 @@ import type { Assets, Assumptions, Category, CategoryKey, Evaluation, Evidence, 
 import { text } from '../types'
 import { createTestFit, receivingVoltages } from './layout'
 import { orientedBounds } from './geometry'
+import { zoneNames,planningBasis,planningSource,planningValue } from './planningData'
 import { zoningProperties } from '../validation'
 import { checkExistingFeatures, FEATURE_LIMITATION } from './features'
 
@@ -58,18 +59,6 @@ export function nearestAsset(origin: Feature, assets: Assets['features'], receiv
   return best
 }
 
-const zoneNames: Record<number, Text> = {
-  1: text('第一種低層住居専用地域', 'Category I low-rise exclusive residential'),
-  2: text('第二種低層住居専用地域', 'Category II low-rise exclusive residential'),
-  3: text('第一種中高層住居専用地域', 'Category I mid/high-rise exclusive residential'),
-  4: text('第二種中高層住居専用地域', 'Category II mid/high-rise exclusive residential'),
-  5: text('第一種住居地域', 'Category I residential'), 6: text('第二種住居地域', 'Category II residential'),
-  7: text('準住居地域', 'Quasi-residential'), 8: text('近隣商業地域', 'Neighborhood commercial'),
-  9: text('商業地域', 'Commercial'), 10: text('準工業地域', 'Quasi-industrial'),
-  11: text('工業地域', 'Industrial'), 12: text('工業専用地域', 'Exclusive industrial'),
-  13: text('田園住居地域', 'Rural residential'),
-}
-
 export function intersectZoning(site: Feature<Polygon>, data: ZoningData) {
   const siteBox = bbox(site)
   const overlaps = data.features.features.flatMap(feature => {
@@ -93,6 +82,7 @@ export function intersectZoning(site: Feature<Polygon>, data: ZoningData) {
   const residentialFraction = fraction(recognized.filter(item => [1, 2, 3, 4, 13].includes(item.properties.code!)))
   const residentialKnownFraction = knownFraction ? residentialFraction / knownFraction : 0
   return {
+    shares: codes.map(code=>fraction(recognized.filter(item=>item.properties.code===code))),
     matches: overlaps.map(item => item.feature), codes, knownFraction, limitsFraction, residentialFraction,
     coverage: coverages.length ? Math.min(...coverages) : undefined,
     far: fars.length ? Math.min(...fars) : undefined,
@@ -133,7 +123,11 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const nearestDc = nearestAsset(origin, all.filter(f => isExistingDc(f, evidence.sampledAt)))
   const nearestRoad = nearestAsset(origin, all.filter(f => ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'track'].includes(String(f.properties.highway)) && f.properties.access !== 'private'))
   const count5km = substations.filter(f => distance(origin, pointOnFeature(f)) <= 5).length
-  const zoning = intersectZoning(site, evidence.zoning)
+  const regional = intersectZoning(site, evidence.zoning)
+  const national = !regional.knownFraction && evidence.planning?.state==='ready' ? evidence.planning : undefined
+  const zoning = national ? intersectZoning(site,{...evidence.zoning,features:national.zones}) : regional
+  const vintage = national ? '2024' : evidence.zoning.vintage
+  const nationalValue = national && text(planningValue(national,'zone','ja'),planningValue(national,'zone','en'))
   const existing = checkExistingFeatures(site, power)
   const fit = createTestFit(site, a, zoning.knownFraction >= .999 ? zoning.coverage : zoning.coverage ? Math.min(a.coverage, zoning.coverage) : undefined, zoning.far,
     { available: existing.available, gridSide: nearestAsset(origin, substations)?.coordinates }, layout)
@@ -263,7 +257,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
         `${stats.reason?.en ?? ''} ${stats.total} interior pixels: ${stats.classified} classified, ${stats.outside} outside (official 404 / obtained transparent pixels), ${stats.unknown} unknown. Evidence coverage ${fmt(stats.known / Math.max(1, stats.total) * 100)}%. Mapped ${hasUnknown ? 'at least ' : ''}${fmt(fraction * 100)}%${isFlood ? `, ≥3m ${hasUnknown ? 'at least ' : ''}${fmt(severeFraction * 100)}%` : ''}. ${stats.unclassified ? `${stats.unclassified} unrecognized legend pixels remain unknown. ` : ''}Unknown area ${fmt(stats.unknown / Math.max(1, stats.total) * 100)}%. ${hasUnknown ? 'Max / mean describe evidenced pixels only. ' : ''}${HAZARD_CAVEAT.en}`),
       isFlood ? text('z16画素中心を敷地でマスク（大区画は均等間引き）。公式RGB→深さ区間。公式404・取得済み透明画素は区域外として根拠に含む。平均は根拠のある部分の上下限平均（区域外は公表想定上の浸水なし）。割合の分母は全サンプル画素。', 'Mask z16 pixel centers (uniformly subsampled for large parcels). Official RGB → depth intervals. Official 404 / obtained transparent pixels count as outside-area evidence. Mean bounds cover evidenced pixels, treating outside as no inundation in the published scenario; overlap fractions divide by all site pixels.')
         : text('z16の敷地内画素でalpha>0を計数。公式404・取得済み透明画素は区域外、未取得・通信失敗は不明。3層の土砂区域は別々に判定。', 'Count alpha>0 at interior z16 pixels. Official 404 / obtained transparent pixels are outside; unrequested / failed requests are unknown. Each landslide layer is evaluated separately.'),
-      { source: hazardSource, sourceUrl: HAZARD_CATALOG, retrievedAt: stats.retrievedAt, confidence: stats.known ? 'estimated' : 'unknown', partial: hasUnknown,
+      { surveyValue: value, source: hazardSource, sourceUrl: HAZARD_CATALOG, retrievedAt: stats.retrievedAt, confidence: stats.known ? 'estimated' : 'unknown', partial: hasUnknown,
         knownFraction: stats.total ? stats.known / stats.total : 0, knownVerdict, decisive: true })
   }
   const flood = evidence.hazards.flood
@@ -334,10 +328,24 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
       text(`GSI dem_png z14。格子のRGB符号付24bit×0.01m。傾斜=atan(hypot(dz/dx,dz/dy))、高低差=max−min。傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM}mは要確認・条件つき、>${SCREENING.terrainFailSlope}°または>${SCREENING.terrainFailReliefM}mは懸念として得点制限。造成量は不明。`, `GSI dem_png z14, grid RGB signed 24-bit × 0.01m. Slope = atan(hypot(dz/dx,dz/dy)); relief = max−min. Slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM}m: Review / Conditional; >${SCREENING.terrainFailSlope}° or >${SCREENING.terrainFailReliefM}m: Concern / score cap. Grading quantities unknown.`),
       { source: text('国土地理院 標高タイル', 'GSI elevation tiles'), sourceUrl: GSI_DEM_DOC, retrievedAt: terrain.retrievedAt, confidence: terrain.count ? 'estimated' : 'unknown', decisive: true }),
   ])
-  if (zoning.residential) knockouts.push({ ...text(`公的${evidence.zoning.vintage}年データ：住居専用系が既知区域の${fmt(zoning.residentialKnownFraction * 100, 2)}%、既知区域は敷地の${fmt(zoning.knownFraction * 100, 2)}%。${ZONING_POLICY.ja}`, `Official ${evidence.zoning.vintage} zoning: exclusive residential ${fmt(zoning.residentialKnownFraction * 100, 2)}% of known zoning; known coverage ${fmt(zoning.knownFraction * 100, 2)}%. ${ZONING_POLICY.en}`),
+  if (zoning.residential) knockouts.push({ ...text(`公的${vintage}年データ：住居専用系が既知区域の${fmt(zoning.residentialKnownFraction * 100, 2)}%、既知区域は敷地の${fmt(zoning.knownFraction * 100, 2)}%。${ZONING_POLICY.ja}`, `Official ${vintage} zoning: exclusive residential ${fmt(zoning.residentialKnownFraction * 100, 2)}% of known zoning; known coverage ${fmt(zoning.knownFraction * 100, 2)}%. ${ZONING_POLICY.en}`),
     summary: text(`住居専用系が既知区域の過半（${fmt(zoning.residentialKnownFraction * 100, 2)}%）、既知敷地${fmt(zoning.knownFraction * 100, 2)}% ≥ ${SCREENING.zoningSufficientKnownFraction * 100}%。現行指定・過半ルールを自治体確認。`, `Exclusive residential majority of known zoning (${fmt(zoning.residentialKnownFraction * 100, 2)}%); coverage ${fmt(zoning.knownFraction * 100, 2)}% ≥ ${SCREENING.zoningSufficientKnownFraction * 100}%. Confirm current designation / majority-zone rule.`),
     code: 'residential', category: 'regulation', metricId: 'zoning' })
-  const zoningCoverage = text(`収録区域${fmt(zoning.knownFraction * 100, 2)}% / 用途地域不明${fmt((1 - zoning.knownFraction) * 100, 2)}%`, `Zoning coverage ${fmt(zoning.knownFraction * 100, 2)}% / unknown ${fmt((1 - zoning.knownFraction) * 100, 2)}%`)
+  const shareLabel = (fraction:number) => fraction>0 && fraction<.001 ? '<0.1' : String(Number((fraction*100).toFixed(1)))
+  const uncovered = (fraction:number) => fraction<1-1e-8 ? text('敷地の'+shareLabel(1-fraction)+'%は公開データなし','No public data for '+shareLabel(1-fraction)+'% of the site') : text('','')
+  const zoneSummary = (lang:'ja'|'en') => [...zoning.codes.map((code,i)=>zoneNames[code][lang]+text('（敷地の',' (')[lang]+shareLabel(zoning.shares[i])+text('%）','% of site)')[lang]),uncovered(zoning.knownFraction)[lang]].filter(Boolean).join(' / ')
+  const zoningCoverage=text(zoneSummary('ja'),zoneSummary('en'))
+  const limitSummary = (lang:'ja'|'en') => {
+    const values = new Set<string>()
+    const percent = (n:number|undefined) => n === undefined ? UNKNOWN[lang] : n+'%'
+    for (const feature of zoning.matches) {
+      const {code,coverage,far} = zoningProperties(feature.properties)
+      if (!code || (coverage === undefined && far === undefined)) continue
+      const name = zoning.matches.length > 1 ? zoneNames[code][lang]+' ' : ''
+      values.add(name+text('建蔽率 ','BCR ')[lang]+percent(coverage)+' / '+text('容積率 ','FAR ')[lang]+percent(far))
+    }
+    return [...values,uncovered(zoning.limitsFraction)[lang]].filter(Boolean).join(' · ')
+  }
   const zoningStatus = zoning.knownFraction < .5 ? text('大半が不明', 'Mostly unknown') : zoning.knownFraction < .999 ? text('一部不明', 'Partly unknown') : text('', '')
   const residentialReview = zoning.residentialFraction > 0 && !zoning.residential
   const zoningVerdict: Verdict = zoning.residential ? 'fail' : residentialReview ? 'caution' : zoning.knownFraction < .5 ? 'unknown' : zoning.knownFraction < .999 ? 'caution' : 'pass'
@@ -345,22 +353,22 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     `住居専用系の重複${fmt(zoning.residentialFraction * 100, 2)}%（既知区域内${fmt(zoning.residentialKnownFraction * 100, 2)}%、既知敷地${fmt(zoning.knownFraction * 100, 2)}%）。${ZONING_POLICY.ja}`,
     `Exclusive-residential overlap ${fmt(zoning.residentialFraction * 100, 2)}% (${fmt(zoning.residentialKnownFraction * 100, 2)}% of known zoning; coverage ${fmt(zoning.knownFraction * 100, 2)}%). ${ZONING_POLICY.en}`,
   ), summary: text('住居専用系の部分重複：足切りせず条件つき。自治体に過半用途地域ルールの適用を確認。', 'Partial residential overlap: Conditional, not rejected. Confirm majority-zone rule with the municipality.'), code: 'residential', category: 'regulation', metricId: 'zoning' })
-  if (zoning.knownFraction < .999) evidenceWarnings.push({ ...(zoning.knownFraction === 0 ? text('用途地域は不明です（収録データなし）。','Zoning is unknown (no mapped coverage).') : text(`用途地域は${zoningStatus.ja}（不明${fmt((1 - zoning.knownFraction) * 100, 2)}%）。自治体で用途・建蔽率・容積率を確認。`, `Zoning ${zoningStatus.en.toLowerCase()} (${fmt((1 - zoning.knownFraction) * 100, 2)}% unknown). Confirm designation, coverage and FAR with municipality.`)), code: 'zoning-unknown', category: 'regulation', metricId: 'zoning' })
+  if (!national && zoning.knownFraction < .999) evidenceWarnings.push({ ...(zoning.knownFraction === 0 ? text('用途地域は不明です（収録データなし）。','Zoning is unknown (no mapped coverage).') : text(`用途地域は${zoningStatus.ja}（不明${fmt((1 - zoning.knownFraction) * 100, 2)}%）。自治体で用途・建蔽率・容積率を確認。`, `Zoning ${zoningStatus.en.toLowerCase()} (${fmt((1 - zoning.knownFraction) * 100, 2)}% unknown). Confirm designation, coverage and FAR with municipality.`)), code: 'zoning-unknown', category: 'regulation', metricId: 'zoning' })
   add('regulation', [
-    metric('zoning', text('用途地域', 'Zoning'), text(`${zoningStatus.ja} · ${zoning.codes.length ? zoning.names.ja : UNKNOWN.ja} · ${zoningCoverage.ja}`, `${zoningStatus.en} · ${zoning.codes.length ? zoning.names.en : UNKNOWN.en} · ${zoningCoverage.en}`),
+    metric('zoning', text('用途地域', 'Zoning'), nationalValue ?? zoningCoverage,
       zoningVerdict,
-      zoning.matches.length
-        ? text(`${zoningCoverage.ja}。公的データの基準年${evidence.zoning.vintage}。未収録部分を未指定とは断定しません。現行の用途・条例・許認可は自治体に確認。`, `${zoningCoverage.en}. Official data vintage ${evidence.zoning.vintage}. Uncovered land is not assumed unzoned. Confirm current designation, ordinances and permissions with the municipality.`)
+      national ? planningBasis : zoning.matches.length
+        ? text(`${zoningCoverage.ja}。公的データの基準年${vintage}。未収録部分を未指定とは断定しません。現行の用途・条例・許認可は自治体に確認。`, `${zoningCoverage.en}. Official data vintage ${vintage}. Uncovered land is not assumed unzoned. Confirm current designation, ordinances and permissions with the municipality.`)
         : evidence.zoning.reason ?? text('同梱データに交差する区域がありません。未指定・収録外を区別できません。自治体で確認。', 'No intersecting zone in the bundled data; unzoned and out-of-coverage cannot be distinguished. Confirm with municipality.'),
       text(`正の交差面積>${SCREENING.zoningMinClipM2}m²のみ。既知面積割合×既知評価＋不明割合×中立0.5。${ZONING_POLICY.ja}`, `Only positive clips >${SCREENING.zoningMinClipM2}m². Known share × known score + unknown share × neutral .5. ${ZONING_POLICY.en}`),
-      { source: text(`国土数値情報 用途地域A29（${evidence.zoning.vintage}）`, `MLIT National Land Numerical Information A29 (${evidence.zoning.vintage})`), sourceUrl: ZONING_CATALOG, retrievedAt: evidence.zoning.retrievedAt, partial: zoning.knownFraction < .999, knownFraction: zoning.knownFraction, knownVerdict: zoning.residential ? 'fail' : zoning.residentialFraction > 0 ? 'caution' : 'pass', confidence: zoning.knownFraction < .999 ? 'unknown' : 'estimated',
-        reportValue: text(`${zoningStatus.ja} · ${zoningCoverage.ja} · A29分類 ${zoning.codes.join('/') || '不明'}（現行指定は要確認）`, `${zoningStatus.en} · ${zoningCoverage.en} · A29 codes ${zoning.codes.join('/') || 'unknown'} (verify current designation)`) }),
+      { source: national ? planningBasis : text(`国土数値情報 用途地域A29（${vintage}）`, `MLIT National Land Numerical Information A29 (${vintage})`), sourceUrl: national ? planningSource : ZONING_CATALOG, retrievedAt: national ? national.retrievedAt ?? '' : evidence.zoning.retrievedAt, partial: zoning.knownFraction < .999, knownFraction: zoning.knownFraction, knownVerdict: zoning.residential ? 'fail' : zoning.residentialFraction > 0 ? 'caution' : 'pass', confidence: zoning.knownFraction < .999 ? 'unknown' : 'estimated',
+        reportValue: nationalValue ?? text(`${zoningStatus.ja} · ${zoningCoverage.ja} · A29分類 ${zoning.codes.join('/') || '不明'}（現行指定は要確認）`, `${zoningStatus.en} · ${zoningCoverage.en} · A29 codes ${zoning.codes.join('/') || 'unknown'} (verify current designation)`) }),
     metric('coverageFar', text('建蔽率 / 容積率', 'Coverage / FAR'),
-      zoning.coverage ? text(`収録部分 ${zoning.coverage}% / ${zoning.far ?? '不明'}% · 未収録${fmt((1 - zoning.knownFraction) * 100, 2)}%は不明`, `Mapped portion ${zoning.coverage}% / ${zoning.far ?? 'unknown'}% · uncovered ${fmt((1 - zoning.knownFraction) * 100, 2)}% unknown`) : UNKNOWN,
+      text(limitSummary('ja'),limitSummary('en')),
       zoning.limitsFraction < .5 ? 'unknown' : zoning.limitsFraction < .999 ? 'caution' : 'pass',
       text(`未収録部分の公的値は不明。配置は仮定建蔽率${a.coverage}%と収録部分の最小値の厳しい側、容積率は収録最小値を敷地全体の保守的設計制限として仮定（法的適用値ではありません）。`, `Official limits on uncovered land are unknown. Layout conservatively assumes the lower of fallback coverage ${a.coverage}% and mapped limits, and uses the lowest mapped FAR as a whole-parcel design constraint, not a legal designation.`),
-      text('A29_006（建蔽率）、A29_007（容積率）。法的な適用範囲は未確認。', 'A29_006 (coverage), A29_007 (FAR). Legal applicability unverified.'),
-      { source: text('国土数値情報 A29 / 設計仮定', 'MLIT A29 / design assumption'), sourceUrl: ZONING_CATALOG, retrievedAt: evidence.zoning.retrievedAt, partial: zoning.limitsFraction < .999, knownFraction: zoning.limitsFraction, knownVerdict: 'pass', confidence: zoning.limitsFraction < .999 ? 'unknown' : 'estimated' }),
+      national ? planningBasis : text('A29_006（建蔽率）、A29_007（容積率）。法的な適用範囲は未確認。', 'A29_006 (coverage), A29_007 (FAR). Legal applicability unverified.'),
+      { source: national ? planningBasis : text('国土数値情報 A29 / 設計仮定', 'MLIT A29 / design assumption'), sourceUrl: national ? planningSource : ZONING_CATALOG, retrievedAt: national ? national.retrievedAt ?? '' : evidence.zoning.retrievedAt, partial: zoning.limitsFraction < .999, knownFraction: zoning.limitsFraction, knownVerdict: 'pass', confidence: zoning.limitsFraction < .999 ? 'unknown' : 'estimated' }),
   ])
   add('surroundings', [
     assetMetric('dc', text('最寄り既存DC', 'Nearest mapped data center'), nearestDc, 10),
@@ -409,7 +417,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   ), summary: text(`災害の根拠不足：各層の未評価・不明≥${SCREENING.criticalHazardUnknownFraction * 100}%は条件つき。他層の平均で相殺しません。`, `Insufficient hazard evidence: any layer unassessed / ≥${SCREENING.criticalHazardUnknownFraction * 100}% unknown is Conditional; no cross-layer offset.`), code: 'hazards-insufficient', category: 'hazards', metricId: 'flood' })
   const verdict: Verdict = knockouts.length || score < 50 ? 'fail' : score >= 70 && adverseCount < 3 && !categories.some(c => c.verdict === 'fail') && completeness >= 50 && !insufficientHazards && !gridUnconfirmed && !landUnverified && !platformAdverse && !inundationConstraint && !residentialReview && fit.itMw > 0 && !evidence.pending?.length ? 'pass' : 'caution'
   const nearestTower = nearestAsset(origin, all.filter(f => f.properties.power === 'tower' && f.geometry.type === 'Point'))
-  return { powerFailed: !!power.failure, gsiRetrievedAt:power.gsiRetrievedAt, gsiLineKm: power.gsiLineKm, gsiFailed: power.gsiFailed, nearestTower, zoningLimits: { coverage: zoning.coverage, far: zoning.far }, farmlandChecked: power.state !== 'unavailable' && !power.featuresUnknown,
+  return { planning:evidence.planning,zoningNames:zoning.codes.length?zoning.names:undefined, powerFailed: !!power.failure, gsiRetrievedAt:power.gsiRetrievedAt, gsiLineKm: power.gsiLineKm, gsiFailed: power.gsiFailed, nearestTower, zoningLimits: { coverage: zoning.coverage, far: zoning.far }, farmlandChecked: power.state !== 'unavailable' && !power.featuresUnknown,
     candidates, gridEstimate: connection, residentialOverlap: zoning.codes.some(code => code <= 7 || code === 13), score, verdict, completeness, hazardCompleteness, evidenceWarnings, knockouts, categories, fit, nearest66, nearest154, nearestLine, nearestSupply, nearestDc, nearestRoad: power.roadsUnknown ? null : nearestRoad, existing, areaM2, evaluatedAt: evidence.sampledAt, farmland, earthworkLikely: platformAdverse, mountainous }
 }
 

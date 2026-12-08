@@ -1,3 +1,5 @@
+import { facts, type Section } from './siteBrief'
+import { BriefSection } from './BriefSection'
 import { gsiLineLabel, gsiFailure, gsiEmpty } from '../engine/powerLabels'
 import { projectDecision, capacityNote } from '../engine/project'
 import { fittingTarget } from '../engine/project'
@@ -72,7 +74,7 @@ export function FitDetails({ result, assumptions, lang }: { result: Evaluation; 
   </div>
 }
 
-type Props = { dirty:boolean; isSaved: boolean; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
+type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>void; powerLoading:boolean;powerError:boolean; dirty:boolean; isSaved: boolean; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
   inquiries: (target: { id: string } | null) => React.ReactNode
   needsLotCounts: boolean
   pending: string[]
@@ -81,12 +83,23 @@ type Props = { dirty:boolean; isSaved: boolean; onInquiryView: (visible: boolean
   site: Site | null; result: Evaluation | null; assumptions: Assumptions; lang: Lang; loading: boolean; stages: string[]
   boundaryEdited: boolean; capturing: boolean; drawing: boolean
   onRename: (name: string) => void
-  onSurvey: () => void
   requestedInquiry: {id: string} | null; onAddress: (key: 'addressText' | 'lotText', value: string) => void
   onEvaluate: () => void; onSample: () => void; onSave: () => void; onReport: () => void; onDraft: () => void; onFlood: () => void; onAssumptions: () => void
 }
-export function EvaluationPanel({ dirty,isSaved, onInquiryView, onSurvey, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onReport, onDraft, onFlood, onAssumptions }: Props) {
+export function EvaluationPanel({ sectionRequest,jump,powerLoading,powerError,dirty,isSaved, onInquiryView, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onReport, onDraft, onFlood, onAssumptions }: Props) {
   const [tab, setTab] = useState<'evidence' | 'fit' | 'inquiries'>('evidence')
+  useEffect(()=>{
+    if (!sectionRequest) return
+    const section=sectionRequest.section
+    setTab(section==='fit'?'fit':'evidence')
+    const raf=requestAnimationFrame(()=>{
+      const target=document.getElementById('brief-'+section)
+      if (target instanceof HTMLDetailsElement) target.open=true
+      target?.scrollIntoView({block:'start'})
+      ;(target?.querySelector('summary') ?? target)?.focus({preventScroll:true})
+    })
+    return ()=>cancelAnimationFrame(raf)
+  },[sectionRequest])
   useEffect(() => {
     onInquiryView(tab === 'inquiries' && !!result && !drawing)
     return () => onInquiryView(false)
@@ -129,9 +142,21 @@ export function EvaluationPanel({ dirty,isSaved, onInquiryView, onSurvey, reques
     { label: `${tr('gridDistance', lang)} · ${result.nearest66 ? `${result.nearest66.registeredName || result.nearest66.name} · ${text("直線","Straight line")[lang]} ${result.nearest66.km.toFixed(2)} km` : tr('dataFailed', lang)}`, detail: tr('gridWarning', lang), verdict: result.nearest66 && result.nearest66.km <= 5 ? 'pass' : 'caution' },
     { label: `${tr('siteArea', lang)} · ${(result.areaM2 / 10000).toFixed(2)} ha`, detail: tr('illustrative', lang), verdict: result.areaM2 >= assumptions.minAreaHa * 10000 ? 'pass' : 'fail' },
   ] : []
+  const tiles = facts(result,lang)
   return <aside className="evaluation-panel" aria-label={tr('results', lang)}>
     <div className="panel-title"><h1>{site.name[lang]}</h1><div className="location-line"><Icon name="pin" size={13} /><span>{sitePlace(site,lang)}</span>{site.boundaryBasis && <Tip label={tr('boundaryBasis', lang)} className="boundary-basis"><b>{tr('boundaryBasis', lang)}</b><br />{site.boundaryBasis[lang]}</Tip>}</div><details className="site-edit" key={site.id}><summary><span>{[site.addressText, site.lotText].filter(Boolean).join(' ') || text('住所・地番', 'Address and lot')[lang]}</span><b>{text('編集','Edit')[lang]}</b></summary>{site.id.startsWith('parcel-') && <label className="candidate-name">{tr('candidateName', lang)}<input value={site.name[lang]} maxLength={100} onChange={event => onRename(event.target.value)} /></label>}
       {(['addressText', 'lotText'] as const).map(key => <label className="candidate-name" key={key}>{(key === 'addressText' ? text('住所', 'Address') : text('地番', 'Lot numbers'))[lang]}<input aria-label={(key === 'addressText' ? text('住所', 'Address') : text('地番', 'Lot numbers'))[lang]} value={site[key] ?? ''} onChange={event => onAddress(key, event.target.value)} /></label>)}</details></div>
+    <div className="fact-grid">{tiles.map(f=>{
+      const busy=f.section==='power' && (loading || powerLoading)
+      const failed=f.section==='power' && !busy && (result?.powerFailed || powerError)
+      const status=failed?'unknown':f.status
+      const number = /^(\d+[.]\d+) (ha|km)$/.exec(f.value)
+      return <button key={f.section} aria-busy={busy} disabled={!failed && (!result || busy)} onClick={()=>failed?onEvaluate():jump(f.section)}>
+        <span>{f.title}</span>{busy ? <strong className="fact-skeleton" aria-label={tr('evaluating',lang)}>&nbsp;</strong> : <strong>{failed?text('取得できませんでした','Could not retrieve data')[lang]:number ? <>{number[1]} <em>{number[2]}</em></> : f.value}</strong>}
+        <small>{busy?text('取得中…','Loading…')[lang]:failed?tr('retry',lang):f.note}</small>
+        <small><i className={'status-dot '+({estimate:'pass',office:'caution',unknown:'unknown'}[status])}/>{busy?'…':({estimate:text('目安','Estimate'),office:text('窓口確認','Confirm with office'),unknown:text('不明','Unknown')})[status][lang]}</small>
+      </button>
+    })}</div>
     {loading ? <div className="loading-state" role="status" aria-live="polite">
       <div className="loader-ring" /><h2>{tr('evaluating', lang)}</h2><p>{tr('progressHint', lang)}</p>
       {(['power', 'hazards', 'site', 'regulation', 'fit'] as const).map(stage => <div className={`loading-step ${stages.includes(stage) ? 'complete' : ''}`} key={stage} data-stage={stage}><span>{stages.includes(stage) ? <Icon name="check" size={14} /> : <span className="step-pulse" />}</span>{stage === 'fit' ? tr('fitStage', lang) : CATEGORY_LABELS[stage][lang]}</div>)}
@@ -140,13 +165,11 @@ export function EvaluationPanel({ dirty,isSaved, onInquiryView, onSurvey, reques
         <div className={`result-overview ${decision.verdict}`} data-testid="evaluation-result" data-verdict={decision.verdict}>
           <div className="result-line" title={`${tr('evaluated', lang)} · ${jstDate(result.evaluatedAt, lang)} JST`}><span className={`verdict-label ${decision.verdict}`}><span className="status-dot" />{[decision.label, fittingTarget(result, assumptions, lang), capacityNote(result, lang)].filter(Boolean).join(' · ')}</span></div>
           <div className={`score-line ${result.knockouts.length ? 'reference-score' : ''}`}><div className="score-number"><strong data-testid="score">{result.score}</strong><span>/ 100</span></div><div className="score-caption">{tr(result.knockouts.length ? 'referenceScore' : 'score', lang)}</div></div>
-          <div className="top-reasons" data-testid="top-reasons">
+          <BriefSection id="reasons" heading={tr('results',lang)}><div className="top-reasons" data-testid="top-reasons">
             {reasons.slice(0, 3).map((reason, index) => <p className={reason.verdict} key={index} title={reason.detail}><span className={`status-dot ${reason.verdict}`} /><span>{reason.label}</span></p>)}
-          </div>
+          </div></BriefSection>
         </div>
-        <section className="next-actions">
-          <h2>{tr('nextActions', lang)}</h2>
-          {!result.ocean && <button className="button primary wide" disabled={capturing} onClick={onSurvey}>{text('調査成果表（15項目）','Survey deliverable (15 items)')[lang]}</button>}
+        <BriefSection id="actions" className="next-actions" initial heading={tr('nextActions', lang)}>
           <ol>{nextActions(result, pending, needsLotCounts, !!decision.short).map((action, index) => {
             if (action === 'parcel') return <li key={action}>
               <span className="action-number">{index + 1}</span><div>
@@ -165,10 +188,10 @@ export function EvaluationPanel({ dirty,isSaved, onInquiryView, onSurvey, reques
               <button className="button primary action-pill" title={action === 'draft' ? tr('gridWarning', lang) : undefined} disabled={capturing && (action === 'draft' || action === 'report' || action === 'blocker')} onClick={click}><Icon name={icon} size={16} />{tr(button, lang)}</button>
             </li>
           })}</ol>
-        </section>
+        </BriefSection>
         <div className="tabs panel-tabs"><button onClick={() => setTab('evidence')} aria-selected={tab === 'evidence'} className={tab === 'evidence' ? 'active' : ''}>{tr('results', lang)}</button><button onClick={() => setTab('fit')} aria-selected={tab === 'fit'} className={tab === 'fit' ? 'active' : ''}><Icon name="cube" size={15} />{tr('layout', lang)}</button><button data-testid="open-inquiries" onClick={() => openInquiry()} aria-selected={tab === 'inquiries'} className={tab === 'inquiries' ? 'active' : ''}>{tr('inquiryCalls', lang)} <span className="inquiry-count">{pending.length}</span></button></div>
-        {tab === 'inquiries' ? inquiries(target) : tab === 'fit' ? <>{capacityNote(result, lang)}{layoutTools}{result.ocean ? <OceanFitDetails result={result} assumptions={assumptions} lang={lang} /> : <FitDetails result={result} assumptions={assumptions} lang={lang} />}</> : <div className="evidence-groups">
-          <section className="category-card evidence-summary">
+        {tab === 'inquiries' ? inquiries(target) : tab === 'fit' ? <div id="brief-fit" tabIndex={-1}>{capacityNote(result, lang)}{layoutTools}{result.ocean ? <OceanFitDetails result={result} assumptions={assumptions} lang={lang} /> : <FitDetails result={result} assumptions={assumptions} lang={lang} />}</div> : <div className="evidence-groups">
+          <BriefSection id="coverage" className="category-card evidence-summary" heading={tr('completeness',lang)+' · '+result.completeness+'%'}>
             {capacityNote(result, lang)}
             <div className="headline-stats">
               <div><span className="stat-label">{tr(result.knockouts.length ? 'blockedCapacity' : 'capacity', lang)}<Tip label={tr('capacity', lang)}><p className="capacity-explainer">{tr(result.knockouts.length ? 'conceptCapacity' : 'capacityHelp', lang)}</p>{result.fit.itMw > 0 && result.fit.itMw < result.fit.rackPotentialMw - .01 && <p className="capacity-bottleneck">{tr('plantBottleneck', lang)}</p>}{result.fit.platformWarning && <p className="capacity-bottleneck">{result.fit.platformWarning[lang]}</p>}</Tip></span><strong><span data-testid="headline-mw">{result.fit.itMw.toFixed(1)}</span><small>MW</small></strong></div>
@@ -177,17 +200,16 @@ export function EvaluationPanel({ dirty,isSaved, onInquiryView, onSurvey, reques
             <div className="completeness-line"><span>{tr('completeness', lang)}<Tip label={tr('completeness', lang)}><p>{tr('completenessHelp', lang)}</p><p>{tr('unknownCoverage', lang)}: {100 - result.hazardCompleteness}%</p></Tip></span><strong className="mono">{result.completeness}%</strong></div><div className="completeness-track"><div style={{ width: `${result.completeness}%` }} /></div>
             <div className="hazard-completeness"><span>{tr('hazardCompleteness', lang)}</span><strong className="mono" data-testid="hazard-coverage">{result.hazardCompleteness}%</strong></div>
             {result.knockouts.length > 0 && <details className="method-details"><summary>{tr('critical', lang)}<Icon name="chevron" size={14} /></summary>{result.knockouts.map((reason, i) => <p className="blocker-detail" key={i}>{reason[lang]}</p>)}</details>}
-          </section>
-          <FiveQuestions required={decision.required} result={result} items={items} records={records} lang={lang} compact />
-          {result.categories.map(category => <section className="category-card" key={category.id}>
-            <div className="category-heading"><Icon name={category.id} size={17} /><h2>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}</h2><span className="category-score mono">{category.score}<small>/{category.weight}</small></span></div>
+          </BriefSection>
+          <BriefSection id="questions" heading={text('まず答える5つの問い','Five questions to answer first')[lang]}><FiveQuestions required={decision.required} result={result} items={items} records={records} lang={lang} compact /></BriefSection>
+          {result.categories.map(category => <BriefSection id={category.id} className="category-card" key={category.id} heading={<span className="category-heading"><Icon name={category.id} size={17} /><b>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}</b><small>{tiles.find(f=>f.section===category.id)?.value ?? category.metrics[0]?.value[lang]}</small><span className="category-score mono">{category.score}<small>/{category.weight}</small></span></span>}>
             {result.evidenceWarnings.filter(warning => category.id === warning.category).map((warning, i) => <p className="evidence-warning" key={i}>{warning[lang]}</p>)}
             {category.id === 'hazards' && floodBlocker && <button className="text-button flood-evidence-link" onClick={onFlood}>{tr('showFlood', lang)} →</button>}
             {category.id === 'power' && (result.gsiLineKm !== undefined || result.gsiFailed) && <p>{result.gsiLineKm != null && <span className="badge caution">{text('一部確認','Partial')[lang]}</span>} {(result.gsiFailed ? gsiFailure : result.gsiLineKm != null ? gsiLineLabel(result.gsiLineKm) : gsiEmpty)[lang]}</p>}
             {category.metrics.map(metric => metric.id === 'lots' ? <div key={metric.id} className="lot-summary" data-testid="metric-lots"><strong>{metric.label[lang]}</strong><p>{lotText(result.siteLots)[lang]}</p><p>{lotNote[lang]}</p></div> : <MetricRow key={metric.id} metric={metric} lang={lang}>{metric.id === 'fiber' && <FiberReply record={records.fiber} lang={lang} />}</MetricRow>)}
             {category.id === 'power' && !result.ocean && <RouteCandidates result={result} lang={lang} external={external} />}
             {category.id === 'power' && <button className="text-button" onClick={onAssumptions}>{tr('supplyDate', lang)} / {tr('phasing', lang)} →</button>}
-          </section>)}
+          </BriefSection>)}
           <details className="method-details"><summary>{tr('scoring', lang)}<Icon name="chevron" size={14} /></summary><p>{result.ocean ? (lang === 'ja' ? '各指標の平均（良好1 / 要確認0.6 / 懸念0 / 不明0.5）× 配点。海域版の配点は 水深・海底25、海象・災害20、漁業権・海域利用20、電力・陸揚げ15、航行・保守15、通信5（初期案）。不明は中立0.5で、安全の根拠ではありません。' : 'Mean metric score (pass 1 / review .6 / concern 0 / unknown .5) × weight. Ocean weights: depth & seabed 25, sea state 20, fisheries & sea use 20, power & landing 15, navigation & O&M 15, connectivity 5 (draft). Unknown is neutral .5, not evidence of safety.') : SCORING_EXPLANATION[lang]}</p><div className="weight-list">{result.categories.map(c => <span key={c.id}>{(c.label ?? CATEGORY_LABELS[c.id])[lang]} <b className="mono">{c.weight}</b></span>)}</div></details>
         </div>}
       </div>

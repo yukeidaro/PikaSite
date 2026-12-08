@@ -385,3 +385,18 @@ it('loads fill coverage by prefecture and retries a failed file', async()=>{
   expect(await loadFill('01')).toBe(data)
   expect(fetcher).toHaveBeenCalledTimes(3)
 })
+
+it('retries A55 retrieval and shares the municipality file across callers',async()=>{
+  const {loadPlanning}=await import('./data')
+  const fetcher=vi.fn()
+    .mockResolvedValueOnce(new Response(readFileSync('public/data/planning/index.json','utf8')))
+    .mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(new Response(readFileSync('public/data/planning/12231.json','utf8')))
+  vi.stubGlobal('fetch',fetcher)
+  expect(await loadPlanning('00000')).toBeNull()
+  await expect(loadPlanning('12231')).rejects.toThrow()
+  const [a,b]=await Promise.all([loadPlanning('12231'),loadPlanning('12231')])
+  expect(a?.file.features.length).toBeGreaterThan(0)
+  expect(a?.file).toBe(b?.file)
+  expect(fetcher).toHaveBeenCalledTimes(3)
+})

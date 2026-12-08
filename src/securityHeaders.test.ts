@@ -18,6 +18,6 @@ it.each(['development', 'preview', 'build'])('shares the configured connect sour
   expect(meta).toBeDefined()
   expect(header).toBe(meta + "; frame-ancestors 'none'")
   const connect = meta!.split('; ').find(d => d.startsWith('connect-src '))!.split(' ')
-  expect(connect).toEqual(expect.arrayContaining(['https://backend.invalid', 'https://voice.invalid']))
+  expect(connect).toEqual(expect.arrayContaining(['https://backend.invalid', 'https://voice.invalid', 'https://cyberjapandata.gsi.go.jp', 'https://disaportaldata.gsi.go.jp']))
   expect(meta!.includes("'nonce-")).toBe(mode === 'development')
 })

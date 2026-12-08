@@ -524,3 +524,62 @@ export async function loadFill(pp:string,code?:string) {
   }
   return file
 }
+
+type PlanningFile=import('./engine/planningData').PlanningFile
+type PlanningIndex={municipalities:Record<string,PlanningFile['features'][number]['properties']['t'][]>}
+let planningIndex:Promise<PlanningIndex>|undefined
+const planningFiles=new Map<string,Promise<{file:PlanningFile;retrievedAt:string}>>()
+export async function loadPlanning(code:string) {
+  planningIndex ??= json<PlanningIndex>(dataUrl('planning/index.json')).then(index=>{
+    if (!index.municipalities || !Object.keys(index.municipalities).length) throw Error('Invalid planning index')
+    return index
+  }).catch(error=>{planningIndex=undefined;throw error})
+  const available=(await planningIndex).municipalities[code]
+  if (!available) return null
+  let file=planningFiles.get(code)
+  if (!file) {
+    file=json<PlanningFile>(dataUrl('planning/'+code+'.json')).then(data=>{
+      if (data.type!=='FeatureCollection' || !data.features.length) throw Error('Invalid planning data')
+      const observed=new Set<string>()
+      for (const f of data.features) {
+        if (!available.includes(f.properties.t) || !['Polygon','MultiPolygon'].includes(f.geometry.type)) throw Error('Invalid planning layer')
+        observed.add(f.properties.t)
+        f.bbox=bbox(f)
+      }
+      if (!available.every(layer=>observed.has(layer))) throw Error('Incomplete planning file')
+      return {file:data,retrievedAt:new Date().toISOString()}
+    }).catch(error=>{planningFiles.delete(code);throw error})
+    planningFiles.set(code,file)
+  }
+  return {...await file,available}
+}
+
+type LandFile=import('./engine/landUseData').LandFile
+type LandIndex={prefectures:Record<string,LandFile['features'][number]['properties']['l'][]>}
+let landIndex:Promise<LandIndex>|undefined
+const landFiles=new Map<string,Promise<LandFile>>()
+export async function loadLandUse(code:string) {
+  landIndex ??= json<LandIndex>(dataUrl('landuse/index.json')).then(index=>{
+    if (!index.prefectures || Object.keys(index.prefectures).length !== 46 || '33' in index.prefectures) throw Error('Invalid land use index')
+    return index
+  }).catch(error=>{landIndex=undefined;throw error})
+  const available=(await landIndex).prefectures[code]
+  if (code === '33') return null
+  if (!available) throw Error('Missing prefecture in land use index')
+  let file=landFiles.get(code)
+  if (!file) {
+    file=json<LandFile>(dataUrl('landuse/'+code+'.json')).then(data=>{
+      if (data.type!=='FeatureCollection' || !data.features.length) throw Error('Invalid land use data')
+      const observed=new Set<number>()
+      for (const f of data.features) {
+        if (!available.includes(f.properties.l) || !['Polygon','MultiPolygon'].includes(f.geometry.type)) throw Error('Invalid land use layer')
+        observed.add(f.properties.l)
+        f.bbox=bbox(f)
+      }
+      if (!available.every(layer=>observed.has(layer))) throw Error('Incomplete land use file')
+      return data
+    }).catch(error=>{landFiles.delete(code);throw error})
+    landFiles.set(code,file)
+  }
+  return file
+}

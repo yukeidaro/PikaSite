@@ -1,3 +1,5 @@
+import { deliverableRows } from './deliverable'
+import { surveyForm } from './surveyForm'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LoadedFormDraft } from '../components/UtilityFormDraft'
@@ -398,5 +400,34 @@ it('keeps filename-only addresses provisional and limits receiving details to th
     const draft = inquiryDraft(items.find(i=>i.id === id)!,imported,evaluation,scenario,'ja')
     expect(draft.includes('希望受電時期')).toBe(id === 'utility')
     expect(draft).not.toMatch(/該当理由|配置上の上限|用途地域不明100/)
+  }
+})
+
+it('asks the farmland offices about the mapped designation without a percentage in the draft',()=>{
+  const evaluation=result()
+  evaluation.landUse={state:'ready',layers:{6:{share:.8,years:['2002'],names:[]}}}
+  const item=generateInquiries(site,evaluation,DEFAULTS).find(row=>row.id==='farmland')!
+  for (const phone of [false,true]) {
+    const draft=inquiryDraft(item,site,evaluation,DEFAULTS,'ja',phone)
+    expect(draft).toContain('公開されている概略図（2002年度時点）では農用地区域に入っているように見えます')
+    for (const question of ['除外','受付時期','許可区分']) expect(draft).toContain(question)
+    expect(draft).not.toContain('%')
+  }
+})
+
+it('carries the resolved offices through all 15 rows and the survey form', () => {
+  const evaluation = {...result(), landUse:{state:'ready' as const,layers:{}}}
+  const town = {...site,id:'parcel-test',addressText:'山川県北郡東町大字中田切'}
+  for (const [parcel, farm, landscape] of [
+    [site,'印西市役所 農業委員会事務局農地係・印西市役所 環境経済部農政課農政係','印西市役所 都市建設部都市計画課計画係・印西市役所 環境経済部環境保全課指導係'],
+    [town,'東町 農業委員会・東町 農業振興担当','東町 都市計画担当・東町 自然環境担当'],
+  ] as const) {
+    const items = generateInquiries(parcel,evaluation,DEFAULTS,municipal)
+    const rows = deliverableRows(parcel,evaluation,{},{items},'ja')
+    expect(rows).toHaveLength(15)
+    expect(rows[2].askWho).toBe(farm)
+    expect(rows[7].askWho).toBe(landscape)
+    for (const row of rows) expect(row.askWho).toBe(items.find(i=>i.id===row.inquiryId)?.office.ja)
+    expect(surveyForm(rows,'ja').rows.map(r=>r[5])).toEqual(rows.map(r=>r.askWho))
   }
 })

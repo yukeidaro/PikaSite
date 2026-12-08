@@ -1,3 +1,4 @@
+import { surveyForm } from './surveyForm'
 import { describe, expect, it } from 'vitest'
 import { lineString } from '@turf/turf'
 import { text, type Evaluation, type Site } from '../types'
@@ -39,7 +40,7 @@ describe('customer survey deliverable', () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff)
     expect(csv.split('\r\n')).toHaveLength(16)
     expect(csv.split('\n')).toHaveLength(16)
-    expect(exportSurvey(rows,'ja',false).split('\r\n')[0]).toBe('番号\t項目\t状況\t内容\t確認先')
+    expect(exportSurvey(rows,'ja',false).split('\r\n')[0]).toBe('番号\t項目\t状況\t内容\t確認先\t備考・根拠')
   })
   it('separates lot suffixes and preserves the wording after boundary edits', () => {
     expect(addressLots('…字山田123番4 ほか2筆')).toEqual({addressText:'…字山田',lotText:'123番4 ほか2筆'})
@@ -103,7 +104,7 @@ it('uses only selected rows for each reply and preserves public evidence elsewhe
   expect(form.columns).toEqual(['№','調査項目','該当','調査結果','根拠法令・条項','確認先（部署・担当者・電話）','確認日','確認方法','備考'])
   expect(form.rows.map(r => r[1])).toEqual(rows.map(r => r.label))
   expect(form.rows.every(r => r.length === 9)).toBe(true)
-  expect(form.rows[0].slice(5,8)).toEqual(['','2026-12-06','HP・公開地図'])
+  expect(form.rows[0].slice(5,8)).toEqual([survey[0].askWho,'2026-12-06','HP・公開地図'])
   for (const i of [1,8]) expect(form.rows[i].slice(5,8)).toEqual([record.who,record.date,'窓口・電話'])
 })
 
@@ -114,7 +115,7 @@ it('keeps frontage failure, a touching road and two substation classes distinct'
   const survey = deliverableRows(site,result,{}, {frontage:{metres:0}}, 'ja')
   expect(survey[9].value).toContain('敷地に接する道路あり')
   expect(survey[9].value).not.toContain('0 m')
-  expect(deliverableRows(site,result,{},{},'en')[9].value).toContain('could not be retrieved')
+  expect(deliverableRows(site,result,{},{},'en')[9].value).toBe('Check with the office')
   for (const value of ['fixture A','22 kV','直線 1.25 km','fixture B','66 kV','直線 2.50 km']) expect(survey[11].value).toContain(value)
 })
 
@@ -181,7 +182,7 @@ it('uses the same entered result, contact, date, method and note for sheet outpu
 
 it('keeps measured road distance in results and missing width in notes', () => {
   const road = deliverableRows(site,evaluation,{},{frontage:{metres:24}},'ja')[9]
-  expect(road.value).toBe('敷地境界から 24 m')
+  expect(road.value).toBe('最寄りの道路まで約24 m')
   expect(road.note).toContain('幅員区分は未確認')
 })
 
@@ -197,4 +198,39 @@ it('carries the fill estimate, public method and source into the sheet until an 
   expect(sheet[8]).toContain(survey[5].links[0])
   const reply = {...emptyRecord(),status:'answered' as const,answer:'窓口の回答',appliesTo:[6]}
   expect(deliverableRows(site,result,{fill:reply},{},'ja')[5]).toMatchObject({status:'answered',value:reply.answer})
+})
+
+it('maps A55 zoning, limits and fire designation into both survey outputs',async()=>{
+  const {planningData,planningSource}=await import('./planningData')
+  const {surveyForm}=await import('./surveyForm')
+  const planning=planningData(site.polygon,{type:'FeatureCollection',features:[
+    {...site.polygon,properties:{t:'youto',YoutoName:'商業地域',FAR:'400',BCR:'80'}},
+    {...site.polygon,properties:{t:'bouka',AreaType:'防火地域'}},
+  ]})
+  const rows=deliverableRows(site,{...evaluation,planning},{},{frontage:{metres:1}},'ja')
+  expect(rows[0].value).toContain('商業地域（敷地の100%）')
+  expect(rows[8].value).toContain('建蔽率 80% / 容積率 400%')
+  expect(rows[8].value).toContain('防火地域')
+  const sheet=surveyForm(rows,'ja')
+  for (const i of [0,8]) {
+    expect(sheet.rows[i][7]).toBe('HP・公開地図')
+    expect(sheet.rows[i][8]).toContain(planningSource)
+  }
+  expect(sheet.rows[9][3]).toBe('最寄りの道路まで約1 m')
+})
+
+it('keeps approximate land-use rows open until the office replies',()=>{
+  const e:Evaluation={...evaluation,landUse:{state:'ready',layers:{6:{share:.8,years:['2002'],names:[]},13:{share:1,years:['2013'],names:['公園名']}}}}
+  const mapped=deliverableRows(site,e,{}, {},'ja')
+  expect(mapped[2]).toMatchObject({status:'partial',inquiryId:'farmland'})
+  expect(mapped[2].value).toContain('一部が農用地区域（敷地の約80%）')
+  expect(mapped[7]).toMatchObject({status:'partial',inquiryId:'ordinance'})
+  expect(mapped[7].value).toContain('公園名')
+  const sheet=surveyForm(mapped,'ja')
+  for (const i of [2,7]) {
+    expect(sheet.rows[i][7]).toBe('HP・公開地図')
+    expect(sheet.rows[i][8]).toContain('KsjTmplt-A11')
+  }
+  const farmland={...emptyRecord(),status:'answered' as const,appliesTo:[3],answer:'窓口の回答'}
+  expect(deliverableRows(site,e,{farmland},{},'ja')[2]).toMatchObject({status:'answered',value:farmland.answer})
 })

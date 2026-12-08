@@ -1,3 +1,4 @@
+import { farmHint } from './landUseData'
 import { fillKinds } from './fillRegulation'
 import { utilitySubject } from './powerLabels'
 import { demand } from './project'
@@ -34,6 +35,14 @@ export function officialOfficeName(official:MunicipalData['offices'][number],rol
   const source = official.name+' '+official.division
   return text(source,source+' ('+role.en+')')
 }
+const planningQuestions=[
+  text('データセンターを事務所や倉庫として建てられますか。','Can we build a data center as an office or warehouse?'),
+  text('特別用途地区や地区計画の指定はありますか。','Are there special use districts or district plans?'),
+  text('都市計画道路や公園が敷地にかかりますか。','Do planned roads or parks cross the site?'),
+]
+function knownZone(result:Evaluation) {
+  return result.zoningNames || result.planning?.state==='ready' && result.planning.layers.youto.values.length
+}
 export function generateInquiries(site: Site, result: Evaluation, a: Assumptions, data?: MunicipalData | null): Inquiry[] {
   const requested = demand(result.fit, a, utilityRegion(site))
   const city = municipality(site)
@@ -48,10 +57,10 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
     const other = local?.offices.find(o => o.id === second?.id)
     const role = id === 'utility' ? utility(site) : city.ja === '市町村' || id === 'forest' ? division : text(`${city.ja}${city.ja === '市町村' ? 'の' : ' '}${division.ja}`, `${city.en} ${division.en}`)
     const office = official ? officialOfficeName(official,role) : role
-    const addressees = second ? text(
-      `${office.ja}・${other ? other.name + ' ' + other.division : city.ja + ' ' + second.division.ja}`,
-      `${city.en} — ${division.en} and ${second.division.en}`,
-    ) : office
+    const secondaryRole = second && (city.ja === '市町村' ? second.division :
+      text(city.ja+' '+second.division.ja, city.en+' '+second.division.en))
+    const secondary = secondaryRole && (other ? officialOfficeName(other,secondaryRole) : secondaryRole)
+    const addressees = secondary ? text(office.ja+'・'+secondary.ja, office.en+' and '+secondary.en) : office
     items.push({ id, topic, office: addressees, relatedOffices: other ? [other] : [], official, why, questions, law, documents: [sheet, drawing], rules: local?.rules.filter(r => ruleIds.includes(r.id)) ?? [] })
   }
   if (flags.fire) {
@@ -71,7 +80,7 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
     text('水道法', 'Waterworks Act'), municipalOfficeIds.water, ['utilities-W02', 'utilities-W05', 'utilities-W08', 'utilities-W11'])
   add('planning', text('都市計画・用途', 'City planning / use'), text('都市計画担当', 'City planning division'),
     result.categories.find(c => c.id === 'regulation')?.metrics.find(m => m.id === 'zoning')?.value ?? text('用途未確認', 'Use unconfirmed'),
-    [text('都市計画道路・公園などの都市計画施設が敷地にかかりますか。防火・準防火地域ですか。', 'Do planned roads, parks or other city planning facilities intersect the parcel? Is it in a fire or quasi-fire zone?'), text('現行の区域区分・用途地域・地区計画、DCの用途分類、建蔽率/容積率、調整区域の立地可否は？', 'What current area classification, zoning / district plan, DC use class, coverage / FAR and controlled-area siting rules apply?')],
+    knownZone(result) ? planningQuestions : [text('都市計画道路・公園などの都市計画施設が敷地にかかりますか。防火・準防火地域ですか。', 'Do planned roads, parks or other city planning facilities intersect the parcel? Is it in a fire or quasi-fire zone?'), text('現行の区域区分・用途地域・地区計画、DCの用途分類、建蔽率/容積率、調整区域の立地可否は？', 'What current area classification, zoning / district plan, DC use class, coverage / FAR and controlled-area siting rules apply?')],
     text('都市計画法', 'City Planning Act'), municipalOfficeIds.planning, ['development-R10'])
   add('building', text('建築確認', 'Building confirmation'), text('建築担当', 'Building division'),
     grossFloor <= 0 ? undecidedScale : text(`概念延床（ホール＋管理棟）${grossFloor.toFixed(0)}m²・${a.facilityType === 'container' ? 1 : a.floors}階。構造・用途・コンテナの建築物該当性は未確認。`, `Concept gross floors (halls + admin) ${grossFloor.toFixed(0)}m² / ${a.facilityType === 'container' ? 1 : a.floors} storeys. Structure, use and container building classification unconfirmed.`),
@@ -94,10 +103,11 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
     text('区域の確認だけでも申請書が必要な県があります。', 'Some prefectures ask for a form even to check the boundary.'),
     [text('この土地は地域森林計画対象民有林（地域の森林計画に入る民有林）または保安林（保護のため指定された森林）ですか。確認に必要な書類を教えてください。', 'Is this land private woodland covered by the regional forest plan, or designated as protected forest? What papers do you need to check?')],
     text('森林の指定区域', 'Forest designations'), null, [])
+  const mappedFarm = farmHint(result.landUse)
   add('farmland', text('農地の確認', 'Farmland check'), text('農業委員会', 'Agricultural committee'),
     result.farmland?.state === 'detected' ? text(`OSM農地重複${result.farmland.areaM2.toFixed(0)}m²。法的な農地判定ではありません。`, `OSM farmland overlap ${result.farmland.areaM2.toFixed(0)}m²; not a legal farmland determination.`) : text('敷地内農地は不明（OSMは農地台帳ではない）。', 'Farmland inside parcel unknown; OSM is not a farmland register.'),
-    [text('農業委員会へ：この土地を農業以外に使う場合、農地転用の手続きが必要ですか。', 'For the agricultural committee: would using this land for another purpose require a farmland conversion procedure?'),
-      text('農業振興担当へ：ここは農用地区域（農業に使うため定めた区域）ですか。', 'For the agricultural promotion section: is this land in an area set aside for farming?')],
+    [...(mappedFarm ? [mappedFarm] : []),text('農業委員会へ：この土地を農業以外に使う場合、農地転用の手続きが必要ですか。必要なら許可区分を教えてください。', 'For the agricultural committee: would using this land for another purpose require a farmland conversion procedure? Which permit category applies?'),
+      text('農業振興担当へ：ここは農用地区域（農業に使うため定めた区域）ですか。区域から除外できますか。申請の受付時期を教えてください。', 'For the agricultural promotion section: is this land in an area set aside for farming? Is exclusion possible and when are applications accepted?')],
     text('農地法', 'Agricultural Land Act'), 'development-O09', ['development-R33', 'development-R34', 'development-R35'], { id: 'development-O12', division: text('農業振興担当', 'agricultural promotion section') })
   add('utility', text('電力の供給側接続事前検討', 'Utility demand-side pre-consultation'), text('', ''), INQUIRY_UI.power,
     [requested.kva <= 0 ? text("受電できる容量の目安と時期を教えてください。","What capacity can you supply, and when?") : text(`希望受電${requested.kva}kVA・${Math.round(requested.kw)}kW・${requested.voltage}：受電可能容量、送電開始日、工事費負担金の概算/内訳/算定根拠を回答してください。`, `For ${requested.kva}kVA / ${Math.round(requested.kw)}kW / ${requested.voltage}, please reply with offered capacity, energization date and contribution charge estimate / breakdown / basis.`),
@@ -132,7 +142,7 @@ function citySubject(site: Site, lang: Lang) {
 export const undecidedScale = text("規模は未定（配置の検討前）","Capacity is undecided pending layout review")
 export function inquiryDraft(item: Inquiry, site: Site, result: Evaluation, a: Assumptions, lang: Lang, phone = false) {
   const requested = demand(result.fit, a, utilityRegion(site))
-  if (phone) return phoneInquiry(item.id, site, lang, false, item.id === 'fill' ? item.questions : undefined).script
+  if (phone) return phoneInquiry(item.id, site, lang, false, item.id==='farmland' && !!farmHint(result.landUse) || item.id==='fill' || item.id==='planning' && knownZone(result) ? item.questions : undefined).script
   const scale = (requested.itMw <= 0 ? text('規模は未定','Capacity is undecided') : requested.stated
     ? text(`希望IT ${requested.itMw} MW`, `Target IT ${requested.itMw} MW`)
     : text(`配置から算出したIT ${result.fit.itMw.toFixed(2)} MW（希望の規模は未入力）`, `IT from the layout ${result.fit.itMw.toFixed(2)} MW (no target entered)`))[lang]
@@ -162,7 +172,7 @@ export function inquiryDraft(item: Inquiry, site: Site, result: Evaluation, a: A
 }
 
 export function inquiryCallRequest(item: Inquiry, site: Site, result: Evaluation, lang: Lang): VoiceRequest {
-  const call = phoneInquiry(item.id, site, lang, true, item.id === 'fill' ? item.questions : undefined)
+  const call = phoneInquiry(item.id, site, lang, true, item.id==='farmland' && !!farmHint(result.landUse) || item.id==='fill' || item.id==='planning' && knownZone(result) ? item.questions : undefined)
   const reference = {
     fire: ['fire-3', text('蓄電池の容量によっては届出が必要です。', 'Larger battery systems may need to be reported.')],
     fuel: ['fire-15', text('燃料の種類によって対象となる量が変わります。', 'The amount allowed depends on the type of fuel.')],

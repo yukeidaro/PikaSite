@@ -1,3 +1,5 @@
+import { landBasis, landSources, landValue } from './landUseData'
+import { planningBasis,planningValue,planningSource } from './planningData'
 import { fillBasis,fillSource,fillValue } from './fillRegulation'
 import { jstDate } from '../format'
 import { gsiLineLabel, gsiFailure, gsiEmpty, gsiBasis } from '../engine/powerLabels'
@@ -56,10 +58,44 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
       source: source || m?.source?.[lang] || t('窓口で確認', 'Office inquiry'), links: [...(m?.sourceUrl && [HAZARD_CATALOG, ZONING_CATALOG, 'https://www.openstreetmap.org/copyright'].includes(m.sourceUrl) ? [m.sourceUrl] : []), ...links] })
   }
   const z = metric('zoning')
-  row('planning', planning, z?.value[lang].replace(/^\s*·\s*/, '') || unknown, z?.knownFraction ? z.partial ? 'partial' : 'confirmed' : 'ask', z)
+  const limits = metric('coverageFar')
+  const {coverage, far} = e.zoningLimits ?? {}
+  const mappedLimits = coverage != null || far != null
+  const limitValue = mappedLimits
+    ? t('収録部分', 'Mapped portion') + ' · ' + [t('建蔽率', 'Coverage') + ' ' + (coverage == null ? unknown : coverage + '%'), t('容積率','FAR') + ' ' + (far == null ? unknown : far + '%')].join(' / ')
+    : t('公開データでは不明','Unknown in public data')
+  const national=e.planning
+  const planningRow=(field:'zone'|'limits')=>{
+    if (!national) return
+    const classification=field==='zone' && national.state==='ready' ? planningValue(national,'classification',lang) : ''
+    let value=planningValue(national,field,lang)
+    if (national.state!=='ready' && national.state!=='loading') {
+      const regional=field==='zone' ? e.zoningNames?.[lang] : limitValue
+      if (regional && (field==='zone' || mappedLimits)) value=regional+' · A55 '+value
+      else if (field==='zone' && national.state==='missing') value=t('公開データでは用途地域を確認できませんでした','Public data did not establish the zoning')+'（'+value+'）'
+    }
+    const regionalMetric=national.state!=='ready' ? (field==='zone'?z:limits) : undefined
+    row('planning',planning,value,national.state==='ready'?'estimate':regionalMetric?.knownFraction?'partial':'ask',regionalMetric,[classification,planningBasis[lang]].filter(Boolean).join(' · '),t('国土数値情報 都市計画決定情報データ','MLIT city planning decisions'),[planningSource])
+    if (national.state==='ready') {
+      const added=rows[rows.length-1]
+      added.date=national.retrievedAt
+      added.sourceRefs=[{title:added.source,url:planningSource,date:added.date??''}]
+    }
+  }
+  if (national) planningRow('zone')
+  else row('planning',planning,e.zoningNames?.[lang] ?? t('公開データでは用途地域を確認できませんでした','Public data did not establish the zoning'),z?.knownFraction?'partial':'ask',z,t('現行の指定は窓口で確認','Confirm current designation with the office'))
+
   row('planning', planning, t('都市計画道路・公園などが敷地にかかるか確認', 'Check for planned roads, parks and other facilities'))
+  function landRow(farm:boolean) {
+    const r=e.landUse!
+    const office=farm?t('農業委員会・農業振興担当','Agricultural committee and promotion office'):t('市町村の景観・自然環境担当','Municipal landscape and environment offices')
+    row(farm?'farmland':'ordinance',office,landValue(r,farm,lang),r.state==='ready'?'partial':'ask',undefined,landBasis[lang],t('国土数値情報','MLIT National Land Numerical Information'),landSources)
+    const added=rows[rows.length-1]
+    if (r.state==='ready') added.sourceRefs=landSources.map(url=>({title:added.source,url,date:''}))
+  }
   const farm = e.farmland?.state === 'detected'
-  row('farmland', t('農業委員会', 'Agricultural committee'), farm || e.farmlandChecked
+  if (e.landUse) landRow(true)
+  else row('farmland', t('農業委員会', 'Agricultural committee'), farm || e.farmlandChecked
     ? t(`OSMに農地の表示${farm ? 'あり' : 'なし'}（農地台帳ではありません）`, `OSM farmland overlap: ${farm ? 'mapped' : 'none mapped'} (not the farmland register)`) : unknown,
     farm || e.farmlandChecked ? 'partial' : 'ask', undefined, metric('farmland')?.formula[lang], osm, ['https://map.maff.go.jp/'])
   row('forest', t('都道府県・市町村の森林担当', 'Prefectural or municipal forestry office'), t('地域森林計画対象民有林・保安林か確認', 'Check regional forest plan and protected forest status'))
@@ -73,19 +109,15 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     }
     row(id, item.office[lang], item.questions.map(q => q[lang]).join(' '), 'ask', undefined, '', '', id === 'fill' ? ['https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A56-2025.html'] : [])
   }
-  row('ordinance', t('市町村の景観・自然環境担当', 'Municipal landscape and environment offices'), t('景観・自然保護の条例と対象区域を確認', 'Check local landscape and conservation restrictions'))
-  const limits = metric('coverageFar')
-  const {coverage, far} = e.zoningLimits ?? {}
-  const mappedLimits = coverage != null || far != null
-  const limitValue = mappedLimits
-    ? t('収録部分', 'Mapped portion') + ' · ' + [t('建蔽率', 'Coverage') + ' ' + (coverage == null ? unknown : coverage + '%'), t('容積率','FAR') + ' ' + (far == null ? unknown : far + '%')].join(' / ')
-    : limits?.value[lang]
-  row('planning', planning, [limitValue, t('防火・準防火は要確認', 'Verify fire and quasi-fire zones')].filter(Boolean).join(' / '), mappedLimits || limits?.knownFraction ? 'partial' : 'ask', limits)
+  if (e.landUse) landRow(false)
+  else row('ordinance', t('市町村の景観・自然環境担当', 'Municipal landscape and environment offices'), t('景観・自然保護の条例と対象区域を確認', 'Check local landscape and conservation restrictions'))
+  if (national) planningRow('limits')
+  else row('planning', planning, [limitValue, t('防火・準防火は要確認', 'Verify fire and quasi-fire zones')].filter(Boolean).join(' / '), mappedLimits || limits?.knownFraction ? 'partial' : 'ask', limits,t('現行の指定は窓口で確認','Confirm current designation with the office'))
   const roadNote = t('建築基準法上の道路種別・接道は建築指導担当に確認', 'Confirm statutory road classification and frontage with building control')
   const frontage = extras.frontage
   if (frontage) {
     row('building', t('建築指導担当','Building control office'), [
-      frontage.metres === 0 ? t('敷地に接する道路あり','A road touches the parcel boundary') : t('敷地境界から','From parcel boundary') + ' ' + Math.round(frontage.metres) + ' m',
+      frontage.metres === 0 ? t('敷地に接する道路あり','A road touches the parcel boundary') : t('最寄りの道路まで約'+Math.round(frontage.metres)+' m','Nearest road about '+Math.round(frontage.metres)+' m away'),
       frontage.width?.[lang],
       frontage.category?.[lang],
     ].filter(Boolean).join(' / '), 'partial', undefined, t('敷地周辺の地理院タイルで最寄りの道路。','Nearest road in GSI tiles near the parcel. ') + roadNote, t('国土地理院 ベクトルタイル','GSI vector tiles'), ['https://maps.gsi.go.jp/development/vt.html'])
@@ -93,12 +125,12 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   } else {
     const missing = frontage === null ? t('敷地周辺で道路を確認できません','No nearby road found in the retrieved tiles')
       : t('前面道路のデータを取得できませんでした','Frontage road data could not be retrieved')
-    row('building', t('建築指導担当','Building control office'), missing, 'ask', undefined, roadNote)
+    row('building', t('建築指導担当','Building control office'), t('窓口に確認','Check with the office'), 'ask', undefined, missing+' · '+roadNote)
     if (frontage === undefined) rows[9].note = t('公開データ取得できず・要確認','Public data unavailable · verify with office')
   }
   const hazards = ['flood', 'surge', 'tsunami', 'debris', 'steep', 'landslip'].map(metric)
-  row('hazards', surveyOffices.hazards.office[lang], hazards.map(m => m && m.label[lang] + ' ' + m.value[lang]).filter(Boolean).join(' / ') || unknown,
-    hazards.every(m => m && m.knownFraction === 1) ? 'confirmed' : 'partial', hazards[0])
+  row('hazards', surveyOffices.hazards.office[lang], hazards.map(m => m && m.label[lang] + ' ' + (m.surveyValue ?? m.value)[lang]).filter(Boolean).join(' / ') || unknown,
+    hazards.every(m => m && m.knownFraction === 1) ? 'confirmed' : 'partial', hazards[0], t('公表された浸水・土砂災害の想定区域を確認','Based on published inundation and landslide hazard areas'))
   const missingPower = e.powerFailed ? t('データを取得できませんでした（再試行できます）','Could not retrieve data (retry available)') : unknown
   const sub = e.nearestSupply
   const route = e.candidates?.find(c => c.kind === 'substation' && sub?.id && c.candidateId === sub.id)?.roadKm
@@ -128,7 +160,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   for (const r of rows) {
     if (r.status !== 'confirmed' && r.status !== 'partial') continue
     let sources = r.sourceRefs ?? []
-    if (r.no === 3) sources = [osmReference(undefined,metric('farmland')?.retrievedAt ?? '')]
+    if (r.no === 3 && !e.landUse) sources = [osmReference(undefined,metric('farmland')?.retrievedAt ?? '')]
     if (r.no === 10) sources = frontage
       ? [{title:r.source,url:gsiTiles,date:frontage.retrievedAt ?? ''}]
       : [osmReference(e.nearestRoad,metric('road')?.retrievedAt ?? '')]
@@ -166,12 +198,14 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     r.note = undefined
     r.status = 'answered'
   }
+  const hazardRow = rows.find(r => r.no === 11)
+  if (hazardRow) hazardRow.note = [hazardRow.note, t('液状化・内水は地図レイヤーで確認できます（判定には未使用）', 'Liquefaction and inland flooding can be viewed in the map layers. Neither is used in the assessment.')].filter(Boolean).join('\n')
   return rows
 }
 
 export function exportSurvey(rows: SurveyRow[], lang: Lang, csv = true, metadata: string[][] = []) {
-  const headers = [text('番号','No.'), text('項目','Item'), text('状況','Status'), text('内容','Value'), text('確認先','Office')].map(h => h[lang])
-  return spreadsheet([...metadata, headers, ...rows.map(r => [String(r.no), r.label, statuses[r.status][lang], r.value, r.askWho])], csv)
+  const headers = [text('番号','No.'), text('項目','Item'), text('状況','Status'), text('内容','Value'), text('確認先','Office'), text('備考・根拠','Notes and basis')].map(h => h[lang])
+  return spreadsheet([...metadata, headers, ...rows.map(r => [String(r.no), r.label, statuses[r.status][lang], r.value, r.askWho, [r.note,r.basis,...r.links].filter(Boolean).join(' · ')])], csv)
 }
 
 export function spreadsheet(cells: string[][], csv = true) {

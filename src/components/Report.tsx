@@ -14,6 +14,8 @@ import { checklist, marks } from '../engine/checklist'
 import { useEffect, useState } from 'react'
 import { centroid } from '@turf/turf'
 import type { Assumptions, Evaluation, Evidence, InquiryRecords, Lang, MunicipalData, Site } from '../types'
+import { planningBasis,planningSource } from '../engine/planningData'
+import { landSources,landNames,landBasis,okayamaNote } from '../engine/landUseData'
 import { fillBasis, fillSource } from '../engine/fillRegulation'
 import { FACILITY_LABELS, ASSUMPTION_FIELDS, PRIORITIES, priorityLabel, GSI_DEM_DOC, HAZARD_CATALOG, ZONING_CATALOG } from '../config'
 import { CATEGORY_LABELS, METRIC_VERDICTS, tr } from '../i18n'
@@ -59,6 +61,8 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
     { title: tr('gsiSource', lang), url: GSI_DEM_DOC, date: evidence?.terrain.retrievedAt },
     { title: tr('hazardSource', lang), url: HAZARD_CATALOG, date: evidence?.hazards.flood.retrievedAt },
     { title: '© OpenStreetMap contributors · ODbL', url: 'https://www.openstreetmap.org/copyright', date: evidence?.power.retrievedAt },
+    { title: planningBasis[lang]+' · CC BY 4.0', url: planningSource, date:result.planning?.state==='ready'?result.planning.retrievedAt:undefined },
+    ...landSources.map((url,i)=>({url,title:[landNames[5],landNames[11],landNames[14]][i][lang]+' · '+landBasis[lang]+' · CC BY 4.0 · '+okayamaNote[lang],date:''})),
     { title: fillBasis[lang]+' · CC BY 4.0', url: fillSource, date:'2025-07-18' },
     { title: tr('zoningSource', lang), url: ZONING_CATALOG, date: evidence?.zoning.retrievedAt },
   ]

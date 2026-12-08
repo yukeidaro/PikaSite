@@ -289,6 +289,8 @@ export const UI = {
   mapError: text('地図を表示できません。WebGLを有効にして再読込してください。', 'Map unavailable. Enable WebGL and reload.'),
   dismiss: text('通知を閉じる', 'Dismiss notification'),
   liveArea: text('描画面積', 'Drawn area'),
+  landUseZones:text('農業地域・自然公園（目安・古いデータ）','Agricultural regions and natural parks (historic estimates)'),
+  planningZones:text('用途地域（目安）','Use zones (estimate)'),
   fillZones: text('盛土規制区域（目安）','Embankment regulation zones (estimate)'),
   lots: text('筆（登記所備付地図）', 'Lots (registry map)'),
   dataSources: text('データと出典', 'Data & provenance'),

@@ -14,7 +14,7 @@ export type FillResult = {state:'missing'|'failed'} | {state:'1'|'2'|'both'|'par
 function rings(parcel:Parcel):Position[][] {
   return parcel.geometry.type === 'Polygon' ? parcel.geometry.coordinates : parcel.geometry.coordinates.flat()
 }
-function boundaryDistance(site:Parcel,zone:Parcel) {
+export function boundaryDistance(site:Parcel,zone:Parcel) {
   let nearest = 100
   for (const a of rings(site)) for (const b of rings(zone)) {
     const left = lineString(a), right = lineString(b)
@@ -73,7 +73,7 @@ export function fillRegulation(site:Parcel,data:FillData|null|undefined):FillRes
 export function fillValue(r:FillResult,lang:Lang) {
   if (!('shares' in r)) return (r.state === 'missing' ? text('この市町村は公開データ未整備','Public data unavailable for this municipality') : text('取得できませんでした','Could not retrieve data'))[lang]
   const values = kinds.filter(k=>r.shares[k]>0).map(k=>{
-    const pct = Number((100*r.shares[k]).toFixed(1))
+    const pct = Math.round(100*r.shares[k])
     if (k === '9') return text('区域の種類は記載なし（敷地の'+pct+'%）。窓口で確認','Zone kind unspecified ('+pct+'% of site). Confirm with the office.')[lang]
     return text(fillKinds[k].ja+'の内側（敷地の'+pct+'%）',fillKinds[k].en+' ('+pct+'% of site)')[lang]
   })
