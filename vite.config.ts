@@ -56,7 +56,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
           if (bytes > limit) this.error(`${file.name} exceeds its gzip budget: ${bytes} > ${limit} bytes`)
         }
         console.info(`Total JavaScript: ${total} / 770000 gzip bytes`)
-        if (total > 770000) this.error(`Total JavaScript exceeds its gzip budget: ${total} > 761000 bytes`)
+        if (total > 770000) this.error(`Total JavaScript exceeds its gzip budget: ${total} > 770000 bytes`)
       },
     }, {
       name: 'compressed-public-data',

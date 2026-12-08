@@ -289,7 +289,7 @@ export default function App() {
     controller.current?.abort()
     request.current++
     updateMapUrl(next.id)
-    setBasemap('pale'); setSite(next); setView('site'); setEvidence(null); setLoading(false); setNotice(null)
+    setBasemap('seamlessphoto'); setSite(next); setView('site'); setEvidence(null); setLoading(false); setNotice(null)
     setLayout({ option: 'A', rotation: 0, edited: false }); setLayoutReason(null); removedHalls.current = []
   }
   const runEvaluation = async (next: Site, nextAssumptions?: Assumptions, allowLive = external) => {
@@ -347,7 +347,7 @@ export default function App() {
     setModal(null)
     setBoundaryEdited(false)
     setLayout({ option: 'A', rotation: 0, edited: false }); setLayoutReason(null); setEditingLayout(false); removedHalls.current = []
-    setBasemap('pale')
+    setBasemap('seamlessphoto')
     const currentUse = sample.id === 'tama' ? text('現況は運動場。再開発・管理者の権利は未確認。', 'Existing sports ground; redevelopment / administrator rights unverified.')
       : sample.id === 'sagamihara' ? text('現況は駐車場。再開発・管理者の権利は未確認。', 'Existing parking ground; redevelopment / administrator rights unverified.') : text('現況利用・取得・所有権は未確認。', 'Current use / acquisition / ownership unverified.')
     const ocean = sample.kind === 'ocean'
@@ -594,7 +594,7 @@ export default function App() {
     setModal(null)
     setWorkingReplies(savedSite)
     setLayout(savedSite.layout ?? { option: 'A', rotation: 0, edited: false })
-    setBasemap('pale')
+    setBasemap('seamlessphoto')
     void runEvaluation(savedSite.site.id.startsWith('parcel-') ? { ...savedSite.site, ocean: false } : savedSite.site, { ...DEFAULTS, ...savedSite.assumptions, ...(keepTarget && activeTarget) })
   }
   const search = async (event: React.FormEvent) => {
