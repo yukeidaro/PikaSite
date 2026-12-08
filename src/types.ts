@@ -97,8 +97,8 @@ export type TerrainStats = {
 }
 export type HazardKey = keyof typeof tileLayers.hazards
 export type ZoningData = { features: FeatureCollection; retrievedAt: string; vintage: string; source: string; reason?: Text }
-export type Evidence = { bathy?: import('./bathymetry').BathyStats; power: PowerData; hazards: Record<HazardKey, RasterStats>; terrain: TerrainStats; zoning: ZoningData; sampledAt: string; pending?: string[] }
-export type Metric = {
+export type Evidence = { planning?: Evaluation["planning"]; bathy?: import('./bathymetry').BathyStats; power: PowerData; hazards: Record<HazardKey, RasterStats>; terrain: TerrainStats; zoning: ZoningData; sampledAt: string; pending?: string[] }
+export type Metric = { surveyValue?: Text;
   id: string
   label: Text
   value: Text
@@ -162,6 +162,9 @@ export type ExistingFeatures = {
   reason?: Text
 }
 export type Evaluation = {
+  zoningNames?: Text
+  planning?: import("./engine/planningData").PlanningResult
+  landUse?: import("./engine/landUseData").LandResult
   fill?: import("./engine/fillRegulation").FillResult
   siteLots?: import('./engine/lots').LotResult
   routeLots?: import('./engine/lots').LotResult[]

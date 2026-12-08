@@ -1,10 +1,16 @@
+import { officialLayers } from './officialLayers'
 import { fetchDisplayTile, type TileLayer } from './data'
 
 let blank: Promise<ArrayBuffer> | undefined
 export async function displayTile(url: string, signal: AbortSignal, onError: () => void) {
   const [layer, z, x, y] = url.replace('sitecheck://', '').split('/')
   try {
-    if (layer === 'slope') {
+    const overlay = officialLayers.find(entry => entry.id === layer)
+    if (overlay) {
+      const response = await fetch(overlay.url.replace('{z}', z).replace('{x}', x).replace('{y}', y), {signal})
+      if (response.ok) return {data: await response.arrayBuffer()}
+      if (response.status !== 404) onError()
+    } else if (layer === 'slope') {
       const { slopeTile } = await import('./engine/routeTerrain')
       const data = await slopeTile(Number(x), Number(y), signal)
       if (data) return { data }
