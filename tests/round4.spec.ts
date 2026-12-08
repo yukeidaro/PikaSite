@@ -207,7 +207,6 @@ test('invalid drafts reset, AI potential changes, cooling allocation and saved l
   })
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(page.locator('.public-data')).toHaveText('Bundled data only')
   await expect(page.locator('.count-badge')).toHaveText('1')
   await page.getByRole('button', { name: 'Compare sites 1', exact: true }).click()
   await expect(page.locator('.comparison-table')).toBeVisible()

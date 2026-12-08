@@ -379,8 +379,10 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addLayer({ id: 'discipline-lines', type: 'line', source: 'discipline-lines', paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'] } })
       map.addLayer({ id: 'discipline-objects', type: 'fill-extrusion', source: 'discipline-objects', paint: { 'fill-extrusion-color': ['get', 'color'], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-opacity': .92 } })
       map.addLayer({ id: 'draft-line', type: 'line', source: 'draft', paint: { 'line-color': '#186b61', 'line-width': 2.5, 'line-dasharray': [2, 1] } })
-      map.addLayer({ id: 'connection-line', type: 'line', source: 'connection', paint: { 'line-color': '#855015', 'line-width': 1, 'line-dasharray': [3, 2] } })
-      map.addLayer({ id: 'along-road', type: 'line', source: 'along-road', paint: { 'line-color': ['match', ['get', 'kind'], 'tap', '#7349a5', '#007b71'], 'line-width': 3, 'line-offset': ['match', ['get', 'kind'], 'tap', 1.5, -1.5] } })
+      map.addLayer({ id: 'connection-casing', type: 'line', source: 'connection', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 5.5, 'line-opacity': .85 } })
+      map.addLayer({ id: 'connection-line', type: 'line', source: 'connection', paint: { 'line-color': '#855015', 'line-width': 2.5, 'line-dasharray': [3, 2] } })
+      map.addLayer({ id: 'along-road-casing', type: 'line', source: 'along-road', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 7, 'line-opacity': .85, 'line-offset': ['match', ['get', 'kind'], 'tap', 1.5, -1.5] } })
+      map.addLayer({ id: 'along-road', type: 'line', source: 'along-road', paint: { 'line-color': ['match', ['get', 'kind'], 'tap', '#7349a5', '#007b71'], 'line-width': 4, 'line-offset': ['match', ['get', 'kind'], 'tap', 1.5, -1.5] } })
       map.addLayer({ id: 'connection-endpoints', type: 'circle', source: 'connection-endpoints', paint: { 'circle-radius': 7, 'circle-color': '#855015', 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } })
       for (const id of ['layout-muted', 'layout']) map.addLayer({ id, type: 'fill-extrusion', source: 'layout', paint: { 'fill-extrusion-color': id === 'layout' ? ['get', 'color'] : '#c1caca', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': id === 'layout' ? .98 : .18 } })
       map.addLayer({ id: 'separation-bands', type: 'fill-extrusion', source: 'separation', paint: { 'fill-extrusion-color': '#ce9253', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-opacity': .3 } })
@@ -398,6 +400,8 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       const sampleHit = map.queryRenderedFeatures(event.point, { layers: ['sample-fill'] })[0]
       const sample = SAMPLES.find(sample => sample.id === sampleHit?.properties?.id)
       if (sample) { latest.current.onSample(sample); return }
+      const box: [[number, number], [number, number]] = [[event.point.x - 6, event.point.y - 6], [event.point.x + 6, event.point.y + 6]]
+      if (map.queryRenderedFeatures(box, { layers: ['connection-line', 'along-road', 'connection-endpoints'] }).length) { latest.current.jump('power'); return }
       const hit = map.queryRenderedFeatures(event.point, { layers: ['layout', 'layout-muted'] })[0]
       const module = latest.current.evaluation?.fit.features.features.find(f => f.properties.id === String(hit?.properties?.id).split('-unit-')[0])
       setInspection(module?.properties ?? null)
@@ -729,10 +733,12 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     const endpoints = candidates.map(r => ({ point: r.straight[1], name: r.label?.[props.lang], tap: r.kind === 'tap' }))
     if (landing && nearest) endpoints.push({ point: nearest.coordinates, name: nearest.name, tap: false })
     if (!brief && overview) for (const endpoint of endpoints) {
-      const element = document.createElement('div')
+      const element = document.createElement('button')
       element.className = 'supply-endpoint'
       element.dataset.testid = endpoint.tap ? 'tap-endpoint' : 'supply-endpoint'
       element.textContent = endpoint.name || tr('candidateOnly', props.lang)
+      element.title = text('右側の「電力」を開く', 'Open Power on the right')[props.lang]
+      element.addEventListener('click', event => { event.stopPropagation(); latest.current.jump('power') })
       markers.push(new maplibregl.Marker({ element, anchor: endpoint.tap ? 'bottom' : 'top', offset: [0, endpoint.tap ? -10 : 10] }).setLngLat([endpoint.point[0], endpoint.point[1]]).addTo(map))
     }
     const labels: { element: HTMLButtonElement; priority: number; polygon: Position[] }[] = []
@@ -951,7 +957,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     </div>
     <div className="map-bottom-stack">
     {!brief && disciplineCard}
-    {props.mode === "none" && (props.evaluation || props.layers.lots || props.layers.slope || props.layers.flood || props.layers.surge || props.layers.tsunami || props.layers.landslide) && <details className="map-legends" key={String(brief)} ><summary>{text("凡例","Legend")[props.lang]}</summary><div className="map-layer-notes chip-popup">
+    {props.mode === "none" && (props.evaluation || props.layers.lots || props.layers.slope || props.layers.flood || props.layers.surge || props.layers.tsunami || props.layers.landslide) && <details className="map-legends" key={`${brief}-${overview}`} open={!brief && (overview || window.innerWidth >= 768)}><summary>{text("凡例","Legend")[props.lang]}</summary><div className="map-layer-notes chip-popup">
       {brief && <div className="brief-key">{[
         ...voltageKey,
         ['#ffd66a',text('敷地','Parcel')[props.lang]],

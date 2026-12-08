@@ -31,8 +31,8 @@ export default function FeedbackPanel({context, table, close}: {context: Feedbac
     setStatus(result.ok ? 'sent' : 'error')
   }
   return <dialog className="feedback-panel no-print" ref={dialog} onCancel={e => {e.preventDefault(); e.stopPropagation(); close()}} aria-labelledby="feedback-title">
-    <header><h2 id="feedback-title">{t('ご意見','Feedback')}</h2><button onClick={close}>{t('閉じる','Close')}</button></header>
-    {status === 'sent' ? <p role="status">{t('ご意見ありがとうございます。','Thank you for your feedback.')}</p> : <>
+    <header><h2 id="feedback-title">{t('フィードバック','Feedback')}</h2><button onClick={close}>{t('閉じる','Close')}</button></header>
+    {status === 'sent' ? <p role="status">{t('フィードバックありがとうございます。','Thank you for your feedback.')}</p> : <>
       <fieldset disabled={status === 'sending'}><legend>{t('種類','Category')}</legend>
         {Object.entries(categories).map(([key,label]) => <button key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>{label[lang]}</button>)}</fieldset>
       <fieldset disabled={status === 'sending'}><legend>{t('評価（任意）','Rating (optional)')}</legend>

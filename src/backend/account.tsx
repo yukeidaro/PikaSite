@@ -9,7 +9,7 @@ const kinds = [text('用地の評価','Site evaluations'),text('用地の読み�
 export function AccountHeader({lang}: {lang: Lang}) {
   const account = useContext(Account)
   const [counts,setCounts]=useState<number[]|null>()
-  if (!account) return <><small className="device-status no-print">{text('この端末にだけ保存','Saved on this device only')[lang]}</small>{backendConfigured() && <button onClick={()=>window.dispatchEvent(new Event('pika:login'))}>{text('ログイン','Sign in')[lang]}</button>}</>
+  if (!account) return <>{backendConfigured() && <button className="header-login no-print" title={text('いまはこの端末にだけ保存されます。ログインするとクラウドにも保存できます。','Saved on this device only for now. Sign in to also save to the cloud.')[lang]} onClick={()=>window.dispatchEvent(new Event('pika:login'))}>{text('ログイン','Sign in')[lang]}</button>}</>
   const status = account.save==='saved' ? text('クラウドに保存済み','Saved to cloud') : account.save==='saving' ? text('保存中…','Saving…') : text('オフライン · この端末にだけ保存','Offline · saved on this device only')
   return <details className="account-header" onToggle={async e=>{
     if (!e.currentTarget.open) return
