@@ -92,7 +92,7 @@ export function clearLocalSiteData() {
     for (const key of keys) if (key?.startsWith(workingPrefix) || key === "pika:agent-conversation" || key === "pikasite:conversation:v1") sessionStorage.removeItem(key)
   }
   const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-  for (const key of keys) if (key === KEY || key?.startsWith(`${KEY}:recovery`) || key?.startsWith('pika:survey:')) localStorage.removeItem(key)
+  for (const key of keys) if (key === KEY || key?.startsWith(`${KEY}:recovery`) || key?.startsWith('pika:survey:') || key?.startsWith('pika:draft:')) localStorage.removeItem(key)
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'
@@ -165,6 +165,7 @@ function isInquiries(records: unknown): records is NonNullable<SavedSite['inquir
       isRecord(record) && ['not-asked', 'asked', 'answered', 'blocked'].includes(String(record.status))
       && (record.appliesTo === undefined || Array.isArray(record.appliesTo) && record.appliesTo.every(n => Number.isInteger(n) && n >= 1 && n <= 15))
       && (record.beforeBoundary === undefined || typeof record.beforeBoundary === 'boolean')
+      && (record.sentRecipient === undefined || typeof record.sentRecipient === 'string')
       && (record.reason === undefined || typeof record.reason === 'string')
       && ['lots','owners'].every(key => record[key] === undefined || typeof record[key] === 'string' && /^\d*$/.test(record[key]))
       && ['date', 'who', 'answer', 'gap', 'capacityKva', 'energizationDate', 'contributionYen'].every(key => typeof record[key] === 'string')

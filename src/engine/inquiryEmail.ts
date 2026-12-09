@@ -13,3 +13,9 @@ export function mailto(address: string, subject: string, body: string) {
   const recipient = address.split('@').map(encodeURIComponent).join('@')
   return `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\r?\n/g, '\r\n'))}`
 }
+
+export function consultationMail(address: string, subject: string, body: string) {
+  const full = mailto(address, subject, body)
+  const copyBody = full.length > 1800
+  return { copyBody, href: copyBody ? full.slice(0, full.indexOf('&body=')) : full }
+}

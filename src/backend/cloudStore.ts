@@ -44,7 +44,7 @@ export function clearProjects() {
 }
 const shortlist = 'sitecheck:shortlist:v1'
 function allowed(key:string) {
-  return ['site:', 'pika:working:', 'pika:survey:'].some(p=>key.startsWith(p)) || ['pika:survey-author','pika:agent-conversation','pikasite:conversation:v1'].includes(key)
+  return ['site:', 'pika:draft:', 'pika:working:', 'pika:survey:'].some(p=>key.startsWith(p)) || ['pika:survey-author','pika:agent-conversation','pikasite:conversation:v1'].includes(key)
 }
 export function cleanSurvey(raw:string) {
   const form = JSON.parse(raw)

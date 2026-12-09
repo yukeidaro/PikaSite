@@ -220,7 +220,7 @@ describe('evidence-led evaluation', () => {
     expect(result.nearestSupply?.voltage).toBe(expected)
     const draft = consultationDraft({ id: 'regional', name: { ja: '試験', en: 'Test' }, location: { ja: '', en: '' }, polygon: parcel }, result, { ...DEFAULTS, targetMw: result.fit.itMw }, 'en', null, false)
     expect(draft).toContain(`Requested voltage: ${expected / 1000} kV`)
-    expect(draft).toContain(`Regional bus fixture (${expected / 1000}kV`)
+    expect(draft).toContain(`Regional bus fixture (${expected / 1000} kV`)
   })
   it('does not worsen a decision when compatible zoning becomes known; counts union coverage without double-counting', () => {
     const data = evidence()
@@ -494,7 +494,7 @@ describe('evidence-led evaluation', () => {
     expect(result.nearestLine).toMatchObject({ voltage: 66000, outsideGuide: true })
     expect(result.evidenceWarnings.some(w => w.code === 'grid-unconfirmed')).toBe(false)
     const draft = consultationDraft({ id: 'test', name: { ja: '試験', en: 'Test' }, location: { ja: '', en: '' }, polygon: site }, result, DEFAULTS, 'en', null, false)
-    expect(draft).toContain('Alternative fixture (66kV')
+    expect(draft).toContain('Alternative fixture (66 kV')
     expect(draft).toContain('outside the indicative demand-voltage guide, not excluded')
   })
   it.each(['ja', 'en'] as const)('omits the internal verdict and blockers from the copied %s draft', lang => {
@@ -502,6 +502,8 @@ describe('evidence-led evaluation', () => {
     data.hazards.flood = raster([255, 183, 183, 255])
     const result = evaluate(site, DEFAULTS, data)
     const draft = consultationDraft({ id: 'test', name: { ja: '試験', en: 'Test' }, location: { ja: '', en: '' }, polygon: site }, result, DEFAULTS, lang, null, false)
+    expect(draft).not.toContain(lang === 'en' ? 'NOT SENT' : '下書き・未送信')
+    expect(draft).toContain(Math.round(result.areaM2).toLocaleString('en-US') + ' m²')
     expect(draft).not.toContain(lang === 'en' ? 'Screening verdict: Challenging' : '一次評価：難しい')
     expect(draft).not.toContain(result.knockouts[0][lang])
     expect(draft).toContain(lang === 'en' ? 'Requested receiving demand' : '希望受電電力')

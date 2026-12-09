@@ -12,6 +12,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const origins = [env.VITE_VOICE_API_URL, env.VITE_SUPABASE_URL]
     .filter(value => value?.trim()).map(value => new URL(value.trim()).origin)
+  const assistUrl = env.VITE_DRAFT_ASSIST_URL?.trim()
+  if (assistUrl && /^(?:https?:)?\/\//i.test(assistUrl)) origins.push(new URL(assistUrl, 'https://localhost').origin)
   const nonce = command === 'serve' && !isPreview ? randomBytes(24).toString('base64') : undefined
   const connections = [
     "'self'", ...origins,
@@ -102,7 +104,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
             if (/[/]components[/](BriefMap|InquiryMapUpdates|InquiryUpdateVisual)\.tsx$/.test(id) || id.endsWith('/engine/inquiryMap.ts') || /[/]components[/]inquiry(Map|Updates)\.css$/.test(id)) return 'map-overlays'
             if (/[/]components[/](LayoutEditor|FacilityEditor|Assumptions)\.tsx$/.test(id)) return 'layout-editors'
             // Keep the survey and comparison views in a shared on-demand bundle.
-            if (id.endsWith('/engine/surveyForm.ts') || /[/]components[/](SurveyDeliverable|SurveyForm|Report|Inquiries|Comparison|InquirySources|InquiryContact|StakeholderPacket|LiveInquiryCall|UtilityFormDraft|UtilityGuidance|InquiryAnswerEvidence)\.tsx$/.test(id)) return 'survey-reports'
+            if (id.endsWith('/engine/surveyForm.ts') || /[/]components[/](SurveyDeliverable|SurveyForm|Report|DraftEditor|DraftMail|Inquiries|Comparison|InquirySources|InquiryContact|StakeholderPacket|LiveInquiryCall|UtilityFormDraft|UtilityGuidance|InquiryAnswerEvidence)\.tsx$/.test(id)) return 'survey-reports'
             // MapLibre and React both use the CommonJS helper. Keep login independent of the map.
             if (id.includes('commonjsHelpers.js') || /[/]node_modules[/](?:react|react-dom|scheduler)[/]/.test(id)) return 'react-runtime'
             if (id.endsWith('/maplibre-gl/dist/maplibre-gl.js')) return 'maplibre'

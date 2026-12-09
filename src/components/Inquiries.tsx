@@ -123,6 +123,7 @@ function ReplyDialog({item,initial,lang,onSave,onClose}: {
         </select></label>
         <label>{text('理由・根拠','Reason given')[lang]}<textarea rows={2} value={record.reason ?? ''} onChange={event => update({ reason: event.target.value })} /><small>{text('類似案件で回答を再利用するため、窓口がその結論に至った理由を記録してください。','Record why the office reached its conclusion so colleagues can reuse the answer in similar cases.')[lang]}</small></label>
         <div className="inquiry-fields">
+          {record.sentRecipient && <p>{text('送信した宛先','Sent to')[lang]} · {record.sentRecipient}</p>}
           <label>{text('確認先（部署・担当者・電話）','Office, contact and phone')[lang]}<input value={record.who} onChange={event => update({ who: event.target.value })} /></label>
         </div>
         {item.id === 'lots' && <label>{text('確認した筆数','Verified lot count')[lang]}<input type="number" min="0" step="1" value={record.lots ?? ''} onChange={event => { if (event.currentTarget.validity.valid && /^\d*$/.test(event.target.value)) update({ lots: event.target.value }) }} /></label>}

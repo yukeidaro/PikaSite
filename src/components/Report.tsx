@@ -11,7 +11,7 @@ import { LotSource } from './LotSource'
 import { routeScoring } from '../engine/evaluate'
 import { RouteCandidates } from './RouteCandidates'
 import { checklist, marks } from '../engine/checklist'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { centroid } from '@turf/turf'
 import type { Assumptions, Evaluation, Evidence, InquiryRecords, Lang, MunicipalData, Site } from '../types'
 import { planningBasis,planningSource } from '../engine/planningData'
@@ -19,18 +19,27 @@ import { landSources,landNames,landBasis,okayamaNote } from '../engine/landUseDa
 import { fillBasis, fillSource } from '../engine/fillRegulation'
 import { FACILITY_LABELS, ASSUMPTION_FIELDS, PRIORITIES, priorityLabel, GSI_DEM_DOC, HAZARD_CATALOG, ZONING_CATALOG } from '../config'
 import { CATEGORY_LABELS, METRIC_VERDICTS, tr } from '../i18n'
-import { consultationDraft } from '../engine/draft'
+import { DraftEditor, draftHeading } from './DraftEditor'
+import { DraftMail } from './DraftMail'
+import { projectRead, projectWrite } from '../backend/cloudStore'
+import { draftBody, draftFacts } from '../engine/draft'
 import { reportMetrics } from '../engine/evaluate'
 import { reverseAddress } from '../data'
 import { Icon, Modal } from './ui'
 import { coordinates, jstDate, planSummary } from '../format'
-import { generateInquiries, inquiryProgress, INQUIRY_UI, STATUS_LABELS } from '../engine/inquiries'
+import { emptyRecord, generateInquiries, inquiryProgress, INQUIRY_UI, STATUS_LABELS } from '../engine/inquiries'
 import { OfficeContact, RegulatorySources, SiteRuleChecks } from './InquirySources'
 import { InquiryAnswerEvidence } from './InquiryAnswerEvidence'
 import { BEFORE_BOUNDARY, hasRecordedAnswer, hasRecordedUtilityValues, PUBLIC_PREDICTIONS } from '../engine/inquiryAnswers'
 
-type Props = { surveyState:SurveyState; frontage?: import('../engine/frontage').Frontage; onInquiry: (id: string) => void; inquiries: InquiryRecords; municipal: MunicipalData | null; site: Site; result: Evaluation; evidence: Evidence | null; assumptions: Assumptions; onChange: (values: Assumptions) => void; snapshot: string | null; lang: Lang; initialTab: 'report' | 'draft'; external: boolean; onClose: () => void }
-export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, site, result, evidence, assumptions, onChange, snapshot, lang, initialTab, external, onClose }: Props) {
+function subscribeDraft(refresh: () => void) {
+  window.addEventListener('pika:projects',refresh)
+  window.addEventListener('storage',refresh)
+  return () => { window.removeEventListener('pika:projects',refresh); window.removeEventListener('storage',refresh) }
+}
+
+type Props = { updateInquiry: (id:string, record:InquiryRecords[string]) => boolean; surveyState:SurveyState; frontage?: import('../engine/frontage').Frontage; onInquiry: (id: string) => void; inquiries: InquiryRecords; municipal: MunicipalData | null; site: Site; result: Evaluation; evidence: Evidence | null; assumptions: Assumptions; onChange: (values: Assumptions) => void; snapshot: string | null; lang: Lang; initialTab: 'report' | 'draft'; external: boolean; onClose: () => void }
+export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiries, municipal, site, result, evidence, assumptions, onChange, snapshot, lang, initialTab, external, onClose }: Props) {
   const [tab, setTab] = useState<'report' | 'draft'>(initialTab)
   const [formsReady, setFormsReady] = useState(false)
   const [printInquiries, setPrintInquiries] = useState(false)
@@ -41,7 +50,15 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
   const [copyError, setCopyError] = useState(false)
   const decision = projectDecision(result, assumptions, inquiries.utility, lang)
   const fit = result.fit
-  const draft = consultationDraft(site, result, assumptions, lang, address, addressState === 'ok')
+  const facts = draftFacts(site, result, assumptions, lang, address, addressState === 'ok')
+  const generated = draftBody(facts, lang)
+  const key = 'pika:draft:' + site.id
+  const edited = useSyncExternalStore(subscribeDraft, () => projectRead(key, localStorage), () => null)
+  const draft = edited ?? generated
+  function saveDraft(value: string | null) {
+    projectWrite(key,value,localStorage)
+    window.dispatchEvent(new CustomEvent('pika:projects',{detail:key}))
+  }
   const plan = planSummary(assumptions.phasing)
   const items = generateInquiries(site, result, assumptions, municipal)
   useEffect(() => {
@@ -145,8 +162,11 @@ export function Report({ surveyState,frontage, onInquiry, inquiries, municipal, 
         <RegulatorySources data={municipal} lang={lang} expanded={printInquiries} />
       </section>
     </div>
+    <section className="consultation-print"><h2>{draftHeading[lang]}</h2><pre>{draft}</pre></section>
     {tab === 'draft' && <div className="draft-content no-print"><div className="notice info"><Icon name="info" /><p>{tr(addressState === 'ok' ? 'locationVerified' : 'draftHint', lang)}</p></div>
       <details className="draft-input-editor"><summary>{tr('draftInputs', lang)}</summary><div className="consultation-inputs"><label>{tr('supplyDate', lang)}<input type="date" value={assumptions.supplyDate} onChange={event => onChange({ ...assumptions, supplyDate: event.target.value })} /></label><label>{tr('phasing', lang)}<textarea rows={2} placeholder={tr('phasingPlaceholder', lang)} value={assumptions.phasing} onChange={event => onChange({ ...assumptions, phasing: event.target.value })} /></label></div></details>
-      <p className={`small ${addressState === 'error' ? 'error-text' : 'muted'}`} role="status">{addressState === 'loading' ? tr('reverseLoading', lang) : addressState === 'error' ? tr('reverseError', lang) : addressState === 'ok' ? address : tr('locationUnverified', lang)}</p><button className="button secondary small-button" disabled={!external || addressState === 'loading'} onClick={() => { setAddress(null); setAddressState('loading'); setLookup(value => value + 1) }}>{tr('lookupLocation', lang)}</button>{!external && <p className="small">{tr('bundledOnly', lang)}</p>}<textarea className="draft-text" value={draft} readOnly aria-label={tr('draft', lang)} /></div>}
+      <p className={`small ${addressState === 'error' ? 'error-text' : 'muted'}`} role="status">{addressState === 'loading' ? tr('reverseLoading', lang) : addressState === 'error' ? tr('reverseError', lang) : addressState === 'ok' ? address : tr('locationUnverified', lang)}</p><button className="button secondary small-button" disabled={!external || addressState === 'loading'} onClick={() => { setAddress(null); setAddressState('loading'); setLookup(value => value + 1) }}>{tr('lookupLocation', lang)}</button>{!external && <p className="small">{tr('bundledOnly', lang)}</p>}<DraftEditor lang={lang} draft={draft} generated={generated} edited={edited} facts={facts} save={saveDraft} />
+      <DraftMail key={site.id + lang} site={site} lang={lang} item={items.find(item => item.id === 'utility')} draft={draft} record={recipient =>
+        updateInquiry('utility',{...(inquiries.utility ?? emptyRecord()),status:'asked',date:jstDate(new Date().toISOString()),sentRecipient:recipient})} /></div>}
   </Modal>
 }

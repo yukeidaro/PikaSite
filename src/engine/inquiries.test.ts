@@ -46,7 +46,7 @@ describe('site-specific inquiry work list', () => {
     const evaluation = result()
     const html = renderToStaticMarkup(createElement(Report, {
       surveyState:{allLoading:false,roadLoading:false,failed:false,pending:[],retry() {}}, site, result: evaluation, assumptions: DEFAULTS, evidence: null, municipal: null,
-      inquiries: {}, onInquiry() {}, external: false, snapshot: null, lang: 'en', initialTab: 'report', onClose() {}, onChange() {},
+      inquiries: {}, updateInquiry: () => true, onInquiry() {}, external: false, snapshot: null, lang: 'en', initialTab: 'report', onClose() {}, onChange() {},
     }))
     const [first, second] = html.split('<article class="report-page">').slice(1)
     expect(first.indexOf('report-summary')).toBeLessThan(first.indexOf('five-questions'))
