@@ -112,7 +112,7 @@ export function screeningReport(site:Site,e:Evaluation,rows:SurveyRow[],fields:R
   const blocks:Block[] = [{kind:'title',value:t('用地初期スクリーニング調査報告書','Initial site screening report')},table([
     [t('提出先','Recipient'),recipient && recipient+t(' 御中',''),t('報告日','Report date'),reportDate],
     [t('案件名','Project'),fields.project,t('報告書番号','Report number'),fields.number],
-    [t('対象地','Site'),t('所在・地番','Address and lot')+' '+(sitePlace(site,lang)||unknown[lang])+(site.lotText?.trim()?'':t('（地番未特定）',' (lot number unidentified)'))+'\n'+t('対象範囲','Boundary')+' '+(site.boundaryBasis?.[lang] || t('地図上で作図した範囲','Boundary drawn on the map')),t('対象面積','Parcel area'),Number.isFinite(e.areaM2)?t('図上 ','Mapped ')+Math.round(e.areaM2).toLocaleString(lang)+' ㎡':unknown[lang]],
+    [t('対象地','Site'),t('所在・地番','Address and lot')+' '+(sitePlace(site,lang)||unknown[lang])+(site.lotText?.trim() || /\d/.test(sitePlace(site,lang)||'')?'':t('（地番未特定）',' (lot number unidentified)'))+'\n'+t('対象範囲','Boundary')+' '+(site.boundaryBasis?.[lang] || t('地図上で作図した範囲','Boundary drawn on the map')),t('対象面積','Parcel area'),Number.isFinite(e.areaM2)?t('図上 ','Mapped ')+Math.round(e.areaM2).toLocaleString(lang)+' ㎡':unknown[lang]],
   ],[16,42,18,24],false),heading(t('報告の範囲','Scope')), ...scope.map(s=>paragraph(s[lang]))]
   const sections = [t('都市計画・土地利用','City planning and land use'),t('規制区域・道路・ハザード','Regulatory zones, roads and hazards'),t('電力・通信・供給処理設備','Power, communications and utilities')]
   sections.forEach((name,i)=>{
@@ -137,6 +137,8 @@ export function screeningReport(site:Site,e:Evaluation,rows:SurveyRow[],fields:R
       if (answered && r.replyOffice) lines.push(r.replyOffice)
       if (r.waterReply && r.waterReply.who!==r.replyOffice) lines.push(t('水道','Water')+' · '+r.waterReply.who)
       if (r.status==='ask') lines.push(t('確認先：','Office: ')+r.askWho)
+      // Do not say 未確認 twice when the value itself starts with it.
+      if (lines[0]===unknown[lang] && lines.slice(1).find(Boolean)?.startsWith(unknown[lang])) lines.shift()
       const source = [...new Set(citations(r).map(ref=>ref.title))].join(' / ') || r.source
       const checked=longDate(r.date,lang) || citations(r).map(ref=>ref.date).filter(Boolean).sort().reverse().map(d=>longDate(d,lang)).find(Boolean)
       return [itemNumber(r.no)+' '+labels[r.no-1][lang],[...new Set(lines.filter(Boolean))].join('\n'),[t('資料・照会先','Source / office')+' '+source,checked ? t('確認日','Checked')+' '+checked : usesPublicData(r) && t('（データ取得日不明）','(Retrieval date unknown)'),usesPublicData(r)&&t('（公開データ・窓口未確認）','(Public data, unverified by office)')].filter(Boolean).join('\n')]
