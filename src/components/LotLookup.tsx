@@ -91,7 +91,7 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
     {result && [result.matches,result.suggestions].map((list,i)=>list.length>0 && <fieldset key={i}><legend>{i?t('候補：近くの同じ地番（所在地を確認）','Suggestions · same number nearby, verify locality'):t('所在地と地番が一致','Matching locality and number')}</legend>{list.map(f=>{
       const p=f.properties,key=lotKey(p)
       return <label key={key}><input type="checkbox" checked={selected.includes(key)} onChange={()=>setSelected(selected.includes(key)?selected.filter(k=>k!==key):[...selected,key])}/>{[p.大字名,p.丁目名,p.小字名,p.地番].filter(Boolean).join(' ')} · {t('図上面積','Mapped area')} {Math.round(area(f)).toLocaleString()} m² · {p.地図名||'—'} / 1:{p.縮尺分母||'—'} · {t('精度区分','Accuracy')} {p.精度区分||'—'}</label>
-    })}</fieldset>)}
+    })}{i===0 && /字/.test(query.addressText.replace(/^.*?(市|町|村|区)/,'').replace(/^大字/,'')) && list.some(f=>!f.properties.小字名) && <p className="registry-note">{t('この地図データには字名が入っていないため、大字と地番で照合しています。字名は登記事項証明書や公図で確かめてください。','This registry sheet has no 字 name, so the match uses the 大字 and lot number. Check the 字 in the registry certificate or cadastral map.')}</p>}</fieldset>)}
     {result && selected.length>0 && <button className="button primary" onClick={apply}>{t('この区画で評価する','Evaluate selected parcels')}</button>}
     {error && <p role="alert">{error}</p>}</section>
 }
