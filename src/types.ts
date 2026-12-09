@@ -111,6 +111,7 @@ export type Metric = { surveyValue?: Text;
   confidence: Confidence
   partial?: boolean
   knownFraction?: number
+  affectedFraction?: number
   knownVerdict?: Verdict
   scored?: boolean
   decisive?: boolean
@@ -196,6 +197,7 @@ export type Evaluation = {
   gsiRetrievedAt?: string
   gsiLineKm?: number | null
   gsiFailed?: boolean
+  towerFromBoundary?: boolean
   nearestTower?: Nearest | null
   nearestRoad?: Nearest | null
   ocean?: import('./engine/ocean').OceanInfo

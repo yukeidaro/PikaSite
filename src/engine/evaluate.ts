@@ -268,7 +268,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
         summary.en + ' ' + HAZARD_CAVEAT.en),
       text((stats.reason?.ja ?? '') + counts.ja + method.ja, [stats.reason?.en, counts.en, method.en].filter(Boolean).join(' ')),
       { surveyValue: value, source: hazardSource, sourceUrl: HAZARD_CATALOG, retrievedAt: stats.retrievedAt, confidence: stats.known ? 'estimated' : 'unknown', partial: hasUnknown,
-        knownFraction: stats.total ? stats.known / stats.total : 0, knownVerdict, decisive: true })
+        affectedFraction: fraction, knownFraction: stats.total ? stats.known / stats.total : 0, knownVerdict, decisive: true })
   }
   const flood = evidence.hazards.flood
   if (flood.total > 0 && flood.severe / flood.total > SCREENING.severeFraction) knockouts.push({ ...text(`敷地の過半が洪水${SCREENING.severeDepthM} m以上の想定区域に重なります。`, `More than half of the site overlaps mapped flood depths ≥${SCREENING.severeDepthM} m.`), code: 'flood', category: 'hazards', metricId: 'flood' })
@@ -426,8 +426,8 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     `Insufficient hazard evidence: any of the six layers is unassessed or ≥${SCREENING.criticalHazardUnknownFraction * 100}% unknown. This could hide material overlap; Conditional, never offset by averaging other layers.`,
   ), summary: text(`災害の根拠不足：各層の未評価・不明≥${SCREENING.criticalHazardUnknownFraction * 100}%は条件つき。他層の平均で相殺しません。`, `Insufficient hazard evidence: any layer unassessed / ≥${SCREENING.criticalHazardUnknownFraction * 100}% unknown is Conditional; no cross-layer offset.`), code: 'hazards-insufficient', category: 'hazards', metricId: 'flood' })
   const verdict: Verdict = knockouts.length || score < 50 ? 'fail' : score >= 70 && adverseCount < 3 && !categories.some(c => c.verdict === 'fail') && completeness >= 50 && !insufficientHazards && !gridUnconfirmed && !landUnverified && !platformAdverse && !inundationConstraint && !residentialReview && fit.itMw > 0 && !evidence.pending?.length ? 'pass' : 'caution'
-  const nearestTower = nearestAsset(origin, all.filter(f => f.properties.power === 'tower' && f.geometry.type === 'Point'))
-  return { planning:evidence.planning,zoningNames:zoning.codes.length?zoning.names:undefined, powerFailed: !!power.failure, gsiRetrievedAt:power.gsiRetrievedAt, gsiLineKm: power.gsiLineKm, gsiFailed: power.gsiFailed, nearestTower, zoningLimits: { coverage: zoning.coverage, far: zoning.far }, farmlandChecked: power.state !== 'unavailable' && !power.featuresUnknown,
+  const nearestTower = nearestAsset(site, all.filter(f => f.properties.power === 'tower' && f.geometry.type === 'Point'))
+  return { planning:evidence.planning,zoningNames:zoning.codes.length?zoning.names:undefined, powerFailed: !!power.failure, gsiRetrievedAt:power.gsiRetrievedAt, gsiLineKm: power.gsiLineKm, gsiFailed: power.gsiFailed, towerFromBoundary:true, nearestTower, zoningLimits: { coverage: zoning.coverage, far: zoning.far }, farmlandChecked: power.state !== 'unavailable' && !power.featuresUnknown,
     candidates, gridEstimate: connection, residentialOverlap: zoning.codes.some(code => code <= 7 || code === 13), score, verdict, completeness, hazardCompleteness, evidenceWarnings, knockouts, categories, fit, nearest66, nearest154, nearestLine, nearestSupply, nearestDc, nearestRoad: power.roadsUnknown ? null : nearestRoad, existing, areaM2, evaluatedAt: evidence.sampledAt, farmland, earthworkLikely: platformAdverse, mountainous }
 }
 

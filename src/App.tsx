@@ -146,7 +146,7 @@ export default function App() {
   const [searchInput, setSearchInput] = useState('')
   const frontageRequest = useRef<AbortController | null>(null)
   const [roadLoading,setRoadLoading] = useState(false)
-  const [sheetView,setSheetView] = useState(false)
+  const [sheetView,setSheetView] = useState<import('./components/SurveyDeliverable').SurveyTab>('results')
   const [frontage, setFrontage] = useState<import('./engine/frontage').Frontage>()
   const [reportInquiry, setReportInquiry] = useState<{id: string} | null>(null)
   const [query, setQuery] = useState('')
@@ -663,7 +663,7 @@ export default function App() {
     },
   }
   const openSurvey = () => {
-    setSheetView(false); setModal('survey')
+    setSheetView('results'); setModal('survey')
     void recordUsage('deliverable_open',site?.id)
     void readFrontage()
   }
@@ -843,7 +843,7 @@ export default function App() {
       {choices.merged.reason && <p>{choices.merged.reason[lang]}</p>}
       </div>
     </Modal>}
-    {modal === 'survey' && site && result && <Modal title={(sheetView ? text('用地調査票','Land survey sheet') : text('調査成果表（15項目）','Survey deliverable (15 items)'))[lang]} className="report-dialog" lang={lang} onClose={() => setModal(null)}>
+    {modal === 'survey' && site && result && <Modal title={(sheetView==='screening' ? text('初期スクリーニング報告書','Initial screening report') : sheetView==='form' ? text('用地調査票','Land survey sheet') : text('調査成果表（15項目）','Survey deliverable (15 items)'))[lang]} className="report-dialog" lang={lang} onClose={() => setModal(null)}>
       <div className="report-document"><Survey state={surveyState} onForm={setSheetView} assumptions={assumptions} standalone frontage={frontage} site={site} result={result} items={inquiryItems} records={inquiryRecords} lang={lang} open={jumpToInquiry} /></div>
     </Modal>}
     {modal === 'report' && site && result && <Report key={site.id} updateInquiry={updateInquiry} surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} />}

@@ -166,7 +166,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   row('utility', power, stationValues.join(' / ') || missingPower, stationValues.length ? 'partial' : 'ask', undefined,
     t('敷地境界から変電所までの直線距離。道路沿いは受電設備からの目安。','Straight distance from parcel boundary. Road estimate starts at the receiving yard.'), osm)
   row('utility', power, e.nearestTower ? km(e.nearestTower.km) : e.nearestLine ? t('鉄塔の位置データなし。送電線までの距離を表示', 'Tower locations unavailable. Showing distance to line') + ' ' + km(e.nearestLine.km) : e.gsiLineKm != null ? gsiLineLabel(e.gsiLineKm)[lang] : missingPower,
-    e.nearestTower || e.nearestLine || e.gsiLineKm != null ? 'partial' : 'ask', undefined, e.gsiFailed ? gsiFailure[lang] : e.gsiLineKm === null ? gsiEmpty[lang] : e.gsiLineKm !== undefined ? gsiBasis[lang] : t('敷地中心からの直線距離', 'Straight distance from parcel centre'), e.gsiLineKm !== undefined || e.gsiFailed ? t('国土地理院','GSI') : osm)
+    e.nearestTower || e.nearestLine || e.gsiLineKm != null ? 'partial' : 'ask', undefined, e.nearestTower && e.towerFromBoundary ? t('敷地境界から鉄塔までの直線距離','Straight distance from parcel boundary to tower') : e.gsiFailed ? gsiFailure[lang] : e.gsiLineKm === null ? gsiEmpty[lang] : e.gsiLineKm !== undefined ? gsiBasis[lang] : t('敷地中心からの直線距離', 'Straight distance from parcel centre'), e.gsiLineKm !== undefined || e.gsiFailed ? t('国土地理院','GSI') : osm)
   row('fiber', t('通信事業者', 'Carrier'), t('引き込み・容量・別経路を確認', 'Check connection, capacity and route diversity'))
   row('services', surveyOffices.services.office[lang], [t('水道', 'Water'), t('下水道', 'Sewer'), t('ガス', 'Gas')].map(s => s + ' ' + unknown).join(' / '))
   const gsiTiles = 'https://maps.gsi.go.jp/development/vt.html'
@@ -250,9 +250,10 @@ export function spreadsheet(cells: string[][], csv = true) {
   }).join(csv ? ',' : '\t')).join('\r\n')
 }
 
-export function surveyFilename(name: string, date = new Date()) {
+export function surveyFilename(name: string, date = new Date(), output: 'csv' | 'docx' = 'csv') {
   const safeName = name.trim().replace(/[^\p{L}\p{M}\p{N}._ -]/gu, '_').slice(0, 64)
-  return `調査成果表_${safeName}_${jstDate(date.toISOString(), 'ja').replaceAll('-', '')}.csv`
+  const title = output === 'docx' ? text('初期スクリーニング報告書','Initial screening report') : text('調査成果表','Survey results')
+  return `${title.ja}_${safeName}_${jstDate(date.toISOString(), 'ja').replaceAll('-', '')}.${output}`
 }
 
 export function downloadCsv(content: string, filename: string) {

@@ -109,3 +109,12 @@
  .land-form input[type=date][data-iso]:not([data-iso=""]):not(:focus)::-webkit-datetime-edit{visibility:hidden}
  .land-form input[type=date][data-iso]:not([data-iso=""]):not(:focus)::before{content:attr(data-iso);position:absolute;inset-inline-start:2px}
 }
+
+.screening-report { font-family: "Yu Mincho","MS Mincho",serif }
+.screening-report table { width:100%; table-layout:fixed; border-collapse:collapse }
+.screening-report th,.screening-report td { border:1px solid #aaa; padding:.45em; text-align:left; vertical-align:top; white-space:pre-line; overflow-wrap:anywhere }
+.screening-report th { background:#eee; color:#222 }
+.screening-report h2 { break-after:avoid }
+.screening-report .survey-actions { flex-wrap:wrap; font-family:system-ui,sans-serif }
+.screening-report .survey-actions label { display:grid; gap:.25em }
+@media print { .screening-report tr { break-inside:avoid } }

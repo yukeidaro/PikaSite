@@ -1340,5 +1340,7 @@ details.account-header {position:relative;display:block;color:var(--ink)}
 .registry-panel {background:var(--paper,#fff);color:var(--ink,#28251f);padding:12px;border:1px solid #c9c0ae;border-radius:8px;max-height:48vh;overflow:auto;box-shadow:0 3px 12px #0002}
 .registry-panel form,.registry-panel label {display:grid;gap:4px;margin-bottom:6px}
 .registry-panel fieldset label {display:block}
+.registry-split {display:grid;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #e2dccf}
+.registry-split p,.registry-split small {margin:0}
 .map-search .registry-panel {position:absolute;inset:100% 8px auto;z-index:2}
 .registry-panel input[type=checkbox] {height:auto;width:auto;margin-right:6px}

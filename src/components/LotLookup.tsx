@@ -1,9 +1,10 @@
 import { useEffect,useEffectEvent,useRef,useState } from 'react'
-import { area,centroid,featureCollection,union,polygon } from '@turf/turf'
+import { area,centroid,featureCollection } from '@turf/turf'
 import type { Position } from 'geojson'
 import { text,type Site,type Lang } from '../types'
 import { searchAddress } from '../data'
 import { lotKey,parseLotQuery,type RegistryLot } from '../engine/lotSearch'
+import { layoutLots,MAX_GAP_METRES,type LotLayout } from '../engine/lotGroups'
 import { searchTiles } from '../engine/lotTiles'
 
 export type LotSeed={addressText:string;lotText:string;center?:Position;municipalityCode?:string;start?:boolean}
@@ -66,18 +67,25 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
     onMap([...matches,...suggestions]);setSelected([...selected,lotKey(p)])
   })
   useEffect(()=>{if(clicked)void addClick(clicked)},[clicked])
+  const [splitState,setSplit]=useState<{key:string;layout:Extract<LotLayout,{kind:'separate'}>}>()
+  const split=splitState?.key===selected.join('|') && result ? splitState.layout : undefined
+  const m2=(n:number)=>Math.round(n).toLocaleString()+' m²'
+  function applyShape(shape:Site['polygon'],parts:RegistryLot[],extra?:{ja:string;en:string}) {
+    if(area(shape)>1e6){setError(t('評価できる面積は100 haまでです。','Evaluation supports up to 100 ha.'));return}
+    const info=parts.map(({properties:p})=>p.地番+' '+(p.精度区分||'—')+' / 1:'+(p.縮尺分母||'—')).join(', ')
+    const name=parts[0].properties.大字名 || address
+    const lots=parts.length===selected.length?numbers:parts.map(f=>f.properties.地番).join(',')
+    onApply(shape,{name:text(name,name),addressText:address,lotText:lots,registryParts:parts,registryRetrievedAt:new Date().toISOString(),boundaryBasis:text('登記所備付地図データ（法務省・amx-project）。地番・精度区分／縮尺 '+info+'。'+(extra?.ja??'')+'測量した境界ではありません。筆界は現地と一致しないことがあります。','Registry map (MOJ / amx-project). Lot, accuracy / scale '+info+'. '+(extra?.en??'')+'Map boundaries may differ on the ground. This is not a survey.')})
+  }
   function apply() {
     const parts=[...result!.matches,...result!.suggestions].filter(f=>selected.includes(lotKey(f.properties)))
     try {
-      const merged=parts.length===1?parts[0]:union(featureCollection(parts))
-      if(merged?.geometry.type!=='Polygon'){setError(t('評価する筆は辺でつながるように選んでください。','Select parcels that share an edge for evaluation.'));return}
-      const shape=polygon(merged.geometry.coordinates)
-      if(area(shape)>1e6){setError(t('評価できる面積は100 haまでです。','Evaluation supports up to 100 ha.'));return}
-      const info=parts.map(({properties:p})=>p.地番+' '+(p.精度区分||'—')+' / 1:'+(p.縮尺分母||'—')).join(', ')
-      const name=parts[0].properties.大字名 || address
-      onApply(shape,{name:text(name,name),addressText:address,lotText:numbers,registryParts:parts,registryRetrievedAt:new Date().toISOString(),boundaryBasis:text('登記所備付地図データ（法務省・amx-project）。地番・精度区分／縮尺 '+info+'。測量した境界ではありません。筆界は現地と一致しないことがあります。','Registry map (MOJ / amx-project). Lot, accuracy / scale '+info+'. Map boundaries may differ on the ground. This is not a survey.')})
+      const layout=layoutLots(parts)
+      if(layout.kind==='single'){applyShape(layout.shape,parts);return}
+      setSplit({key:selected.join('|'),layout})
     } catch {setError(t('選択した筆を結合できません。','Could not join the selected lots.'))}
   }
+  const lotList=(lots:RegistryLot[])=>lots.map(f=>f.properties.地番).join('、')
   return <section className="registry-panel"><button type="button" className="text-button" onClick={onClose}>{t('閉じる','Close')}</button>
     <form onSubmit={e=>{e.preventDefault();void search(address===seed.addressText?seed.center:undefined,address===seed.addressText?seed.municipalityCode:undefined)}}>
     <label>{t('所在地（市区町村・大字）','Municipality and locality')}<input required value={address} onChange={e=>{reset();setAddress(e.target.value)}}/></label>
@@ -92,6 +100,14 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
       const p=f.properties,key=lotKey(p)
       return <label key={key}><input type="checkbox" checked={selected.includes(key)} onChange={()=>setSelected(selected.includes(key)?selected.filter(k=>k!==key):[...selected,key])}/>{[p.大字名,p.丁目名,p.小字名,p.地番].filter(Boolean).join(' ')} · {t('図上面積','Mapped area')} {Math.round(area(f)).toLocaleString()} m² · {p.地図名||'—'} / 1:{p.縮尺分母||'—'} · {t('精度区分','Accuracy')} {p.精度区分||'—'}</label>
     })}{i===0 && /字/.test(query.addressText.replace(/^.*?(市|町|村|区)/,'').replace(/^大字/,'')) && list.some(f=>!f.properties.小字名) && <p className="registry-note">{t('この地図データには字名が入っていないため、大字と地番で照合しています。字名は登記事項証明書や公図で確かめてください。','This registry sheet has no 字 name, so the match uses the 大字 and lot number. Check the 字 in the registry certificate or cadastral map.')}</p>}</fieldset>)}
-    {result && selected.length>0 && <button className="button primary" onClick={apply}>{t('この区画で評価する','Evaluate selected parcels')}</button>}
+    {result && selected.length>0 && !split && <button className="button primary" onClick={apply}>{t('この区画で評価する','Evaluate selected parcels')}</button>}
+    {split && <div className="registry-split" role="group" aria-label={t('離れた筆の扱い','Separated parcels')}>
+      <p>{t('選んだ筆は'+split.groups.length+'か所に分かれています。','The selected parcels form '+split.groups.length+' separate areas.')}</p>
+      {split.joined ? <><button className="button primary" onClick={()=>{const j=split.joined!;applyShape(j.shape,split.groups.flatMap(g=>g.lots),text('離れた筆の間（道路・水路など）約'+m2(j.extraM2)+'を含めた範囲です（筆の合計 約'+m2(j.lotAreaM2)+'）。','Includes about '+m2(j.extraM2)+' between separated lots, such as roads or channels (lots total about '+m2(j.lotAreaM2)+'). '))}}>{t('間の道路・水路なども含めて1つの区画として評価する','Evaluate as one site, including the land between')}</button>
+        <small>{t('筆の合計 約'+m2(split.joined.lotAreaM2)+' ／ 評価する範囲 約'+m2(split.joined.areaM2)+'（間の土地 約'+m2(split.joined.extraM2)+'を含みます）','Lots total about '+m2(split.joined.lotAreaM2)+' / evaluated area about '+m2(split.joined.areaM2)+' (includes about '+m2(split.joined.extraM2)+' between them)')}</small></>
+        : <p>{t('筆の間が'+MAX_GAP_METRES+' m以上離れているため、1つの区画にはまとめられません。かたまりごとに評価してください。','The parcels are more than '+MAX_GAP_METRES+' m apart, so they cannot form one site. Evaluate each area separately.')}</p>}
+      {split.groups.map((g,i)=><button key={i} className="button secondary" onClick={()=>applyShape(g.shape,g.lots)}>{t(lotList(g.lots)+' だけを評価する（約'+m2(g.areaM2)+'）','Evaluate only '+lotList(g.lots)+' (about '+m2(g.areaM2)+')')}</button>)}
+      <button type="button" className="text-button" onClick={()=>setSplit(undefined)}>{t('選び直す','Change selection')}</button>
+    </div>}
     {error && <p role="alert">{error}</p>}</section>
 }
