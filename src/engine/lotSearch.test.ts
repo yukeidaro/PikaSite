@@ -53,3 +53,11 @@ it('treats 三丁目, 3丁目 and ３丁目 as the same locality',()=>{
   }
   expect(kanjiNumber('十二')).toBe(12); expect(kanjiNumber('二十')).toBe(20); expect(kanjiNumber('四')).toBe(4)
 })
+
+it('matches a lot whose sheet has no 小字名 when the 大字 matches, and keeps other 字 as suggestions',()=>{
+  const lot=(x:number,oaza:string,aza:string)=>polygon([[[x,0],[x+1,0],[x+1,1],[x,1],[x,0]]],{市区町村名:'架空町',大字名:oaza,小字名:aza,地番:'412-3',大字コード:oaza,小字コード:aza})
+  const r=matchLots([lot(0,'西山',''),lot(2,'東山','')],parseLotQuery('架空町西山字中原412番3'))
+  expect(r.matches).toHaveLength(1); expect(r.suggestions).toHaveLength(1)
+  const q=matchLots([lot(0,'西山','字中原'),lot(2,'西山','字南')],parseLotQuery('架空町西山字中原412-3'))
+  expect(q.matches).toHaveLength(1); expect(q.suggestions).toHaveLength(1)
+})

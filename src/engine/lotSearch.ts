@@ -37,7 +37,10 @@ export function confidence(p:RegistryLot['properties'], query:ReturnType<typeof 
   const explicitAza = locality.replace(/^大字/,'').match(/^(.*?)(?:小字|字)(.+)$/)
   if(explicitAza) {
     const [,prefix,suffix] = explicitAza
-    if(fold(suffix)!==aza || (prefix && ![oaza,oaza+chome].includes(fold(prefix)))) return 'nearby'
+    if (prefix && ![oaza,oaza+chome].includes(fold(prefix))) return 'nearby'
+    // Some registry sheets carry no 小字名 at all; then the 大字 decides and the 字 cannot be checked.
+    if (!aza) return prefix ? 'exact' : 'nearby'
+    if (fold(suffix)!==aza) return 'nearby'
     return 'exact'
   }
   const local = fold(locality)
