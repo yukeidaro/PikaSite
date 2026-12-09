@@ -18,6 +18,11 @@ export function snapshotDiffers(saved: SavedSite, working: Omit<SavedSite,'saved
 const KEY = 'sitecheck:shortlist:v1'
 const EXTERNAL_KEY = 'sitecheck:external-services:v1'
 const LANGUAGE_KEY = 'sitecheck:language:v1'
+// Follow the visitor's browser: Japanese browsers get Japanese, everyone else English.
+function browserLanguage(): Lang {
+  const list = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]
+  return (list[0] ?? 'ja').toLowerCase().startsWith('ja') ? 'ja' : 'en'
+}
 export function readLanguage(): { lang: Lang; error: boolean } {
   // A link can ask for a language (?lang=en); it wins over the saved preference for this visit.
   const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('lang')
@@ -25,8 +30,9 @@ export function readLanguage(): { lang: Lang; error: boolean } {
   try {
     const raw = localStorage.getItem(LANGUAGE_KEY)
     if (raw !== null && raw !== 'ja' && raw !== 'en') throw new Error('Invalid language preference')
-    return { lang: raw === 'en' ? 'en' : 'ja', error: false }
-  } catch { return { lang: 'ja', error: true } }
+    if (raw !== null) return { lang: raw, error: false }
+    return { lang: browserLanguage(), error: false }
+  } catch { return { lang: browserLanguage(), error: true } }
 }
 export function writeLanguage(lang: Lang) { localStorage.setItem(LANGUAGE_KEY, lang) }
 export function readExternalServices(): { enabled: boolean; error: boolean } {

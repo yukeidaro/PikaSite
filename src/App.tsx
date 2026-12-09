@@ -369,11 +369,6 @@ export default function App() {
     setWorkingReplies(existing)
     void runEvaluation(existing?.site ?? next, nextAssumptions ?? {...(existing?.assumptions ?? DEFAULTS),...activeTarget})
   }
-  const toggleLanguage = () => {
-    const next = lang === 'ja' ? 'en' : 'ja'
-    setLang(next)
-    try { writeLanguage(next) } catch { setNotice('languageSaveFailed') }
-  }
   const openWorkspace = (showAgent: boolean) => {
     const url = new URL(location.href)
     url.searchParams.set('workspace', showAgent ? 'agent' : 'map')
@@ -691,7 +686,7 @@ export default function App() {
   return <FeedbackView.Provider value={{
     page: inquiriesOpen ? 'inquiries' : 'map', siteName: site?.name[lang], position: feedbackPosition,
   }}><main className="app-shell">
-    {agent && <AgentHome key={agentVersion} lang={lang} onLang={toggleLanguage} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} />}
+    {agent && <AgentHome key={agentVersion} lang={lang} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} />}
     <header className="app-header" inert={agent || undefined} style={agent ? { display: 'none' } : undefined}><a className="brand" href={import.meta.env.BASE_URL} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a><nav className="workspace-nav" aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}><button data-testid="open-sites" aria-expanded={drawerOpen && leftTab === 'sites'} onClick={() => { setLeftTab('sites'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="pin" size={17} />{tr('sites', lang)}</button><button data-testid="open-layers" aria-expanded={drawerOpen && leftTab === 'layers'} onClick={() => { setLeftTab('layers'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="layers" size={17} />{tr('layers', lang)}</button></nav><div className="header-actions"><AccountHeader lang={lang} /><details className="mobile-agent-menu"><summary aria-label={text("メニュー","Menu")[lang]}>☰</summary><div className="mobile-menu-items"><AccountHeader lang={lang} /><button onClick={e => { e.currentTarget.closest('details')!.open = false; openWorkspace(true) }}>{text("AIに相談","Ask AI")[lang]}</button></div></details><button className="back-to-pika" data-testid="open-agent" onClick={() => openWorkspace(true)}>{lang === 'ja' ? 'AIに相談' : 'Ask AI'}</button><button className="language-toggle" aria-label={text('英語に切り替え','Switch to Japanese')[lang]} onClick={() => {
       const next = lang === 'ja' ? 'en' : 'ja'
       setLang(next)

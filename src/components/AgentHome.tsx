@@ -98,9 +98,9 @@ async function exampleFor(prompt: string,signal:AbortSignal): Promise<Replay | n
   }
   return exampleCache.find(example => example.key === normalize(prompt)) ?? null
 }
-const THEME_KEY = 'pikasite:agent-theme:v1'
 type Theme = 'light' | 'dark'
-const readTheme = (): Theme => { try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light' } catch { return 'light' } }
+const darkQuery = () => typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: dark)')
+const readTheme = (): Theme => darkQuery()?.matches ? 'dark' : 'light'
 const CATEGORY_NAMES: Record<string, Text> = { power: text('電力', 'grid'), hazards: text('災害リスク', 'hazards'), site: text('地形・敷地', 'terrain'), regulation: text('用途地域', 'zoning'), surroundings: text('周辺環境', 'surroundings'), connectivity: text('通信', 'connectivity') }
 
 export function requestedPlace(prompt: string) {
@@ -219,7 +219,7 @@ type ConversationSnapshot = {
   clock: number
 }
 
-export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; onOpenSite: (sample: Sample, assumptions: Assumptions) => void; onSkip: () => void; onLang: () => void }) {
+export function AgentHome({ lang, onOpenSite, onSkip }: { lang: Lang; onOpenSite: (sample: Sample, assumptions: Assumptions) => void; onSkip: () => void }) {
   const [restored] = useState<Partial<ConversationSnapshot> | null>(() => {
     try { return JSON.parse(projectRead('pika:agent-conversation',sessionStorage) || 'null') }
     catch { return null }
@@ -456,7 +456,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
   const placeName = request?.siteKind === 'ocean' ? (ja ? '北九州市 響灘の沖合' : 'the Hibikinada sea area off Kitakyushu') : region ? t(region.name) : ''
   const fallbackAnswer = result && evaluation ? ruleAnswer(result, request!, lang) : ''
 
-  const toggleTheme = () => setTheme(previous => { const next = previous === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(THEME_KEY, next) } catch { /* per-viewer convenience only */ } return next })
+  useEffect(() => { const query = darkQuery(); if (!query) return; const follow = () => setTheme(query.matches ? 'dark' : 'light'); query.addEventListener('change', follow); return () => query.removeEventListener('change', follow) }, [])
   const replies = unlisted.map((prompt, index) => {
     const place = requestedPlace(prompt)
     return <div key={index}><p className="agent-bubble">{prompt}</p><p className="agent-say">{text(`${place}はまだ収録していません。地図で区画を描くか、ファイルを読み込むと評価できます。`, `${place} is outside the sample areas. Draw or import a parcel on the map to evaluate it.`)[lang]}</p><button className="agent-primary" onClick={onSkip}>{text('地図を開く','Open map')[lang]}</button></div>
@@ -468,9 +468,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onLang }: { lang: Lang; on
       <a className="agent-brand" href={import.meta.env.BASE_URL}><PikaAvatar />PikaSite</a>
       <div className="agent-top-actions"><AccountHeader lang={lang} />
         {phase !== 'idle' && <button className="agent-ghost" onClick={reset}>{ja ? '＋ 新しい調査' : '+ New search'}</button>}
-        <button className="agent-ghost" data-testid="agent-theme" aria-pressed={theme === 'dark'} onClick={toggleTheme}>{theme === 'dark' ? (ja ? 'ライト' : 'Light') : (ja ? 'ダークモード' : 'Dark mode')}</button>
         <button className="agent-ghost agent-open-map" data-testid="agent-open-map" onClick={onSkip}>{ja ? '地図を開く →' : 'Open map →'}</button>
-        <button className="agent-ghost" onClick={onLang}>{ja ? 'English' : '日本語'}</button>
       </div>
     </header>
 

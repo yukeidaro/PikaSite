@@ -27,7 +27,11 @@ describe('external service preference', () => {
   it('defaults to Japanese and persists the chosen interface language separately', () => {
     const store = new Map<string, string>()
     vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) })
+    vi.stubGlobal('navigator', { languages: ['ja-JP'], language: 'ja-JP' })
     expect(readLanguage()).toEqual({ lang: 'ja', error: false })
+    vi.stubGlobal('navigator', { languages: ['fr-FR'], language: 'fr-FR' })
+    expect(readLanguage()).toEqual({ lang: 'en', error: false })
+    vi.stubGlobal('navigator', { languages: ['ja-JP'], language: 'ja-JP' })
     writeLanguage('en')
     expect(readLanguage()).toEqual({ lang: 'en', error: false })
     store.set('sitecheck:language:v1', 'invalid')
