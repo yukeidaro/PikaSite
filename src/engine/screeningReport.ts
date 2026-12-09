@@ -1,8 +1,10 @@
-import { landNames } from './landUseData'
+import { planningBasis } from "./planningData"
+import { fillBasis } from "./fillRegulation"
+import { landBasis, landNames } from './landUseData'
 import { text, type Evaluation, type Lang, type Site } from '../types'
 import { sitePlace } from './addressLots'
 import { usesPublicData, type SurveyRow } from './deliverable'
-import { jstDate } from '../format'
+import { longDate, parcelPercent } from '../format'
 
 const labels = [
   text('用途地域','Zoning'), text('都市計画施設','City planning facilities'), text('農地の状況','Farmland'), text('森林区域','Forest zones'),
@@ -17,57 +19,64 @@ export const scope = [
 ]
 const unknown = text('未確認','Unverified')
 export function coverageWord(row: SurveyRow, e: Evaluation, lang: Lang) {
-  if ([10,12,13,14,15].includes(row.no)) return ''
-  if (row.status === 'ask' || row.status === 'answered') return unknown[lang]
-  // Zoning answers "which zone", not "inside or outside": when the whole parcel lies in
-  // designated zones, the zone names and shares in the value say it; no coverage word.
-  if (row.no === 1 && row.applies === undefined && e.planning?.state === 'ready' && e.planning.layers.youto.present && e.planning.layers.youto.outside < 1e-8) return ''
-  function share(value:number) {
-    if (value === 0) return text('区域外','Outside')[lang]
-    if (value === 1) return text('全域該当','Whole parcel')[lang]
-    if (!(value > 0 && value < 1)) return unknown[lang]
-    const pct = Math.round(value*100)
-    if (!pct || pct === 100) return text('一部該当','Partial coverage')[lang]
-    return text('一部該当（敷地の約'+pct+'%）','Partial coverage (about '+pct+'% of parcel)')[lang]
+  const t = (ja:string,en:string)=>text(ja,en)[lang]
+  if (row.no===6 && row.value?.startsWith(unknown[lang])) return ''
+  if (row.status==='answered' || [10,12,13,14,15].includes(row.no)) return ''
+  function share(value:number,hazard='') {
+    if (value === 0) return t('区域外','Outside')
+    if (value >= 1-1e-8) return t('全域該当','Whole parcel')+(hazard?t('（'+hazard+'）',' ('+hazard+')'):'')
+    const pct = parcelPercent(value,lang,true)
+    return t('一部該当（'+(hazard?hazard+'・':'')+'敷地の'+pct+'）','Partial coverage ('+(hazard?hazard+', ':'')+pct+' of parcel)')
   }
-  // A mapped crossing (zero distance and positive areas on both sides) establishes
-  // partial coverage. Mere contact or a nearby boundary does not establish extent.
   function measurable(outside:number, metres?:number) {
-    return metres===undefined || metres===0 && outside>1e-8 && outside<1-1e-8
+    return metres===undefined || (metres===0 ? outside<1-1e-8 : outside<1e-8 || outside>1-1e-8)
   }
-  if (row.no === 1 || row.no === 6) {
-    if (row.applies !== undefined) return share(Number(row.applies))
-    if (row.no === 1 && e.planning?.state === 'ready') {
-      const zone = e.planning.layers.youto
-      if (zone.present && measurable(zone.outside,zone.metres)) return share(1-zone.outside)
-    }
-    if (row.no === 6 && e.fill && 'shares' in e.fill && !e.fill.shares['9'] && measurable(e.fill.outsideShare,e.fill.metres)) return share(1-e.fill.outsideShare)
+  function measuredShare(outside:number,metres?:number) {
+    return share(metres && outside>1-1e-8 ? 0 : 1-outside)
   }
-  if (row.no===1 && e.planning?.state!=='ready' && e.categories.flatMap(c=>c.metrics).find(m=>m.id==='zoning')?.knownFraction===1) return share(1)
-  if (row.no===9 && e.planning?.state==='ready') {
-    const fire = e.planning.layers.bouka
-    if (fire.present && measurable(fire.outside,fire.metres)) return share(1-fire.outside)+' · '+text('防火・準防火地域','Fire and quasi-fire zones')[lang]
-  }
-  // The land-use map describes individual designations, not all municipal rules or legal farmland status.
-  if ([3,8].includes(row.no) && e.landUse?.state === 'ready') {
-    const ids = row.no === 3 ? [6,5] as const : [11,12,13,14,15,16] as const
-    for (const id of ids) {
-      const layer = e.landUse.layers[id]
-      if (layer?.share && !layer.sliver && layer.metres === undefined) return share(layer.share)+' · '+landNames[id][lang]
-    }
-  }
-  if (row.no === 11) {
+  const partial = t('一部のみ判明','Partially established')
+  if (row.no===11) {
+    const names = {flood:text('洪水','Flood'),surge:text('高潮','Storm surge'),tsunami:text('津波','Tsunami'),debris:text('土石流','Debris flow'),steep:text('急傾斜','Steep slope'),landslip:text('地すべり','Landslip')}
     const metrics = e.categories.flatMap(c=>c.metrics)
-    const hazards = ['flood','surge','tsunami','debris','steep','landslip'].map(id=>metrics.find(m=>m.id===id))
-    if (hazards.some(m=>m?.knownFraction===1 && m.affectedFraction===1)) return share(1)
-    if (hazards.every(m=>m?.knownFraction===1)) {
-      const fractions = hazards.map(m=>m?.affectedFraction ?? (m?.knownVerdict==='pass' ? 0 : NaN))
-      if (fractions.every(n=>n===0)) return share(0)
-      const positive = fractions.filter(n=>n>0)
-      if (fractions.reduce((a,b)=>a+b,0)<1 && positive.length) return positive.length===1 ? share(positive[0]) : text('一部該当','Partial coverage')[lang]
+    const hazards = Object.entries(names).map(([id,name])=>({name:name[lang],metric:metrics.find(m=>m.id===id)}))
+    const largest = hazards.flatMap(({name,metric})=>{
+      const fraction=metric?.affectedFraction
+      return metric?.knownFraction && fraction!==undefined && fraction>0 ? [{name,fraction}] : []
+    }).sort((a,b)=>b.fraction-a.fraction)[0]
+    if (largest) return share(largest.fraction,largest.name)
+    if (hazards.every(({metric:m})=>m?.knownFraction===1 && (m.affectedFraction===0 || m.affectedFraction===undefined && m.knownVerdict==='pass'))) return share(0)
+    return hazards.some(h=>h.metric?.knownFraction) ? partial : unknown[lang]
+  }
+  const fireLabel=t('防火・準防火地域：','Fire and quasi-fire zones: ')
+  if (row.status==='ask') return (row.no===9?fireLabel:'')+unknown[lang]
+  const planning=e.planning
+  if (row.no===1) {
+    if (row.applies!==undefined) return row.applies?'':share(0)
+    if (planning?.state==='ready') {
+      const zone=planning.layers.youto
+      if (zone.present && (zone.touchingSliver || zone.outside===1 && zone.values?.length===0 || measurable(zone.outside,zone.metres))) return zone.outside<1e-8?'':measuredShare(zone.outside,zone.metres)
+    } else {
+      const known=e.categories.flatMap(c=>c.metrics).find(m=>m.id==='zoning')?.knownFraction
+      if (known) return known>=1-1e-8?'':partial
     }
   }
-  return unknown[lang]
+  if (row.no===6 && e.fill && 'shares' in e.fill && !e.fill.shares['9'] && (e.fill.state==='outside' || measurable(e.fill.outsideShare,e.fill.metres))) return measuredShare(e.fill.outsideShare,e.fill.metres)
+  if (row.no===9 && planning?.state==='ready') {
+    const fire=planning.layers.bouka
+    if (fire.present && (fire.touchingSliver || fire.outside===1 && fire.values?.length===0 || measurable(fire.outside,fire.metres))) return fireLabel+measuredShare(fire.outside,fire.metres)
+  }
+  if ([3,8].includes(row.no) && e.landUse?.state==='ready') {
+    const ids=row.no===3?[6,5] as const:[11,12,13,14,15,16] as const
+    const layers=e.landUse.layers
+    const selected=row.no===3 ? ids.filter(id=>id===(layers[6]?.share && !layers[6].sliver ? 6 : 5)) : [...ids]
+    const mapped=selected.flatMap(id=>{
+      const layer=layers[id]
+      return layer?.share && !layer.sliver ? [{id,fraction:layer.share}] : []
+    }).sort((a,b)=>b.fraction-a.fraction)[0]
+    if (mapped) return share(mapped.fraction)+' · '+landNames[mapped.id][lang]
+    return t('区域外（概略図）','Outside (approximate map)')
+  }
+  return (row.no===9?fireLabel:'')+unknown[lang]
 }
 
 const itemNumber = (n:number) => String(n).padStart(2,'0')
@@ -79,10 +88,10 @@ function citations(row:SurveyRow) {
   if (row.sourceRefs?.length) return row.sourceRefs
   return usesPublicData(row) ? [{title:row.source,url:'',date:row.date || ''}] : []
 }
-export function screeningReferences(rows:SurveyRow[]) {
+export function screeningReferences(rows:SurveyRow[],lang:Lang='ja') {
   const refs = new Map<string,{line:string; items:Set<number>}>()
   for (const row of rows) for (const ref of citations(row)) {
-    const date = ref.date && jstDate(ref.date)
+    const date = longDate(ref.date,lang)
     const key = JSON.stringify([ref.title,ref.url,date])
     const entry = refs.get(key) ?? {line:[ref.title,ref.url,date].filter(Boolean).join(' · '),items:new Set<number>()}
     entry.items.add(row.no)
@@ -98,39 +107,44 @@ export function screeningReport(site:Site,e:Evaluation,rows:SurveyRow[],fields:R
   const table = (rows:string[][],widths:number[],header=true):Block=>({kind:'table',rows,widths,header})
   const heading = (value:string):Block=>({kind:'heading',value})
   const paragraph = (value:string):Block=>({kind:'paragraph',value})
-  const reportDate = new Intl.DateTimeFormat(lang==='ja'?'ja-JP':'en-GB',{timeZone:'Asia/Tokyo',dateStyle:'long'}).format(date)
+  const reportDate = longDate(date,lang)
+  const recipient=fields.recipient.trim().replace(/\s*御中$/u,'').trim()
   const blocks:Block[] = [{kind:'title',value:t('用地初期スクリーニング調査報告書','Initial site screening report')},table([
-    [t('提出先','Recipient'),lang==='ja' ? [fields.recipient.trim().replace(/\s*御中$/u,''),t('御中','')].filter(Boolean).join(' ') : fields.recipient,t('報告日','Report date'),reportDate],
+    [t('提出先','Recipient'),recipient && recipient+t(' 御中',''),t('報告日','Report date'),reportDate],
     [t('案件名','Project'),fields.project,t('報告書番号','Report number'),fields.number],
-    [t('対象地','Site'),t('所在・地番','Address and lot')+' '+(sitePlace(site,lang)||unknown[lang])+'\n'+t('対象範囲','Boundary')+' '+(site.boundaryBasis?.[lang] || t('地図上で作図した範囲','Boundary drawn on the map')),t('対象面積','Parcel area'),Number.isFinite(e.areaM2)?t('図上 ','Mapped ')+Math.round(e.areaM2).toLocaleString(lang)+' ㎡':unknown[lang]],
+    [t('対象地','Site'),t('所在・地番','Address and lot')+' '+(sitePlace(site,lang)||unknown[lang])+(site.lotText?.trim()?'':t('（地番未特定）',' (lot number unidentified)'))+'\n'+t('対象範囲','Boundary')+' '+(site.boundaryBasis?.[lang] || t('地図上で作図した範囲','Boundary drawn on the map')),t('対象面積','Parcel area'),Number.isFinite(e.areaM2)?t('図上 ','Mapped ')+Math.round(e.areaM2).toLocaleString(lang)+' ㎡':unknown[lang]],
   ],[16,42,18,24],false),heading(t('報告の範囲','Scope')), ...scope.map(s=>paragraph(s[lang]))]
   const sections = [t('都市計画・土地利用','City planning and land use'),t('規制区域・道路・ハザード','Regulatory zones, roads and hazards'),t('電力・通信・供給処理設備','Power, communications and utilities')]
   sections.forEach((name,i)=>{
     const body = rows.slice([0,5,11][i],[5,11,15][i]).map(r=>{
       const lines = [coverageWord(r,e,lang)]
       const answered = r.status==='answered'
-      const asset = r.no===12 ? e.nearestSupply : r.no===13 ? e.nearestTower : null
+      const asset = r.no===13 ? e.nearestTower : null
       if (!answered && asset) {
-        const start = (r.no===13 && !e.towerFromBoundary || r.no===12 && site.ocean) ? t('敷地中心','parcel centre') : t('敷地境界','parcel boundary')
-        const end = r.no===12 ? t('変電所','substation') : t('鉄塔','tower')
+        const start = (!e.towerFromBoundary) ? t('敷地中心','parcel centre') : t('敷地境界','parcel boundary')
+        const end = t('鉄塔','tower')
         const km = asset.km.toFixed(2)
         lines.push(t('直線距離 約'+km+' km（'+start+'から'+end+'まで、OpenStreetMap）','Straight-line distance about '+km+' km ('+start+' to '+end+', OpenStreetMap)'))
       }
-      if (!(asset && r.no===13 && !answered)) lines.push(r.status==='ask' && r.value ? t('確認事項：','To confirm: ')+r.value : r.value || unknown[lang])
-      if (!answered && r.no===13 && !asset && r.status!=='ask') {
-        lines.push(e.nearestLine ? t('敷地中心から送電線までの直線距離（OpenStreetMap）','Straight-line distance from parcel centre to line (OpenStreetMap)') : t('敷地境界から送電線までの直線距離（国土地理院）','Straight-line distance from parcel boundary to line (GSI)'))
-      }
+      const question = r.status==='ask' && [2,4,5,6,7,8,14,15].includes(r.no) && (r.no===14 || (lang==='ja' ? /(?:か。|(?<!未)確認)$/u.test(r.value) : /^(?:Check|Confirm|Is |Are |Does )/i.test(r.value) || /\?$/.test(r.value)))
+      const value = r.status==='ask' && r.no===10 ? r.basis
+        : /再試行|retry/i.test(r.value) && !answered ? t('未確認（公開データを取得できませんでした）','Unverified (public data could not be retrieved)')
+        : question ? t('確認事項：','To confirm: ')+r.value : r.value===unknown[lang] && !answered ? t('未確認（判断できる資料・照会回答なし）','Unverified (no supporting data or office reply)') : r.value
+      if (!asset || answered) lines.push(value || unknown[lang])
+      if (!answered && r.classification) lines.push(r.classification)
+      if (!answered && r.no===13 && !asset && e.gsiLineKm!=null && !e.nearestLine) lines.push(t('敷地境界から送電線までの直線距離（国土地理院）','Straight-line distance from parcel boundary to line (GSI)'))
       if (!answered && r.no===10 && r.status!=='ask') lines.push(r.basis)
       if (answered && r.replyOffice) lines.push(r.replyOffice)
       if (r.waterReply && r.waterReply.who!==r.replyOffice) lines.push(t('水道','Water')+' · '+r.waterReply.who)
-      if (r.status==='ask') lines.push(t('窓口に確認が必要（確認先：'+r.askWho+'）','Office confirmation needed ('+r.askWho+')'))
+      if (r.status==='ask') lines.push(t('確認先：','Office: ')+r.askWho)
       const source = [...new Set(citations(r).map(ref=>ref.title))].join(' / ') || r.source
-      return [itemNumber(r.no)+' '+labels[r.no-1][lang],[...new Set(lines.filter(Boolean))].join('\n'),[t('資料・照会先','Source / office')+' '+source,t('確認日','Checked')+' '+jstDate(r.date),usesPublicData(r)&&t('（公開データ・窓口未確認）','(Public data, unverified by office)')].filter(Boolean).join('\n')]
+      const checked=longDate(r.date,lang) || citations(r).map(ref=>ref.date).filter(Boolean).sort().reverse().map(d=>longDate(d,lang)).find(Boolean)
+      return [itemNumber(r.no)+' '+labels[r.no-1][lang],[...new Set(lines.filter(Boolean))].join('\n'),[t('資料・照会先','Source / office')+' '+source,checked ? t('確認日','Checked')+' '+checked : usesPublicData(r) && t('（データ取得日不明）','(Retrieval date unknown)'),usesPublicData(r)&&t('（公開データ・窓口未確認）','(Public data, unverified by office)')].filter(Boolean).join('\n')]
     })
     blocks.push(heading(name),table([[t('調査項目','Item'),t('確認した現況','Recorded conditions'),t('根拠・確認日','Evidence and date')],...body],[21,49,30]))
     if (i===1) blocks.push(paragraph(t('※ 前面道路が複数ある場合は路線ごとに、ハザードの掲載資料が複数ある場合は資料ごとに記載します。','List each frontage road and each published hazard source separately.')))
     if (i===2) blocks.push(paragraph(t('※ 距離は起終点と直線距離等の測り方を併記します。通信および供給処理設備は、資料・照会で確認できた整備状況を記載します。','Distances identify endpoints and measurement methods. Communications and utilities reflect infrastructure documented by sources or replies.')))
   })
-  blocks.push(heading(t('添付資料・参照資料','Attachments and references')),table([[t('資料番号','No.'),t('資料名・発行元・URL等','Title, publisher, URL and date'),t('該当項目','Items')],...screeningReferences(rows)],[13,69,18]),paragraph(t('作成：PikaSite（公開データによる一次整理）。窓口での確認前の内容を含みます。','Prepared by PikaSite from public data. Includes information pending office confirmation.')))
+  blocks.push(heading(t('添付資料・参照資料','Attachments and references')),table([[t('資料番号','No.'),t('資料名・発行元・URL等','Title, publisher, URL and date'),t('該当項目','Items')],...screeningReferences(rows,lang)],[13,69,18]),...[e.planning?.state==='ready' && planningBasis,e.landUse?.state==='ready' && landBasis,e.fill && 'shares' in e.fill && fillBasis].flatMap(note=>note?[paragraph(t('資料の精度：','Source accuracy: ')+note[lang])]:[]),paragraph(t('作成：PikaSite（公開データによる一次整理）。窓口での確認前の内容を含みます。','Prepared by PikaSite from public data. Includes information pending office confirmation.')))
   return blocks
 }

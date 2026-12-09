@@ -1,8 +1,24 @@
 import type { Site } from '../types'
 
 export function addressRegion(address?: string) {
-  const match = address?.trim().match(/^(東京都|北海道|京都府|大阪府|.{2,3}?県)(?:[^市区町村郡]+郡)?(.+?(?:市(?:[^市区町村]+区)?|区|町|村))/)
-  return match ? { prefecture:match[1], municipality:match[2], prefix:match[0] } : undefined
+  const parts = address?.trim().match(/^(東京都|北海道|京都府|大阪府|.{2,3}?県)(.+)$/)
+  if (!parts) return undefined
+  const [,prefecture,rest] = parts
+  const district = rest.match(/^(.+?郡)([^郡]+?[町村])/)
+  const municipality = district?.[2] ?? rest.match(/^(.+?(?:[市町村]?市(?:[^市区町村]+区)?|区|町|村))/)?.[1]
+  if (!municipality) return undefined
+  return {prefecture,municipality,prefix:prefecture+(district?.[1] ?? '')+municipality}
+}
+
+export function geocoderLocality(address:string) {
+  // A 字 immediately after the municipality can introduce the 大字 itself.
+  const prefix = addressRegion(address)?.prefix ?? address.match(/^.+?[市区町村](?=字)/)?.[0] ?? ''
+  const locality = address.slice(prefix.length).replace(/^字/,'')
+  return prefix+locality.replace(/([^大])(?:小字|字).+$/, '$1')
+}
+
+export function lotSearchPlaceLabel(title:string,address:string,lot:string) {
+  return [...new Set([title,address])].join(' · ')+' '+lot
 }
 
 export function withRegion(value:string,region:ReturnType<typeof addressRegion>) {

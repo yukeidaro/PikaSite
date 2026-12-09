@@ -1,3 +1,4 @@
+import { parcelPercent } from '../format'
 import { area, bbox, bboxPolygon, featureCollection, intersect, union, booleanIntersects, lineString } from '@turf/turf'
 import type { Feature, FeatureCollection, Polygon, MultiPolygon } from 'geojson'
 import { text, type Text, type Lang } from '../types'
@@ -11,7 +12,7 @@ type Props = { t: Layer; YoutoName?: string; YoutoCode?: number; BCR?: string; F
 export type PlanningFile = FeatureCollection<Polygon | MultiPolygon, Props>
 type Parcel = Feature<Polygon | MultiPolygon>
 type Value = { name: string; share: number; properties: Props }
-type Measurement = { present: boolean; values: Value[]; outside: number; metres?: number }
+type Measurement = { present: boolean; values: Value[]; outside: number; touchingSliver?: boolean; metres?: number }
 export type PlanningResult = { state: 'missing' | 'failed' | 'loading' } | { state: 'ready'; retrievedAt?: string; layers: Record<Layer, Measurement>; zones: FeatureCollection }
 export const zoneNames: Record<number, Text> = {
   1: text('第一種低層住居専用地域', 'Category I low-rise exclusive residential'),
@@ -62,6 +63,12 @@ export function planningData(site: Parcel, file: PlanningFile | null | undefined
       const clip = intersect(featureCollection([site, zone]))
       if (clip) {
         const share = Math.min(1, area(clip) / total)
+        if (share < .05 && area(clip) < 500) {
+          m.touchingSliver = true
+          m.metres = 0
+          covered.push(clip)
+          continue
+        }
         m.values.push({ name, properties, share })
         covered.push(clip)
         if (layer === 'youto') zones.features.push({ ...clip, properties: { A29_004: regionalZoneCode(properties.YoutoCode), A29_006: properties.BCR, A29_007: properties.FAR } })
@@ -72,13 +79,14 @@ export function planningData(site: Parcel, file: PlanningFile | null | undefined
       if (distance < 50) m.metres = Math.min(m.metres ?? 50, distance)
     }
     const overlap = covered.length > 1 ? union(featureCollection(covered)) : covered[0]
-    if (overlap) m.outside = Math.max(0, 1 - area(overlap) / total)
+    if (overlap && m.values.length) m.outside = Math.max(0, 1 - area(overlap) / total)
   }
   return { state: 'ready', layers: measured, zones }
 }
 const areaNames: Record<string, Text> = {
   市街化区域: text('市街化区域', 'Urbanization area'),
   市街化調整区域: text('市街化調整区域', 'Urbanization control area'),
+  非線引き: text('非線引き', 'Planning area without an urbanization division'),
   防火地域: text('防火地域', 'Fire prevention zone'),
   準防火地域: text('準防火地域', 'Quasi-fire prevention zone'),
   都市計画区域: text('都市計画区域', 'Planning area'),
@@ -88,13 +96,13 @@ function displayName(v: Value, lang: Lang) {
   const code = regionalZoneCode(v.properties.YoutoCode)
   return (lang === 'en' && code && zoneNames[code]?.en) || areaNames[v.name]?.[lang] || v.name.normalize('NFKC') || text('名称不明', 'Unnamed')[lang]
 }
-export function planningValue(r: PlanningResult, field: 'zone' | 'classification' | 'limits', lang: Lang) {
+export function planningValue(r: PlanningResult, field: 'zone' | 'classification' | 'limits', lang: Lang, combinedZoneRow = false) {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   if (r.state !== 'ready') return r.state === 'missing' ? t('公開データ未収録', 'Municipality absent from public data') : r.state === 'failed' ? t('取得できませんでした', 'Could not retrieve data') : t('取得中…', 'Loading…')
   const { youto, tokei, senbiki, bouka } = r.layers
   const pct = (share: number) => {
-    const shown = Math.round(share * 100)
-    return t('（敷地の' + shown + '%）', ' (' + shown + '% of site)')
+    const shown = parcelPercent(share, lang)
+    return t('（敷地の' + shown + '）', ' (' + shown + ' of site)')
   }
   const list = (m: Measurement) => m.values.map(v => displayName(v, lang) + pct(v.share))
   const values: string[] = []
@@ -102,10 +110,11 @@ export function planningValue(r: PlanningResult, field: 'zone' | 'classification
   if (field === 'classification') {
     for (const v of tokei.values) {
       const type = areaNames[v.properties.TokeiType ?? '']?.[lang] || v.properties.TokeiType || t('都市計画区域', 'Planning area')
-      values.push(type + t('内', ' (inside)') + (v.properties.TokeiName ? '（' + v.properties.TokeiName + '）' : '') + (v.share < 1 - 1e-8 ? pct(v.share) : ''))
+      values.push(type + t('内', ' (inside)') + (v.properties.TokeiName?.trim() ? '（' + v.properties.TokeiName.trim() + '）' : '') + (v.share < 1 - 1e-8 ? pct(v.share) : ''))
     }
-    if (tokei.values.length) values.push(...(senbiki.present ? list(senbiki) : [t('区域区分の収録なし（非線引きの可能性。窓口で確認）', 'Area classification unavailable. Confirm with the office.')]))
-    if (senbiki.present && tokei.values.length && senbiki.outside > tokei.outside + 1e-8) values.push(t('区域区分を確認できない部分があります。窓口で確認', 'Part of the planning area has no mapped classification. Confirm with the office.'))
+    if (senbiki.present) values.push(...list(senbiki))
+    else if (tokei.values.length) values.push(t('区域区分の収録なし（非線引きの可能性。窓口で確認）', 'Area classification unavailable. Confirm with the office.'))
+    if (senbiki.present && tokei.values.length && senbiki.outside > tokei.outside + 1e-8) values.push(senbiki.outside>=1-1e-8 ? t('区域区分の収録なし（敷地全体）','No mapped area classification across the parcel') : t('区域区分を確認できない部分があります。窓口で確認', 'Part of the planning area has no mapped classification. Confirm with the office.'))
     if (!tokei.present) values.push(t('都市計画区域の収録なし。窓口で確認', 'Planning-area layer unavailable. Confirm with the office.'))
     else if (tokei.outside > 1e-8) values.push(t('都市計画区域外（この市町村の公開データ上）', 'Outside planning areas in this municipality’s data') + (tokei.values.length ? pct(tokei.outside) : ''))
   } else if (field === 'zone') {
@@ -120,8 +129,10 @@ export function planningValue(r: PlanningResult, field: 'zone' | 'classification
     if (!bouka.present) values.push(t('防火・準防火地域の収録なし', 'Fire zone layer unavailable'))
     else if (bouka.outside > 1e-8) values.push(t('防火・準防火地域の指定なし（公開データ上）', 'Outside mapped fire zones') + (bouka.values.length ? pct(bouka.outside) : ''))
   }
-  const distance = Math.min(...relevant.map(m => m.metres ?? Infinity))
+  const boundaryLayers = combinedZoneRow && field==='zone' ? [youto,tokei,senbiki] : relevant
+  const distance = Math.min(...boundaryLayers.map(m => m.metres ?? Infinity))
+  if (combinedZoneRow && field==='classification') return values.join(' / ')
   if (distance < 50) values.push(distance < 1 ? text('境界に接しています。窓口で確認', 'Touches the boundary. Confirm with the office.')[lang] : t('境界まで約' + Math.round(distance) + ' m。窓口で確認', 'Boundary about ' + Math.round(distance) + ' m away. Confirm with the office.'))
-  else if (relevant.some(m => m.values.length > 1 || m.values.length && m.outside > 1e-8)) values.push(t('区域をまたぐため窓口で確認', 'Confirm the split designation with the office.'))
+  else if (boundaryLayers.some(m => m.values.length > 1 || m.values.length && m.outside > 1e-8)) values.push(t('区域をまたぐため窓口で確認', 'Confirm the split designation with the office.'))
   return values.join(' / ')
 }

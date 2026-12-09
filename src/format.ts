@@ -27,3 +27,16 @@ export function depthRange(lower: number | null, upper: number | null, lang: Lan
   if (upper === null) return text(low + '以上', low + ' or more')[lang]
   return text(low + '以上 ' + metres(upper) + '未満', low + ' to under ' + metres(upper))[lang]
 }
+
+export function parcelPercent(share: number, lang: Lang, approximate = false) {
+  const pct = Math.round(share * 100)
+  if (share > 0 && pct === 0) return text('1%未満', 'less than 1%')[lang]
+  if (share < 1 - 1e-8 && pct === 100) return text('99%超', 'over 99%')[lang]
+  return (approximate ? text('約', 'about ')[lang] : '') + pct + '%'
+}
+
+export function longDate(value:string | Date | undefined,lang:Lang) {
+  if (!value) return ''
+  const date=new Date(value)
+  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(lang==='ja'?'ja-JP':'en-GB',{timeZone:'Asia/Tokyo',dateStyle:'long'}).format(date) : ''
+}

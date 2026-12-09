@@ -38,7 +38,7 @@ export default function ScreeningReport({site,result,rows,lang,busy}:{site:Site;
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}))
       const link = document.createElement('a')
       link.href=url
-      link.download=surveyFilename(site.name[lang],now,'docx')
+      link.download=surveyFilename(site.name[lang],now,'docx',lang,fields.number)
       link.click()
       setTimeout(()=>URL.revokeObjectURL(url),1000)
       void recordUsage('export',site.id)
@@ -47,7 +47,7 @@ export default function ScreeningReport({site,result,rows,lang,busy}:{site:Site;
   }
   return <article className="report-page survey-sheet screening-report">
     <div className="survey-actions no-print">{keys.map(k=><label key={k}>{fieldLabels[k][lang]}<input value={fields[k]} onChange={event=>{
-      const next = {...saved,[k]:event.target.value}
+      const next = {...saved,[k]:event.target.value.replace(/\p{Cc}/gu,'')}
       setSaved(next)
       try {projectWrite(key,JSON.stringify(next),localStorage)} catch {setMessage(t('入力はこの画面だけに保持します。','Changes are available in this view only.'))}
     }}/></label>)}

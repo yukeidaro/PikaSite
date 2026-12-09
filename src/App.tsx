@@ -15,7 +15,7 @@ import { useLandUseEvaluation } from './components/useLandUseEvaluation'
 import { landNames, landBasis, landSources, okayamaNote } from './engine/landUseData'
 import { useFillEvaluation } from './components/useFillEvaluation'
 import { fillBasis, fillKinds, fillSource } from './engine/fillRegulation'
-import { combinedAddressName, importedAddress, addressLots, sitePlace } from './engine/addressLots'
+import { combinedAddressName, importedAddress, addressLots, geocoderLocality, lotSearchPlaceLabel, sitePlace } from './engine/addressLots'
 import { collectEvidence, GSI_POWER_SOURCE, dataUrl, loadPower, mergeAssets, REGIONS, reverseAddress, samplePolygon, searchAddress, setExternalServices, SAMPLES } from './data'
 import { jstDate } from './format'
 import { intersectZoning } from './engine/evaluate'
@@ -516,8 +516,9 @@ export default function App() {
   const selectImport = (shape: Site['polygon'], name: string, file: string, total: number, index?: number) => {
     setChoices(null)
     const boundaryBasis = index === undefined
-      ? text(`${file} · 全${total}区画を結合`, `${file} · all ${total} parcels joined`)
-      : text(`${file} · 全${total}区画のうち${index + 1}番`, `${file} · parcel ${index + 1} of ${total}`)
+      ? text(`読み込んだファイル（${file}）の${total}区画を結合した範囲`, `All ${total} parcels from the imported file (${file}), joined`)
+      : total === 1 ? text(`読み込んだファイル（${file}）の区画`, `Parcel from the imported file (${file})`)
+      : text(`読み込んだファイル（${file}）の${total}区画のうち${index + 1}番目`, `Parcel ${index + 1} of ${total} from the imported file (${file})`)
     const base = makeCustom(shape)
     const parsed = importedAddress(name,file)
     const title = name === file ? parsed.addressText : name
@@ -625,7 +626,7 @@ export default function App() {
       setParsedSearch(parsed.lots.length?parsed:undefined)
       if(parsed.lots.length && !parsed.addressText){setLotSeed(parsed);setSearchState('idle');return}
       let found = await searchAddress(parsed.addressText || entered, signal)
-      const locality = parsed.addressText.replace(/([^大])(?:小字|字).+$/, '$1')
+      const locality = geocoderLocality(parsed.addressText)
       if (!found.length && locality && locality !== parsed.addressText) found = await searchAddress(locality, signal)
       if (!abort.signal.aborted) { setSearchInput(query.trim()); setAddresses(found.slice(0, 6)); setSearchState(found.length ? 'idle' : 'empty') }
     } catch { if (!abort.signal.aborted) setSearchState('error') }
@@ -767,7 +768,7 @@ export default function App() {
           const center=address.geometry.coordinates
           const pick=(start=false)=>{setIntake(parsedSearch ?? addressLots(searchInput) ?? {addressText:searchInput,lotText:''});setAddressFocus(center);setAddresses([]);setVertices([]);setParcelToolsOpen(false)
             if(parsedSearch){setLotSeed({...parsedSearch,center,municipalityCode:address.properties.addressCode,start});setMode('none')}else setMode('rectangle')}
-          return <div key={i}><button onClick={()=>pick()}><Icon name="pin" size={14}/>{address.properties.title}</button>{parsedSearch && <button onClick={()=>pick(true)}>{parsedSearch.addressText} {parsedSearch.lotText} · {text('地番で区画を探す','Find parcels by lot number')[lang]}</button>}</div>
+          return <div key={i}><button onClick={()=>pick()}><Icon name="pin" size={14}/>{address.properties.title}</button>{parsedSearch && <button onClick={()=>pick(true)}>{lotSearchPlaceLabel(address.properties.title,parsedSearch.addressText,parsedSearch.lotText)} · {text('地番で区画を探す','Find parcels by lot number')[lang]}</button>}</div>
         })}</div>}
         {lotSeed && external && !agent && <Suspense fallback={null}><LotLookup key={JSON.stringify(lotSeed)} seed={lotSeed} clicked={clickedLot} lang={lang} onClose={closeLookup} onMap={setLotResults} selected={selectedLots} setSelected={setSelectedLots} onFocus={setAddressFocus} onApply={(shape,details)=>{
           const next={...makeCustom(shape),...details}

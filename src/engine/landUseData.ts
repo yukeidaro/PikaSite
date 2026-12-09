@@ -1,3 +1,4 @@
+import { parcelPercent } from '../format'
 import { area, bbox, bboxPolygon, featureCollection, intersect, union } from '@turf/turf'
 import type { Feature, FeatureCollection, Polygon, MultiPolygon } from 'geojson'
 import { text, type Lang } from '../types'
@@ -11,7 +12,7 @@ export const landNames = {
 }
 type Layer = keyof typeof landNames
 export const landSources = ['A12','A10-2015','A11'].map(id=>'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-'+id+'.html')
-export const landBasis = text('国土数値情報 農業地域・自然公園地域・自然保全地域（2015年度版、原典は約5万分の1の土地利用基本計画図）。古く粗いデータで、境界付近は判定できません','MLIT agricultural regions, natural parks and conservation areas, FY2015 edition. The original land-use plans are about 1:50,000. Their age and scale prevent reliable decisions near boundaries.')
+export const landBasis = text('国土数値情報 農業地域・自然公園地域・自然保全地域（原典は約5万分の1の土地利用基本計画図）。古く粗いデータで、境界付近は判定できません','MLIT agricultural regions, natural parks and conservation areas. The original land-use plans are about 1:50,000. Their age and scale prevent reliable decisions near boundaries.')
 export const okayamaNote = text('岡山県は公開データの利用条件により未収録','Okayama is excluded under the source licence.')
 type Parcel = Feature<Polygon|MultiPolygon>
 export type LandFile = FeatureCollection<Polygon|MultiPolygon,{l:Layer;y:string;n?:string}>
@@ -73,9 +74,10 @@ export function landValue(r:LandResult,farm:boolean,lang:Lang) {
     if (!m?.share || m.sliver) continue
     if (id===5 && (r.layers[6]?.share ?? 0)>=1-1e-8 && m.years.every(y=>r.layers[6]?.years.includes(y))) continue
     const name=landNames[id][lang]
-    const pct=Math.round(m.share*100)
-    const parts = [m.share>=.95 ? name+t('の内側',' (inside)') :
-      t('一部が'+name+'（敷地の約'+pct+'%）',name+' (about '+pct+'% of site)')]
+    const pct=parcelPercent(m.share,lang,true)
+    const parts = [m.share>=1-1e-8 ? name+t('の内側',' (inside)') :
+      m.share>.99 ? t('大部分（99%超）が'+name,name+' (over 99% of site)') :
+      t('一部が'+name+'（敷地の'+pct+'）',name+' ('+pct+' of site)')]
     if (m.names.length) parts.push(t('（'+m.names.join('・')+'）',' ('+m.names.join(', ')+')'))
     if (id === 5 && (!r.layers[6]?.share || r.layers[6]?.sliver)) parts.push(t('・農用地区域の外',', outside designated agricultural land'))
     parts.push(m.years.length

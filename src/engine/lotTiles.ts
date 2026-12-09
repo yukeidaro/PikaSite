@@ -1,10 +1,10 @@
 import { bbox } from '@turf/turf'
 import type { Position } from 'geojson'
-import { confidence, lotKey, matchLots, normalizeLot, type RegistryLot, type parseLotQuery } from './lotSearch'
+import { confidence, omittedAza, lotKey, matchLots, normalizeLot, type RegistryLot, type parseLotQuery } from './lotSearch'
 
 export const LOT_URL = import.meta.env.VITE_LOT_TILES_URL || 'https://habs.rad.naro.go.jp/spatial_data/amx/a.pmtiles'
 
-const cache = new Map<string, RegistryLot[]>()
+const cache = new Map<string, RegistryLot[] | null>()
 function xy([lon,lat]:Position,z:number) {
   const n = 2**z
   return [Math.floor((lon+180)/360*n),Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*n/2)]
@@ -52,48 +52,72 @@ export async function searchTiles(center:Position,radius:number,query:ReturnType
       getKey:()=>source.getKey(),
       getBytes:(offset,length,_signal,etag)=>source.getBytes(offset,length,signal,etag)
     })
-    const complete = new Map<string,RegistryLot>()
-    const exact = new Set<string>()
-    let done = 0
+    const parcels = new Map<string, RegistryLot[]>()
+    const pending = new Set(query.lots)
+    let readTiles = 0
+    let done = 0, badTiles = 0
     for(const z of [16,15,14]) {
-      const tiles = tilesAround(center,radius,z).slice(0,150-done)
+      const tiles = tilesAround(center,radius * 2**(16-z),z)
       const total = done+tiles.length
       const pieces:RegistryLot[] = []
       const required = new Map<string,Set<string>>()
       const visited = new Set<string>()
-      const seenNumbers = new Set(exact)
+      let scanRadius = false
+      const seenNumbers = new Set<string>()
       for(const [x,y] of tiles) {
         signal.throwIfAborted()
         const key = [z,x,y].join('/')
         let lots = cache.get(key)
-        if (!lots) {
-          const tile = await reader.getZxy(z,x,y,signal)
-          lots = tile ? await decodeTile(tile.data,x,y,z) : []
-          if(cache.size>=180) cache.delete(cache.keys().next().value!)
-          cache.set(key,lots)
+        try {
+          if (lots === undefined) {
+            const tile = await reader.getZxy(z,x,y,signal)
+            lots = tile ? await decodeTile(tile.data,x,y,z) : null
+            if(cache.size>=180) cache.delete(cache.keys().next().value!)
+            cache.set(key,lots)
+          }
+        } catch {
+          signal.throwIfAborted()
+          badTiles++
+          progress(++done,total)
+          continue
         }
+        if (lots) readTiles++
         visited.add(x+'/'+y)
-        for(const lot of lots) {
+        for(const lot of lots ?? []) {
           const number = normalizeLot(lot.properties.地番)
           const id = lotKey(lot.properties)
-          if(!query.lots.includes(number) || complete.has(id)) continue
+          if(!pending.has(number)) continue
           pieces.push(lot)
-          if(confidence(lot.properties,query)==='exact') seenNumbers.add(number)
+          if(confidence(lot.properties,query)==='exact') {
+            seenNumbers.add(number)
+            if(omittedAza(lot.properties,query.addressText)) scanRadius = true
+          }
           if(!required.has(id)) required.set(id,new Set())
           for(const neighbour of touchedTiles(lot,z)) required.get(id)!.add(neighbour)
         }
         progress(++done,total)
-        if(query.lots.every(n=>seenNumbers.has(n)) &&
+        if(!scanRadius && [...pending].every(n=>seenNumbers.has(n)) &&
           [...required.values()].every(keys=>[...keys].every(k=>visited.has(k)))) break
       }
       const whole = new Set([...required].filter(([,keys])=>[...keys].every(k=>visited.has(k))).map(([id])=>id))
-      const result = matchLots(pieces.filter(f=>whole.has(lotKey(f.properties))),query)
-      for(const lot of [...result.matches,...result.suggestions]) complete.set(lotKey(lot.properties),lot)
-      for(const lot of result.matches) exact.add(normalizeLot(lot.properties.地番))
-      if(query.lots.every(n=>exact.has(n)) || done===150) break
+      // Keep the finest complete geometry for each registry identity.
+      const fresh = new Set([...whole].filter(id=>!parcels.has(id)))
+      for (const lot of pieces) {
+        const id = lotKey(lot.properties)
+        if (!fresh.has(id)) continue
+        if (!parcels.has(id)) parcels.set(id,[])
+        parcels.get(id)!.push(lot)
+      }
+      const exact = [...parcels.values()].map(group=>group[0]).filter(f=>confidence(f.properties,query)==='exact')
+      for (const number of pending) {
+        const candidates = exact.filter(f=>normalizeLot(f.properties.地番)===number)
+        if (candidates.length && !candidates.some(f=>omittedAza(f.properties,query.addressText))) pending.delete(number)
+      }
+      if (!pending.size) break
     }
     signal.throwIfAborted()
-    return {ok:true as const,...matchLots([...complete.values()],query)}
+    if(!readTiles || badTiles*2>done) return {ok:false as const,error:'network' as const,badTiles}
+    return {ok:true as const,badTiles,...matchLots([...parcels.values()].flat(),query)}
   } catch {
     return {ok:false as const,error:cancel.aborted?'cancelled' as const:signal.aborted?'timeout' as const:'network' as const}
   }

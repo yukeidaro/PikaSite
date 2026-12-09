@@ -29,7 +29,7 @@ describe('land use screening',()=>{
     expect(landValue(r,true,'ja')).toContain('農業地域の外（2002年度時点の概略図）。農業地域の境界に接しています')
     expect(landValue(r,false,'ja')).toContain('自然公園地域・自然保全地域の外（2002年度時点の概略図）')
     expect(landValue(run(zone(5,135,135.00014)),true,'ja')).toContain('一部が農業地域（敷地の約1%）')
-    expect(landValue(run(zone(11,135,135.0096)),false,'ja')).toContain('自然公園地域の内側（2002年度時点の概略図）')
+    expect(landValue(run(zone(11,135,135.0096)),false,'ja')).toContain('一部が自然公園地域（敷地の約96%）（2002年度時点の概略図）')
   })
   it('reports distances under 100 m for unoccupied layers',()=>{
     const r=run(zone(11,135.0107,135.02),zone(12,135.012,135.02))

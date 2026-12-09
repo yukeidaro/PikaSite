@@ -73,6 +73,7 @@ export type RasterStats = {
   affected: number
   severe: number
   unclassified: number
+  depthBands?: {lower:number; upper:number|null}[]
   maxLower: number | null
   maxUpper: number | null
   meanLower: number | null
@@ -119,7 +120,7 @@ export type Metric = { surveyValue?: Text;
 }
 export type CategoryKey = 'power' | 'hazards' | 'site' | 'regulation' | 'surroundings' | 'connectivity'
 export type Category = { id: CategoryKey; label?: Text; score: number; weight: number; verdict: Verdict; metrics: Metric[] }
-export type Nearest = { registeredName?: string | null; name: string; id: string; km: number; voltage: number | null; voltages?: number[]; maxVoltage?: number | null; coordinates: Position; operator?: string; outsideGuide?: boolean }
+export type Nearest = { power?: string; registeredName?: string | null; name: string; id: string; km: number; voltage: number | null; voltages?: number[]; maxVoltage?: number | null; coordinates: Position; operator?: string; outsideGuide?: boolean }
 export type Discipline = 'all' | 'power' | 'cooling' | 'building' | 'civil' | 'access'
 export type LayoutProperties = { id: string; role: 'hall' | 'substation' | 'generator' | 'cooling' | 'admin' | 'road' | 'battery' | 'fuel'; discipline: Discipline; height: number; color: string; units?: number; moduleId?: string; itKw?: number }
 export type FindingCode = 'low-land' | 'no-fit' | 'flood' | 'surge' | 'tsunami' | 'landslide' | 'area' | 'residential' | 'grid-unconfirmed' | 'hazards-insufficient' | 'land-unverified' | 'grading-unverified' | 'zoning-unknown' | 'pending'

@@ -65,7 +65,7 @@ it('uses the exact substation for road distance, and never labels a line as a to
   const survey = deliverableRows(site,e,{},{},'ja')
   expect(survey[11].value).toContain('名称の登録なし（OSM）')
   expect(survey[11].value).not.toContain('5.00')
-  expect(survey[12].value).toContain('鉄塔の位置データなし。送電線までの距離を表示')
+  expect(survey[12].value).toContain('鉄塔の位置は未確認（OpenStreetMapに鉄塔データなし）')
   expect(deliverableRows(site,{...e,nearestTower:{...asset,km:.125}},{},{},'ja')[12].value).toBe('0.13 km')
 })
 
@@ -255,4 +255,44 @@ it('marks decisive mapped fill zones and keeps indicative boundaries and office 
   const answeredRow = surveyForm(answered,'ja').rows[5]
   expect(answeredRow[2]).toBe('□有 □無')
   expect(answeredRow.slice(5,8)).toEqual(['担当課','2026-12-09','窓口・電話'])
+})
+
+it('keeps the GSI empty-search finding and identifies plant equipment in the two languages',()=>{
+  const nearestSupply={id:'node/1',name:'架空町発電所',voltage:null,coordinates:[133,35],km:.07}
+  const result={...evaluation,nearestSupply,powerFailed:true,gsiLineKm:null}
+  for (const lang of ['ja','en'] as const) {
+    const survey=deliverableRows(site,result,{},{},lang)
+    expect(survey[11].value).toContain(lang==='ja'?'発電所構内の変電設備':'Substation on power plant grounds')
+    expect(survey[11].value.match(/0\.07 km/g)).toHaveLength(1)
+    expect(survey[12].value).toContain(lang==='ja'?'約5 km以内に送電線の表示がありません':'within about 5 km')
+  }
+})
+
+it('treats a small planning overlap as boundary contact and retains the planning classification',async()=>{
+  const {bboxPolygon}=await import('@turf/turf')
+  const {planningData}=await import('./planningData')
+  const {coverageWord}=await import('./screeningReport')
+  const parcel=bboxPolygon([140,35,140.001,35.001])
+  const zoning=(w:number,e:number,name:string)=>({...bboxPolygon([w,34.99,e,35.01]),properties:{t:'youto' as const,YoutoName:name}})
+  const classification={...parcel,properties:{t:'senbiki' as const,AreaType:'市街化区域'}}
+  const minor=zoning(139.99,140.00001,'工業地域')
+  for (const full of [true,false]) {
+    const planning=planningData(parcel,{type:'FeatureCollection',features:[minor,classification,...(full?[zoning(140.00001,140.01,'商業地域')]:[])]})
+    const result={...evaluation,planning}
+    const row=deliverableRows(site,result,{},{},'ja')[0]
+    expect(row.classification).toContain('市街化区域')
+    expect(row.value).not.toContain('工業地域')
+    expect(row.value).toContain('境界に接しています')
+    expect(coverageWord(row,result,'ja')).toBe(full?'':'区域外')
+  }
+})
+
+it('explains missing national planning coverage separately from the mapped regional evidence',()=>{
+  const result={...evaluation,planning:{state:'missing' as const},zoningNames:text('工業地域','Industrial'),zoningLimits:{far:200}}
+  const survey=deliverableRows(site,result,{},{},'ja')
+  for (const i of [0,8]) {
+    expect(survey[i].value).toContain('都市計画決定情報に当該市町村の収録なし')
+    expect(survey[i].value).not.toMatch(/A55|A29/)
+  }
+  expect(survey[8].value).toContain('防火・準防火地域は未確認')
 })

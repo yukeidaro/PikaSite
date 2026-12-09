@@ -40,7 +40,7 @@ export function selectedRows(id: string, record?: InquiryRecords[string]) {
 }
 type Status = keyof typeof statuses
 type SourceRef = {title:string; url:string; date:string}
-export type SurveyRow = { no: number; applies?: boolean; label: string; value: string; status: Status; basis: string; source: string; askWho: string; inquiryId?: string; links: string[]; date?: string; replyOffice?: string; note?: string; sourceRefs?: SourceRef[]; waterReply?: {value:string; who:string; date:string} }
+export type SurveyRow = { no: number; classification?: string; applies?: boolean; label: string; value: string; status: Status; basis: string; source: string; askWho: string; inquiryId?: string; links: string[]; date?: string; replyOffice?: string; note?: string; sourceRefs?: SourceRef[]; waterReply?: {value:string; who:string; date:string} }
 export function deliverableRows(_site: Site, e: Evaluation, records: InquiryRecords, extras: { frontage?: import('./frontage').Frontage; items?: Inquiry[] }, lang: Lang): SurveyRow[] {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const metrics = e.categories.flatMap(c => c.metrics)
@@ -61,23 +61,26 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   const limits = metric('coverageFar')
   const {coverage, far} = e.zoningLimits ?? {}
   const mappedLimits = coverage != null || far != null
+  const vintage = limits?.source.ja.match(/(\d{4})年度/)?.[1]
   const limitValue = mappedLimits
-    ? t('収録部分', 'Mapped portion') + ' · ' + [t('建蔽率', 'Coverage') + ' ' + (coverage == null ? unknown : coverage + '%'), t('容積率','FAR') + ' ' + (far == null ? unknown : far + '%')].join(' / ')
+    ? (vintage ? t('用途地域（'+vintage+'年度データ）では', 'Use zones (FY '+vintage+'): ') : '') + [t('建蔽率', 'Coverage') + ' ' + (coverage == null ? unknown : coverage + '%'), t('容積率','FAR') + ' ' + (far == null ? unknown : far + '%')].join(' / ')
     : t('公開データでは不明','Unknown in public data')
   const national=e.planning
   const planningRow=(field:'zone'|'limits')=>{
     if (!national) return
-    const classification=field==='zone' && national.state==='ready' ? planningValue(national,'classification',lang) : ''
-    let value=planningValue(national,field,lang)
+    const classification=field==='zone' && national.state==='ready' ? planningValue(national,'classification',lang,true) : ''
+    let value=planningValue(national,field,lang,field==='zone')
     if (national.state!=='ready' && national.state!=='loading') {
       const regional=field==='zone' ? e.zoningNames?.[lang] : limitValue
-      if (regional && (field==='zone' || mappedLimits)) value=regional+' · A55 '+value
-      else if (field==='zone' && national.state==='missing') value=t('公開データでは用途地域を確認できませんでした','Public data did not establish the zoning')+'（'+value+'）'
+      if (regional && (field==='zone' || mappedLimits)) value=[regional,national.state==='missing' ? t('都市計画決定情報に当該市町村の収録なし','Municipality absent from city planning decisions') : value].filter(Boolean).join(' · ')
+      else if (field==='zone' && national.state==='missing') value=t('未確認（'+value+'）','Unverified ('+value+')')
     }
+    if (field==='limits' && national.state!=='ready') value+=' · '+t('防火・準防火地域は未確認','Fire and quasi-fire zones unverified')
     const regionalMetric=national.state!=='ready' ? (field==='zone'?z:limits) : undefined
-    row('planning',planning,value,national.state==='ready'?'estimate':regionalMetric?.knownFraction?'partial':'ask',regionalMetric,[classification,planningBasis[lang]].filter(Boolean).join(' · '),t('国土数値情報 都市計画決定情報データ','MLIT city planning decisions'),[planningSource])
+    row('planning',planning,value,national.state==='ready'?'estimate':regionalMetric?.knownFraction?'partial':'ask',regionalMetric,planningBasis[lang],regionalMetric?.knownFraction ? regionalMetric.source[lang] : t('国土数値情報 都市計画決定情報データ','MLIT city planning decisions'),[planningSource])
     if (national.state==='ready') {
       const added=rows[rows.length-1]
+      if (classification) added.classification=classification
       const zone = national.layers.youto
       if (field === 'limits') {
         const fire = national.layers.bouka
@@ -104,7 +107,13 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     const office=farm?t('農業委員会・農業振興担当','Agricultural committee and promotion office'):t('市町村の景観・自然環境担当','Municipal landscape and environment offices')
     row(farm?'farmland':'ordinance',office,landValue(r,farm,lang),r.state==='ready'?'partial':'ask',undefined,landBasis[lang],t('国土数値情報','MLIT National Land Numerical Information'),landSources)
     const added=rows[rows.length-1]
-    if (r.state==='ready') added.sourceRefs=(farm?landSources.slice(0,1):landSources.slice(1)).map(url=>({title:added.source,url,date:r.retrievedAt ?? ''}))
+    if (r.state==='ready') {
+      const years=[...new Set([...(r.layers[5]?.years??[]),...(r.layers[6]?.years??[])])].sort()
+      const edition=years.length?t('（'+years.join('・')+'年度）',' (FY '+years.join(', ')+')'):''
+      const titles=[t('国土数値情報 農業地域','MLIT agricultural regions')+edition,t('国土数値情報 自然公園地域','MLIT natural parks'),t('国土数値情報 自然保全地域','MLIT nature conservation areas')]
+      added.sourceRefs=landSources.flatMap((url,i)=>farm===(i===0)?[{title:titles[i],url,date:r.retrievedAt??''}]:[])
+      added.source=added.sourceRefs.map(ref=>ref.title).join(' / ')
+    }
   }
   const farm = e.farmland?.state === 'detected'
   if (e.landUse) landRow(true)
@@ -119,7 +128,8 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
       row(id,item.office[lang],fillValue(e.fill,lang),published ? 'estimate' : 'ask',undefined,fillBasis[lang],t('国土数値情報 盛土規制区域データ','MLIT embankment regulation zones'),[fillSource])
       if ('shares' in e.fill && e.fill.metres === undefined && ['1','2','outside'].includes(e.fill.state)) rows[5].applies = e.fill.state !== 'outside'
       if (rows[5].applies !== undefined) rows[5].status = 'confirmed'
-      if ('shares' in e.fill) rows[5].sourceRefs = [{title:rows[5].source,url:fillSource,date:e.fill.retrievedAt ?? ''}]
+      // No published zones for this municipality: nothing was read from the dataset, so cite nothing.
+      rows[5].sourceRefs = 'shares' in e.fill ? [{title:rows[5].source,url:fillSource,date:e.fill.retrievedAt ?? ''}] : []
       continue
     }
     row(id, item.office[lang], item.questions.map(q => q[lang]).join(' '), 'ask', undefined, '', '', id === 'fill' ? ['https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A56-2025.html'] : [])
@@ -154,21 +164,22 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     const name = asset.registeredName ?? (asset.registeredName === undefined && asset.name !== asset.id ? asset.name : '')
     const voltage = asset.maxVoltage ?? asset.voltage
     return [name || t('名称の登録なし（OSM）','No name registered (OSM)'), voltage && voltage/1000+' kV',
-      t('直線','Straight line')+' '+km(asset.km)].filter(Boolean).join(' · ')
+      (/発電所$/u.test(name??'') || asset.power==='plant') && t('発電所構内の変電設備（OpenStreetMapの登録）','Substation on power plant grounds (OpenStreetMap record)'),
+      (_site.ocean?t('敷地中心から直線','Straight line from parcel centre'):t('敷地境界から直線','Straight line from parcel boundary'))+' '+km(asset.km)].filter(Boolean).join(' · ')
   }
   const stationValues = []
-  if (sub) stationValues.push(t('全電圧で最寄り','Nearest at any voltage')+' · '+describeStation(sub))
-  if (route != null) stationValues.push(t('道路沿いの目安','Estimated road route')+' '+km(route))
+  if (sub) stationValues.push(t('最寄りの変電所（電圧問わず）','Nearest at any voltage')+' · '+describeStation(sub))
+  if (route != null) stationValues.push(t('敷地内の想定受電位置から道路沿いの目安','Estimated road route from the assumed receiving yard')+' '+km(route))
   const high = e.nearest66
   if (high && (!sub || high.id !== sub.id || high.coordinates.join() !== sub.coordinates.join())) {
-    stationValues.push('≥66 kV · '+describeStation(high))
+    stationValues.push(t('66 kV以上で最寄り','Nearest at 66 kV or above')+' · '+describeStation(high))
   }
   row('utility', power, stationValues.join(' / ') || missingPower, stationValues.length ? 'partial' : 'ask', undefined,
     t('敷地境界から変電所までの直線距離。道路沿いは受電設備からの目安。','Straight distance from parcel boundary. Road estimate starts at the receiving yard.'), osm)
-  row('utility', power, e.nearestTower ? km(e.nearestTower.km) : e.nearestLine ? t('鉄塔の位置データなし。送電線までの距離を表示', 'Tower locations unavailable. Showing distance to line') + ' ' + km(e.nearestLine.km) : e.gsiLineKm != null ? gsiLineLabel(e.gsiLineKm)[lang] : missingPower,
-    e.nearestTower || e.nearestLine || e.gsiLineKm != null ? 'partial' : 'ask', undefined, e.nearestTower && e.towerFromBoundary ? t('敷地境界から鉄塔までの直線距離','Straight distance from parcel boundary to tower') : e.gsiFailed ? gsiFailure[lang] : e.gsiLineKm === null ? gsiEmpty[lang] : e.gsiLineKm !== undefined ? gsiBasis[lang] : t('敷地中心からの直線距離', 'Straight distance from parcel centre'), e.gsiLineKm !== undefined || e.gsiFailed ? t('国土地理院','GSI') : osm)
-  row('fiber', t('通信事業者', 'Carrier'), t('引き込み・容量・別経路を確認', 'Check connection, capacity and route diversity'))
-  row('services', surveyOffices.services.office[lang], [t('水道', 'Water'), t('下水道', 'Sewer'), t('ガス', 'Gas')].map(s => s + ' ' + unknown).join(' / '))
+  row('utility', power, e.nearestTower ? km(e.nearestTower.km) : e.nearestLine ? t('鉄塔の位置は未確認（OpenStreetMapに鉄塔データなし）。敷地中心から送電線までの直線距離 約', 'Tower location unverified (no tower data in OpenStreetMap). Straight-line distance from parcel centre to line about ') + km(e.nearestLine.km) : e.gsiLineKm != null ? gsiLineLabel(e.gsiLineKm)[lang] : e.gsiLineKm===null ? gsiEmpty[lang] : missingPower,
+    e.nearestTower || e.nearestLine || e.gsiLineKm !== undefined ? 'partial' : 'ask', undefined, e.nearestTower && e.towerFromBoundary ? t('敷地境界から鉄塔までの直線距離','Straight distance from parcel boundary to tower') : e.gsiFailed ? gsiFailure[lang] : e.gsiLineKm === null ? gsiEmpty[lang] : e.gsiLineKm !== undefined ? gsiBasis[lang] : t('敷地中心からの直線距離', 'Straight distance from parcel centre'), e.gsiLineKm !== undefined || e.gsiFailed ? t('国土地理院','GSI') : osm)
+  row('fiber', t('通信事業者', 'Carrier'), t('光回線の引き込み可否・容量・別経路の有無', 'Check connection, capacity and route diversity'))
+  row('services', surveyOffices.services.office[lang], t('上水道・公共下水道・都市ガスの前面道路での敷設状況を確認','Check water, public sewer and city gas mains in the frontage road'))
   const gsiTiles = 'https://maps.gsi.go.jp/development/vt.html'
   const osmReference = (asset: Nearest | null | undefined, date: string): SourceRef => ({
     title:osm, date, url:asset && /^(node|way|relation)\/\d+$/.test(asset.id) ? 'https://www.openstreetmap.org/'+asset.id : 'https://www.openstreetmap.org/copyright',
@@ -186,7 +197,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
       ? [osmReference(e.nearestTower || e.nearestLine,metric('line')?.retrievedAt ?? '')]
       : [{title:t('国土地理院 ベクトルタイル','GSI vector tiles'),url:gsiTiles,date:e.gsiRetrievedAt ?? ''}]
     r.sourceRefs = sources
-    r.date = sources.map(source => source.date).filter(Boolean).sort().at(-1)
+    r.date = sources.map(source => source.date).filter(Boolean).sort().at(-1) || r.date
   }
   const reply = (id: string) => {
     const r = records[id]
@@ -250,10 +261,11 @@ export function spreadsheet(cells: string[][], csv = true) {
   }).join(csv ? ',' : '\t')).join('\r\n')
 }
 
-export function surveyFilename(name: string, date = new Date(), output: 'csv' | 'docx' = 'csv') {
-  const safeName = name.trim().replace(/[^\p{L}\p{M}\p{N}._ -]/gu, '_').slice(0, 64)
+export function surveyFilename(name: string, date = new Date(), output: 'csv' | 'docx' = 'csv', lang:Lang='ja', number='') {
+  const sanitize=(value:string)=>value.trim().replace(/[^\p{L}\p{M}\p{N}._ -]/gu, '_').slice(0,64)
+  const safeName = sanitize(name)
   const title = output === 'docx' ? text('初期スクリーニング報告書','Initial screening report') : text('調査成果表','Survey results')
-  return `${title.ja}_${safeName}_${jstDate(date.toISOString(), 'ja').replaceAll('-', '')}.${output}`
+  return [title[lang],safeName,jstDate(date.toISOString(),'ja').replaceAll('-',''),sanitize(number)].filter(Boolean).join('_').replace(/[\s_]+/gu,'_')+'.'+output
 }
 
 export function downloadCsv(content: string, filename: string) {

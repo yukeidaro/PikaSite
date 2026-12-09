@@ -929,3 +929,25 @@ describe('site brief', () => {
     expect(facts(null,'ja')[1].value).toBe('不明')
   })
 })
+
+it('reports only observed inundation legend bands for affected pixels',()=>{
+  const data=evidence()
+  data.hazards.flood=summarizeRaster([{status:'outside'},{status:'error'},{status:'ok',rgba:[255,255,179,255]},{status:'ok',rgba:[255,183,183,255]}],true)
+  const flood=evaluate(site,DEFAULTS,data).categories.flatMap(c=>c.metrics).find(m=>m.id==='flood')!
+  expect(flood.surveyValue?.ja).toContain('0.0 m以上 0.3 m未満 / 3.0 m以上 5.0 m未満')
+  expect(flood.surveyValue?.ja).not.toContain('平均')
+  expect(flood.surveyValue?.en).toContain('The remainder is unverified.')
+})
+
+it('summarizes overlapping depth legends and small landslide shares consistently',()=>{
+  const data=evidence()
+  const mapped={...data.hazards.flood,total:2500,known:2500,affected:2355,classified:2355,
+    depthBands:[{lower:.5,upper:3},{lower:0,upper:.5},{lower:0,upper:.3},{lower:0,upper:.3}]}
+  for (const id of ['flood','surge','tsunami'] as const) data.hazards[id]=mapped
+  for (const id of ['debris','steep','landslip'] as const) data.hazards[id]={...mapped,affected:1,classified:1}
+  const metrics=evaluate(site,DEFAULTS,data).categories.flatMap(c=>c.metrics)
+  for (const id of ['flood','surge','tsunami','debris','steep','landslip']) {
+    expect(metrics.find(m=>m.id===id)?.surveyValue?.ja).toBe(
+      (['flood','surge','tsunami'].includes(id)?'最大 3.0 m未満 · 想定区域が敷地の約94%':'想定区域が敷地の1%未満')+'（敷地全体で判定）')
+  }
+})

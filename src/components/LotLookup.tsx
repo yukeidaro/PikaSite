@@ -3,11 +3,19 @@ import { area,centroid,featureCollection } from '@turf/turf'
 import type { Position } from 'geojson'
 import { text,type Site,type Lang } from '../types'
 import { searchAddress } from '../data'
-import { lotKey,parseLotQuery,type RegistryLot } from '../engine/lotSearch'
+import { lotKey,normalizeLot,uncheckedAza,parseLotQuery,type RegistryLot } from '../engine/lotSearch'
 import { layoutLots,MAX_GAP_METRES,type LotLayout } from '../engine/lotGroups'
+import { geocoderLocality } from '../engine/addressLots'
 import { searchTiles } from '../engine/lotTiles'
 
 export type LotSeed={addressText:string;lotText:string;center?:Position;municipalityCode?:string;start?:boolean}
+export function MissingLotMessages({missing,suggestions,lang}:{missing:string[];suggestions:RegistryLot[];lang:Lang}) {
+  const t=(ja:string,en:string)=>text(ja,en)[lang]
+  return missing.map(n=><p key={n}>{n} · {suggestions.some(f=>normalizeLot(f.properties.地番)===n)
+      ? t('所在地が一致しませんでした。下の候補に同じ地番があります。所在地を確認して選んでください。','A nearby candidate has the same lot number. Verify its locality before selecting it.')
+      : t('検索した範囲にこの地番は見つかりませんでした（地図が任意座標の地域、または地番の表記違い）。公図を取得して区画を描くか、ファイルで読み込んでください。','No match in the searched area. Obtain a cadastral map and draw or import the boundary.')}</p>)
+}
+
 export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selected,setSelected,onFocus}:{
   clicked?:{p:Record<string,string>;center:Position};seed:LotSeed;lang:Lang;onClose:()=>void;onMap:(f:RegistryLot[])=>void;onFocus:(p:Position)=>void
   selected:string[];setSelected:(keys:string[])=>void;onApply:(shape:Site['polygon'],details:Partial<Site>)=>void
@@ -17,10 +25,11 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
   const [choices,setChoices]=useState<Awaited<ReturnType<typeof searchAddress>>>([])
   const [result,setResult]=useState<Extract<Awaited<ReturnType<typeof searchTiles>>,{ok:true}>>()
   const [busy,setBusy]=useState(false),[progress,setProgress]=useState(''),[error,setError]=useState('')
+  const [failedTiles,setFailedTiles]=useState(0)
   const controller=useRef<AbortController>(null)
   useEffect(()=>()=>controller.current?.abort(),[])
   const query=parseLotQuery(address+' '+numbers)
-  const reset=()=>{controller.current?.abort();setBusy(false);setResult(undefined);onMap([]);setSelected([]);setChoices([]);setError('')}
+  const reset=()=>{controller.current?.abort();setBusy(false);setResult(undefined);onMap([]);setSelected([]);setChoices([]);setFailedTiles(0);setError('')}
   async function search(center?:Position,municipalityCode?:string) {
     reset()
     const abort=new AbortController()
@@ -30,7 +39,7 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
       if(!center) {
         const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(8000)])
         let hits=await searchAddress(address,signal)
-        const oaza=address.replace(/([^大])(?:小字|字).+$/, '$1')
+        const oaza=geocoderLocality(address)
         if(!hits.length && oaza!==address)hits=await searchAddress(oaza,signal)
         if(abort.signal.aborted)return
         if(hits.length!==1){setChoices(hits);if(!hits.length)setError(t('所在地が見つかりません。','Locality not found.'));return}
@@ -39,8 +48,8 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
       onFocus(center)
       const data=await searchTiles(center,1800,{...query,municipalityCode},abort.signal,(n,total)=>{if(!abort.signal.aborted)setProgress(n+'/'+total)})
       if(abort.signal.aborted)return
-      if(!data.ok){setError(data.error==='timeout'?t('読み込みが時間切れになりました。','Tile request timed out.'):t('地図データを取得できません。','Could not load registry maps.'));return}
-      setResult(data);onMap([...data.matches,...data.suggestions]);setSelected(data.matches.map(f=>lotKey(f.properties)))
+      if(!data.ok){setFailedTiles(data.badTiles??0);setError(data.error==='timeout'?t('読み込みが時間切れになりました。','Tile request timed out.'):t('地図データを取得できません。','Could not load registry maps.'));return}
+      setResult(data);onMap([...data.matches,...data.suggestions]);setSelected(data.matches.filter(f=>!data.ambiguous.includes(normalizeLot(f.properties.地番))).map(f=>lotKey(f.properties)))
       if(data.matches.length)onFocus(centroid(featureCollection(data.matches)).geometry.coordinates)
     } catch {if(!abort.signal.aborted)setError(t('所在地または地図データを取得できません。','Could not retrieve the locality or map data.'))}
     finally {if(!abort.signal.aborted)setBusy(false)}
@@ -61,10 +70,11 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
     setBusy(false)
     const lot=data.ok && [...data.matches,...data.suggestions].find(f=>lotKey(f.properties)===lotKey(p))
     if(!lot){setError(t('筆の全体を読み込めません。','Could not load the complete parcel.'));return}
-    const matches=[...(result?.matches??[]),lot]
-    const suggestions=result?.suggestions??[]
-    setResult({ok:true,matches,suggestions,missing:result?.missing??[]})
-    onMap([...matches,...suggestions]);setSelected([...selected,lotKey(p)])
+    const key=lotKey(p)
+    const matches=[...(result?.matches??[]).filter(f=>lotKey(f.properties)!==key),lot]
+    const suggestions=(result?.suggestions??[]).filter(f=>lotKey(f.properties)!==key)
+    setResult({ok:true,badTiles:(result?.badTiles??0)+data.badTiles,ambiguous:result?.ambiguous??[],matches,suggestions,missing:result?.missing??[]})
+    onMap([...matches,...suggestions]);setSelected([...new Set([...selected,key])])
   })
   useEffect(()=>{if(clicked)void addClick(clicked)},[clicked])
   const [splitState,setSplit]=useState<{key:string;layout:Extract<LotLayout,{kind:'separate'}>}>()
@@ -86,6 +96,7 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
     } catch {setError(t('選択した筆を結合できません。','Could not join the selected lots.'))}
   }
   const lotList=(lots:RegistryLot[])=>lots.map(f=>f.properties.地番).join('、')
+  const badTiles=result?.badTiles ?? failedTiles
   return <section className="registry-panel"><button type="button" className="text-button" onClick={onClose}>{t('閉じる','Close')}</button>
     <form onSubmit={e=>{e.preventDefault();void search(address===seed.addressText?seed.center:undefined,address===seed.addressText?seed.municipalityCode:undefined)}}>
     <label>{t('所在地（市区町村・大字）','Municipality and locality')}<input required value={address} onChange={e=>{reset();setAddress(e.target.value)}}/></label>
@@ -95,11 +106,13 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
     <button className="button primary" disabled={busy || !query.lots.length || parseLotQuery(numbers).addressText!==''}>{t('地番で区画を探す','Find parcels by lot number')}</button></form>
     {choices.map((a,i)=><button key={i} onClick={()=>void search(a.geometry.coordinates,a.properties.addressCode)}>{a.properties.title}</button>)}
     {busy && <p role="status">{t('周辺の地図データを読み込み中…','Reading nearby map data…')} {progress} <button onClick={reset}>{t('キャンセル','Cancel')}</button></p>}
-    {result?.missing.length ? <p>{result.missing.join(', ')} · {t('検索地点から約1.8 kmの範囲','Within about 1.8 km of the search point')} · {t('この地番は、位置を重ねられる地図データにありません（地図が任意座標の地域、または地番の表記違い）。公図を取得して区画を描くか、ファイルで読み込んでください。','No match in the searched area. Sheets may use local coordinates or lot notation may differ. Obtain a cadastral map and draw or import the boundary.')}</p>:null}
+    {!!badTiles && <p>{t('読み込めない地図タイルが'+badTiles+'枚ありました',badTiles+' map tiles could not be read.')}</p>}
+    {!!result?.ambiguous.length && <p>{t('同じ地番が複数の字にあります。字名を確かめて選んでください。','Multiple aza share this lot number. Check the aza and select the parcel.')}</p>}
+    {result && <MissingLotMessages {...result} lang={lang}/>}
     {result && [result.matches,result.suggestions].map((list,i)=>list.length>0 && <fieldset key={i}><legend>{i?t('候補：近くの同じ地番（所在地を確認）','Suggestions · same number nearby, verify locality'):t('所在地と地番が一致','Matching locality and number')}</legend>{list.map(f=>{
       const p=f.properties,key=lotKey(p)
       return <label key={key}><input type="checkbox" checked={selected.includes(key)} onChange={()=>setSelected(selected.includes(key)?selected.filter(k=>k!==key):[...selected,key])}/>{[p.大字名,p.丁目名,p.小字名,p.地番].filter(Boolean).join(' ')} · {t('図上面積','Mapped area')} {Math.round(area(f)).toLocaleString()} m² · {p.地図名||'—'} / 1:{p.縮尺分母||'—'} · {t('精度区分','Accuracy')} {p.精度区分||'—'}</label>
-    })}{i===0 && /字/.test(query.addressText.replace(/^.*?(市|町|村|区)/,'').replace(/^大字/,'')) && list.some(f=>!f.properties.小字名) && <p className="registry-note">{t('この地図データには字名が入っていないため、大字と地番で照合しています。字名は登記事項証明書や公図で確かめてください。','This registry sheet has no 字 name, so the match uses the 大字 and lot number. Check the 字 in the registry certificate or cadastral map.')}</p>}</fieldset>)}
+    })}{i===0 && list.some(f=>uncheckedAza(f.properties,query.addressText)) && <p className="registry-note">{t('この地図データには字名が入っていないため、大字と地番で照合しています。字名は登記事項証明書や公図で確かめてください。','This registry sheet has no 字 name, so the match uses the 大字 and lot number. Check the 字 in the registry certificate or cadastral map.')}</p>}</fieldset>)}
     {result && selected.length>0 && !split && <button className="button primary" onClick={apply}>{t('この区画で評価する','Evaluate selected parcels')}</button>}
     {split && <div ref={el=>{el?.scrollIntoView({block:'nearest'})}} className="registry-split" role="group" aria-label={t('離れた筆の扱い','Separated parcels')}>
       <p>{t('選んだ筆は'+split.groups.length+'か所に分かれています。','The selected parcels form '+split.groups.length+' separate areas.')}</p>

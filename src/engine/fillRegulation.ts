@@ -1,3 +1,4 @@
+import { longDate, parcelPercent } from '../format'
 import { area, bbox, bboxPolygon, difference, featureCollection, intersect, lineString, pointToLineDistance, booleanIntersects, union } from '@turf/turf'
 import type { Feature, FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson'
 import { text } from '../types'
@@ -71,14 +72,14 @@ export function fillRegulation(site:Parcel,data:FillData|null|undefined):FillRes
 }
 
 export function fillValue(r:FillResult,lang:Lang) {
-  if (!('shares' in r)) return (r.state === 'missing' ? text('この市町村は公開データ未整備','Public data unavailable for this municipality') : text('取得できませんでした','Could not retrieve data'))[lang]
+  if (!('shares' in r)) return (r.state === 'missing' ? text('未確認（公開データ未整備）','Unverified (public data unavailable for this municipality)') : text('取得できませんでした','Could not retrieve data'))[lang]
   const values = kinds.filter(k=>r.shares[k]>0).map(k=>{
-    const pct = Math.round(100*r.shares[k])
-    if (k === '9') return text('区域の種類は記載なし（敷地の'+pct+'%）。窓口で確認','Zone kind unspecified ('+pct+'% of site). Confirm with the office.')[lang]
-    return text(fillKinds[k].ja+'の内側（敷地の'+pct+'%）',fillKinds[k].en+' ('+pct+'% of site)')[lang]
+    const pct = parcelPercent(r.shares[k],lang)
+    if (k === '9') return text('区域の種類は記載なし（敷地の'+pct+'）。窓口で確認','Zone kind unspecified ('+pct+' of site). Confirm with the office.')[lang]
+    return text((r.shares[k]>=1-1e-8 ? fillKinds[k].ja+'の内側' : '一部が'+fillKinds[k].ja)+'（敷地の'+pct+'）',fillKinds[k].en+' ('+pct+' of site)')[lang]
   })
   if (r.state === 'outside' || r.outsideShare > 1e-8) values.push((r.state === 'outside' ? text('区域の外側','Outside mapped zones') : text('一部は区域の外側','Partly outside mapped zones'))[lang])
-  values.push(...r.notices,...r.dates.map(d=>text(d+'施行','Effective '+d)[lang]))
+  values.push(...r.notices,...r.dates.map(d=>lang==='ja' ? (longDate(d,lang)||d)+'施行' : 'effective '+(longDate(d,lang)||d)))
   if (r.metres !== undefined) values.push(r.metres < 1 ? text('境界に接しています。窓口で確認', 'Touches the boundary. Confirm with the office.')[lang] : text('区域の境界まで約'+Math.round(r.metres)+ ' m。窓口で確認','Zone boundary about '+Math.round(r.metres)+' m away. Confirm with the office.')[lang])
   else if (r.state === 'both' || r.state === 'partial') values.push(text('区域をまたぐため窓口で確認','Confirm the split designation with the office')[lang])
   return values.join(' · ')

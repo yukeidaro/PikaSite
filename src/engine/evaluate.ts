@@ -1,4 +1,4 @@
-import { depthRange } from '../format'
+import { parcelPercent, depthRange } from '../format'
 import { lotNote } from './lots'
 import { lotsLabel, registryCheck } from './checklist'
 import { gridEstimate, routeNote, routeSummary, straightLabel } from './roadRoute'
@@ -49,6 +49,7 @@ export function nearestAsset(origin: Feature, assets: Assets['features'], receiv
       const voltages = parseVoltages(asset.properties.voltage)
       const matched = receiving?.find(voltage => voltages.includes(voltage))
       best = {
+        power: asset.properties.power,
         registeredName: typeof asset.properties.name === 'string' ? asset.properties.name : null,
         id: String(asset.id ?? asset.properties.id ?? ''), name: String(asset.properties.name ?? asset.properties.ref ?? asset.id ?? asset.properties.id ?? ''),
         km, voltage: matched ?? parseVoltage(asset.properties.voltage), voltages, maxVoltage: parseVoltage(asset.properties.voltage), coordinates: anchor.geometry.coordinates,
@@ -263,11 +264,28 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
       `Site pixels: ${stats.total} total, ${stats.classified} classified, ${stats.outside} outside, ${stats.unknown} unknown (including ${stats.unclassified ?? 0} unrecognized). Affected: ${stats.affected}. Severe: ${stats.severe}.`)
     const method = isFlood ? text('敷地内の地点ごとに、公表図の凡例から浸水の深さを読み取りました。平均は判定できた地点、面積割合は全地点を基にしています。','Depths follow the published legend at sampled locations. Mean depths use known locations and area shares use all locations.')
         : text('敷地内の地点ごとに公表区域との重なりを確認しました。取得に失敗した地点は不明とし、土砂災害は種類ごとに判定しました。','Sampled locations were checked against published zones. Failed requests remain unknown. Landslide categories were checked separately.')
+    const bands = stats.depthBands ?? (stats.maxLower!==null?[{lower:stats.maxLower,upper:stats.maxUpper}]:[])
+    const sorted = [...new Map(bands.map(b=>[b.lower+'/'+b.upper,b])).values()].sort((a,b)=>a.lower-b.lower)
+    const mixed = sorted.some((b,i)=>i>0 && b.lower<(sorted[i-1].upper ?? Infinity))
+    function surveyText(lang:'ja'|'en') {
+      if (!stats.known) return UNKNOWN[lang]
+      const pct = fraction < .01 ? text('1%未満','less than 1%')[lang] : parcelPercent(fraction,lang,true)
+      const extent = hasUnknown ? text('（敷地の'+checked+'%で判定、残りは未確認）',' ('+checked+'% assessed. The remainder is unverified.)') : text('（敷地全体で判定）',' (whole parcel assessed)')
+      const area = fraction ? text('想定区域が敷地の'+pct,'Mapped zone covers '+pct+' of the parcel') : hasUnknown ? text('判定範囲では想定区域外','Outside mapped zones in the assessed area') : text('想定区域外','Outside mapped zones')
+      let depth = ''
+      if (isFlood && stats.affected && sorted.length) {
+        const highest = sorted.reduce((a,b)=>(a.upper ?? Infinity)>(b.upper ?? Infinity)?a:b)
+        depth = mixed && highest.upper!==null ? text('最大 '+highest.upper.toFixed(1)+' m未満','Maximum under '+highest.upper.toFixed(1)+' m')[lang]
+          : (mixed ? [highest] : sorted).map(b=>depthRange(b.lower,b.upper,lang)).join(' / ')
+      }
+      return [depth,area[lang]+(fraction || hasUnknown ? extent[lang] : '')].filter(Boolean).join(' · ')
+    }
+    const surveyValue=text(surveyText('ja'),surveyText('en'))
     return metric(id, label, text(subset.ja + value.ja, subset.en + value.en), verdict,
       text(summary.ja + HAZARD_CAVEAT.ja,
         summary.en + ' ' + HAZARD_CAVEAT.en),
       text((stats.reason?.ja ?? '') + counts.ja + method.ja, [stats.reason?.en, counts.en, method.en].filter(Boolean).join(' ')),
-      { surveyValue: value, source: hazardSource, sourceUrl: HAZARD_CATALOG, retrievedAt: stats.retrievedAt, confidence: stats.known ? 'estimated' : 'unknown', partial: hasUnknown,
+      { surveyValue, source: hazardSource, sourceUrl: HAZARD_CATALOG, retrievedAt: stats.retrievedAt, confidence: stats.known ? 'estimated' : 'unknown', partial: hasUnknown,
         affectedFraction: fraction, knownFraction: stats.total ? stats.known / stats.total : 0, knownVerdict, decisive: true })
   }
   const flood = evidence.hazards.flood
@@ -371,14 +389,14 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
         ? text(`${zoningCoverage.ja}。公的データの基準年${vintage}。未収録部分を未指定とは断定しません。現行の用途・条例・許認可は自治体に確認。`, `${zoningCoverage.en}. Official data vintage ${vintage}. Uncovered land is not assumed unzoned. Confirm current designation, ordinances and permissions with the municipality.`)
         : evidence.zoning.reason ?? text('同梱データに交差する区域がありません。未指定・収録外を区別できません。自治体で確認。', 'No intersecting zone in the bundled data; unzoned and out-of-coverage cannot be distinguished. Confirm with municipality.'),
       text(`正の交差面積>${SCREENING.zoningMinClipM2} m²のみ。既知面積割合×既知評価＋不明割合×中立0.5。${ZONING_POLICY.ja}`, `Only positive clips >${SCREENING.zoningMinClipM2} m². Known share × known score + unknown share × neutral .5. ${ZONING_POLICY.en}`),
-      { source: national ? planningBasis : text(`国土数値情報 用途地域A29（${vintage}）`, `MLIT National Land Numerical Information A29 (${vintage})`), sourceUrl: national ? planningSource : ZONING_CATALOG, retrievedAt: national ? national.retrievedAt ?? '' : evidence.zoning.retrievedAt, partial: zoning.knownFraction < .999, knownFraction: zoning.knownFraction, knownVerdict: zoning.residential ? 'fail' : zoning.residentialFraction > 0 ? 'caution' : 'pass', confidence: zoning.knownFraction < .999 ? 'unknown' : 'estimated',
+      { source: national ? planningBasis : text(`国土数値情報 用途地域（${vintage}年度）`, `MLIT use zones (FY ${vintage})`), sourceUrl: national ? planningSource : ZONING_CATALOG, retrievedAt: national ? national.retrievedAt ?? '' : evidence.zoning.retrievedAt, partial: zoning.knownFraction < .999, knownFraction: zoning.knownFraction, knownVerdict: zoning.residential ? 'fail' : zoning.residentialFraction > 0 ? 'caution' : 'pass', confidence: zoning.knownFraction < .999 ? 'unknown' : 'estimated',
         reportValue: nationalValue ?? text(`${zoningStatus.ja} · ${zoningCoverage.ja} · A29分類 ${zoning.codes.join('/') || '不明'}（現行指定は要確認）`, `${zoningStatus.en} · ${zoningCoverage.en} · A29 codes ${zoning.codes.join('/') || 'unknown'} (verify current designation)`) }),
     metric('coverageFar', text('建蔽率 / 容積率', 'Coverage / FAR'),
       text(limitSummary('ja'),limitSummary('en')),
       zoning.limitsFraction < .5 ? 'unknown' : zoning.limitsFraction < .999 ? 'caution' : 'pass',
       text(`未収録部分の公的値は不明。配置は仮定建蔽率${a.coverage}%と収録部分の最小値の厳しい側、容積率は収録最小値を敷地全体の保守的設計制限として仮定（法的適用値ではありません）。`, `Official limits on uncovered land are unknown. Layout conservatively assumes the lower of fallback coverage ${a.coverage}% and mapped limits, and uses the lowest mapped FAR as a whole-parcel design constraint, not a legal designation.`),
       national ? planningBasis : text('A29_006（建蔽率）、A29_007（容積率）。法的な適用範囲は未確認。', 'A29_006 (coverage), A29_007 (FAR). Legal applicability unverified.'),
-      { source: national ? planningBasis : text('国土数値情報 A29 / 設計仮定', 'MLIT A29 / design assumption'), sourceUrl: national ? planningSource : ZONING_CATALOG, retrievedAt: national ? national.retrievedAt ?? '' : evidence.zoning.retrievedAt, partial: zoning.limitsFraction < .999, knownFraction: zoning.limitsFraction, knownVerdict: 'pass', confidence: zoning.limitsFraction < .999 ? 'unknown' : 'estimated' }),
+      { source: national ? planningBasis : text(`国土数値情報 用途地域（${vintage}年度）`, `MLIT use zones (FY ${vintage})`), sourceUrl: national ? planningSource : ZONING_CATALOG, retrievedAt: national ? national.retrievedAt ?? '' : evidence.zoning.retrievedAt, partial: zoning.limitsFraction < .999, knownFraction: zoning.limitsFraction, knownVerdict: 'pass', confidence: zoning.limitsFraction < .999 ? 'unknown' : 'estimated' }),
   ])
   add('surroundings', [
     assetMetric('dc', text('最寄り既存DC', 'Nearest mapped data center'), nearestDc, 10),
