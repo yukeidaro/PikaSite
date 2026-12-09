@@ -34,6 +34,9 @@ import type { DrawMode, Layers, MapHandle } from './components/MapView'
 import { PikaAvatar } from './components/PikaAvatar'
 import { EvaluationPanel } from './components/EvaluationPanel'
 import { CoordinateField, Icon, Modal, RecoveryBoundary, Tip } from './components/ui'
+import type { LotSeed } from './components/LotLookup'
+import type { RegistryLot } from './engine/lotSearch'
+const LotLookup = lazy(()=>import('./components/LotLookup'))
 const LayoutEditor = lazy(() => import('./components/LayoutEditor').then(module => ({ default: module.LayoutEditor })))
 import { useMunicipalData } from './components/useMunicipalData'
 import { useVoiceAvailability } from './components/useVoiceAvailability'
@@ -91,7 +94,7 @@ export default function App() {
   useEffect(() => {
     try { sessionStorage.setItem('pika-official-layers', JSON.stringify(overlays)) } catch { /* Storage may be disabled. */ }
   }, [overlays])
-  const [layers, setLayers] = useState<Layers>({ landUseZones:false,planningZones:false,fillZones:false, lots: false, slope: false, flood: false, surge: false, tsunami: false, landslide: false, lines: true, gsiLines: false, substations: true, dc: true })
+  const [layers, setLayers] = useState<Layers>({ registry:false,landUseZones:false,planningZones:false,fillZones:false, lots: false, slope: false, flood: false, surge: false, tsunami: false, landslide: false, lines: true, gsiLines: false, substations: true, dc: true })
   const [discipline, setDiscipline] = useState<Discipline>('all')
   const [modal, setModal] = useState<'assumptions' | 'compare' | 'survey' | 'report' | 'sources' | 'answers' | 'seabed' | null>(null)
   const [snapshot, setSnapshot] = useState<string | null>(null)
@@ -134,6 +137,12 @@ export default function App() {
   const [confirmClear, setConfirmClear] = useState(false)
   const [addressFocus, setAddressFocus] = useState<Position>()
   const [intake, setIntake] = useState<ReturnType<typeof addressLots>>(null)
+  const [lotSeed,setLotSeed]=useState<LotSeed>()
+  const [lotResults,setLotResults]=useState<RegistryLot[]>([])
+  const [selectedLots,setSelectedLots]=useState<string[]>([])
+  const [clickedLot,setClickedLot]=useState<{p:Record<string,string>;center:Position}>()
+  const [parsedSearch,setParsedSearch]=useState<LotSeed>()
+  function closeLookup(){setClickedLot(undefined);setLotSeed(undefined);setLotResults([]);setSelectedLots([])}
   const [searchInput, setSearchInput] = useState('')
   const frontageRequest = useRef<AbortController | null>(null)
   const [roadLoading,setRoadLoading] = useState(false)
@@ -342,7 +351,7 @@ export default function App() {
   }
   const activeTarget = { targetMw:assumptions.targetMw, targetStated:assumptions.targetStated }
   const chooseSample = (sample: Sample, nextAssumptions?: Assumptions) => {
-    setIntake(null); setReportInquiry(null); setFileQueue(null)
+    closeLookup(); setIntake(null); setReportInquiry(null); setFileQueue(null)
     setDrawerOpen(false)
     setParcelToolsOpen(false)
     setModal(null)
@@ -378,7 +387,7 @@ export default function App() {
   }
   const japan = () => {
     updateMapUrl()
-    setIntake(null); setReportInquiry(null); setFileQueue(null)
+    closeLookup(); setIntake(null); setReportInquiry(null); setFileQueue(null)
     setParcelToolsOpen(false)
     map.current?.resetJapan()
     controller.current?.abort(); request.current++
@@ -387,7 +396,7 @@ export default function App() {
   }
   const chooseRegion = (region: string) => {
     updateMapUrl(undefined, region)
-    setIntake(null); setReportInquiry(null); setFileQueue(null)
+    closeLookup(); setIntake(null); setReportInquiry(null); setFileQueue(null)
     setDrawerOpen(false)
     setParcelToolsOpen(false)
     controller.current?.abort()
@@ -568,7 +577,7 @@ export default function App() {
     setExternalServices(enabled)
     setExternal(enabled)
     if (!enabled) {
-      searchController.current?.abort()
+      closeLookup();searchController.current?.abort()
       setSearchState('idle')
       setAddresses([])
     }
@@ -590,7 +599,7 @@ export default function App() {
     setAssumptions(next); setLayout({ option: 'A', rotation: 0, edited: false }); removedHalls.current = []; setLayoutReason(null)
   }
   const openSaved = (savedSite: SavedSite, keepTarget = !!site || !!assumptions.targetStated) => {
-    setIntake(null); setReportInquiry(null); setFileQueue(null)
+    closeLookup(); setIntake(null); setReportInquiry(null); setFileQueue(null)
     setDrawerOpen(false)
     setParcelToolsOpen(false)
     setModal(null)
@@ -606,13 +615,18 @@ export default function App() {
     if (!external) { setNotice('enableForSearch'); return }
     const abort = new AbortController()
     searchController.current = abort
-    setSearchState('loading'); setAddresses([])
+    closeLookup(); setSearchState('loading'); setAddresses([])
     try {
       const entered = query.trim()
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(7000)])
-      let found = await searchAddress(entered, signal)
-      const locality = addressLots(entered)?.addressText
-      if (!found.length && locality && locality !== entered) found = await searchAddress(locality, signal)
+      const {parseLotQuery}=await import('./engine/lotSearch')
+      const parsed=parseLotQuery(entered)
+      if (signal.aborted) return
+      setParsedSearch(parsed.lots.length?parsed:undefined)
+      if(parsed.lots.length && !parsed.addressText){setLotSeed(parsed);setSearchState('idle');return}
+      let found = await searchAddress(parsed.addressText || entered, signal)
+      const locality = parsed.addressText.replace(/([^大])(?:小字|字).+$/, '$1')
+      if (!found.length && locality && locality !== parsed.addressText) found = await searchAddress(locality, signal)
       if (!abort.signal.aborted) { setSearchInput(query.trim()); setAddresses(found.slice(0, 6)); setSearchState(found.length ? 'idle' : 'empty') }
     } catch { if (!abort.signal.aborted) setSearchState('error') }
   }
@@ -704,7 +718,7 @@ export default function App() {
             {saved.length ? <div className="saved-list">{saved.map(s => <button key={s.site.id} aria-label={`${tr('openSite', lang)} ${s.site.name[lang]} ${sitePlace(s.site,lang)}`} onClick={() => openSaved(s)}><span className={`status-dot ${projectDecision(s.evaluation, s.assumptions, s.inquiries?.utility, lang).verdict}`} /><span>{s.site.name[lang]}<small>{sitePlace(s.site,lang)} · {projectDecision(s.evaluation,s.assumptions,s.inquiries?.utility,lang).label}</small></span><strong className="mono">{s.evaluation.score}</strong></button>)}</div> : <p className="sidebar-hint saved-empty">{tr('noSaved', lang)}</p>}
           </> : <>
             <div className="section-label"><h3>{tr('basemap', lang)}</h3><Tip label={tr('aboutBasemap', lang)} placement="end" className="basemap-note">{tr('aerialFallback', lang)}</Tip></div><div className="basemap-options">{(['pale', 'std', 'seamlessphoto'] as const).map(key => <button className={basemap === key ? 'selected' : ''} key={key} aria-pressed={basemap === key} onClick={() => setBasemap(key)}><span className={`basemap-preview ${key}`} /><span>{tr(key, lang)}</span></button>)}</div>
-            <div className="layer-list">{(Object.keys(layers) as (keyof Layers)[]).map(key => <div key={key}><label className="layer-row"><span className={`layer-swatch ${key}`} /><span>{tr(key === 'landslide' ? 'landslide' : key === 'substations' ? 'substations' : key, lang)}</span><input type="checkbox" disabled={key === 'gsiLines' && !external} checked={layers[key] && (key !== 'gsiLines' || external)} onChange={event => setLayers(previous => ({ ...previous, [key]: event.target.checked }))} /><span className="switch" /></label>
+            <div className="layer-list">{(Object.keys(layers) as (keyof Layers)[]).map(key => <div key={key}><label className="layer-row"><span className={`layer-swatch ${key}`} /><span>{tr(key === 'landslide' ? 'landslide' : key === 'substations' ? 'substations' : key, lang)}</span><input type="checkbox" disabled={(key === 'gsiLines' || key==='registry') && !external} checked={layers[key] && ((key !== 'gsiLines' && key !== 'registry') || external)} onChange={event => setLayers(previous => ({ ...previous, [key]: event.target.checked }))} /><span className="switch" /></label>
               {(key === 'slope' || key === 'landslide') && (() => {
                 const group = key === 'slope' ? 'terrain' : 'hazards'
                 return <details className="official-group"><summary>{overlayGroups[group].label[lang]}</summary>
@@ -749,10 +763,25 @@ export default function App() {
         <div className="map-search">
         <form className="address-search" role="search" onSubmit={search}><Icon name="search" size={22} /><input placeholder={tr('search', lang)} aria-label={tr('search', lang)} value={query} onChange={event => { setQuery(event.target.value); if (!event.target.value) { searchController.current?.abort(); setAddresses([]); setSearchState('idle') } else if (event.target.value.trim() && searchState === 'invalid') setSearchState('idle') }} /><button type="submit" className="search-submit" aria-label={tr('searchButton', lang)} disabled={searchState === 'loading'}>{tr('searchButton', lang)}</button></form>
         {searchState !== 'idle' && <p className={`search-message ${searchState === 'error' || searchState === 'invalid' ? 'error-text' : ''}`} role="status">{tr(searchState === 'loading' ? 'searching' : searchState === 'empty' ? 'searchEmpty' : searchState === 'invalid' ? 'searchRequired' : 'searchError', lang)}</p>}
-        {addresses.length > 0 && <div className="address-results">{addresses.map((address, i) => <button key={i} onClick={() => { setIntake(addressLots(searchInput) ?? {addressText:searchInput,lotText:''}); setAddressFocus(address.geometry.coordinates); setAddresses([]); setVertices([]); setParcelToolsOpen(false); setMode('rectangle') }}><Icon name="pin" size={14} />{address.properties.title}</button>)}</div>}
+        {addresses.length > 0 && <div className="address-results">{addresses.map((address,i)=>{
+          const center=address.geometry.coordinates
+          const pick=(start=false)=>{setIntake(parsedSearch ?? addressLots(searchInput) ?? {addressText:searchInput,lotText:''});setAddressFocus(center);setAddresses([]);setVertices([]);setParcelToolsOpen(false)
+            if(parsedSearch){setLotSeed({...parsedSearch,center,municipalityCode:address.properties.addressCode,start});setMode('none')}else setMode('rectangle')}
+          return <div key={i}><button onClick={()=>pick()}><Icon name="pin" size={14}/>{address.properties.title}</button>{parsedSearch && <button onClick={()=>pick(true)}>{parsedSearch.addressText} {parsedSearch.lotText} · {text('地番で区画を探す','Find parcels by lot number')[lang]}</button>}</div>
+        })}</div>}
+        {lotSeed && external && !agent && <Suspense fallback={null}><LotLookup key={JSON.stringify(lotSeed)} seed={lotSeed} clicked={clickedLot} lang={lang} onClose={closeLookup} onMap={setLotResults} selected={selectedLots} setSelected={setSelectedLots} onFocus={setAddressFocus} onApply={(shape,details)=>{
+          const next={...makeCustom(shape),...details}
+          closeLookup();setIntake(null);setBoundaryEdited(false);setBlockMessage(null);setEditingLayout(false);invalidate(next);map.current?.focus(next);void runEvaluation(next)
+        }}/></Suspense>}
         </div>
         <Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
-        {!agent && <MapView addressFocus={intake ? addressFocus : undefined} onJapan={japan} onBrief={()=>setBasemap('pale')} jump={section=>jumpSection({section})} displayTools={<>{secondaryTools}{japanTool}{site && <button className="map-tool file-tool" aria-label={exportLabel} title={exportLabel} onClick={downloadKml}><Icon name="export" /><span>{exportLabel}</span></button>} </>} layoutTools={layoutTools} overlays={overlays} overlayOpacity={overlayOpacity} fillPrefecture={pp} fillRetry={fillRetry} lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={site} vertices={vertices} mode={mode} power={power} evaluation={result} lang={lang} layers={layers} basemap={basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
+        {!agent && <MapView registryResults={lotResults} selectedLots={selectedLots} onRegistryClick={(props,center)=>{
+          void import('./engine/lotSearch').then(({lotKey})=>{
+            const key=lotKey(props)
+            if(lotResults.some(f=>lotKey(f.properties)===key)){setSelectedLots(keys=>keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]);return}
+            setClickedLot({p:props,center});setMode('none');if(!lotSeed)setLotSeed({addressText:[props.市区町村名,props.大字名,props.丁目名,props.小字名].filter(Boolean).join(''),lotText:props.地番,center})
+          })
+        }} addressFocus={intake || lotSeed ? addressFocus : undefined} onJapan={japan} onBrief={()=>setBasemap('pale')} jump={section=>jumpSection({section})} displayTools={<>{secondaryTools}{japanTool}{site && <button className="map-tool file-tool" aria-label={exportLabel} title={exportLabel} onClick={downloadKml}><Icon name="export" /><span>{exportLabel}</span></button>} </>} layoutTools={layoutTools} overlays={overlays} overlayOpacity={overlayOpacity} fillPrefecture={pp} fillRetry={fillRetry} lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={site} vertices={vertices} mode={mode} power={power} evaluation={result} lang={lang} layers={layers} basemap={basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
         </Suspense>
         <div className="parcel-tools" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setParcelToolsOpen(false) }}>
 
@@ -768,6 +797,7 @@ export default function App() {
           }} />
           {!site && <>{secondaryTools}{japanTool}</>}
           {parcelToolsOpen && <div className="drawing-toolbar" id="parcel-tools-options" role="group" aria-label={tr('parcelTools', lang)}>
+          <button className="map-tool" onClick={()=>{setParcelToolsOpen(false);if(!external){setNotice('enableForSearch');return}closeLookup();setMode('none');setLotSeed({addressText:intake?.addressText || '',lotText:intake?.lotText || ''})}}>{text('地番で探す','Find by lot number')[lang]}</button>
           <button className="map-tool" onClick={() => { setParcelToolsOpen(false); fileInput.current?.click() }}>{text('ファイルから読み込む（KML・KMZ・GeoJSON）','Import file (KML, KMZ or GeoJSON)')[lang]}</button>
           <button className={`map-tool ${mode === 'block' ? 'active' : ''}`} aria-pressed={mode === 'block'} onClick={() => chooseDrawMode('block')}><Icon name="pin" size={17} />{tr('pickBlock', lang)}</button>
           <button className={`map-tool ${mode === 'polygon' ? 'active' : ''}`} aria-pressed={mode === 'polygon'} onClick={() => chooseDrawMode('polygon')}><Icon name="draw" size={17} />{tr('draw', lang)}</button>
@@ -775,7 +805,7 @@ export default function App() {
           {site && <button className={`map-tool ${mode === 'edit' ? 'active' : ''}`} aria-pressed={mode === 'edit'} onClick={() => chooseDrawMode('edit')}><Icon name="edit" size={17} />{tr('edit', lang)}</button>}
           </div>}
         </div>
-        {intake && <div className="cadastral-note" role="status">{text('地図の位置は住所検索の結果（大字までの一致のことがあります）です。筆の正確な位置と形は公図で確認し、区画を描くかファイルで読み込んでください。', 'The search may only match the locality. Check the lot position and shape on a cadastral map, then draw or import the parcel.')[lang]}</div>}
+        {intake && !lotSeed && <div className="cadastral-note" role="status">{text('地図の位置は住所検索の結果（大字までの一致のことがあります）です。筆の正確な位置と形は公図で確認し、区画を描くかファイルで読み込んでください。', 'The search may only match the locality. Check the lot position and shape on a cadastral map, then draw or import the parcel.')[lang]}</div>}
         {(mode === 'block' || blockLoading || blockMessage && mode !== 'polygon' && mode !== 'edit') && <div className="block-message" role="status">{blockLoading ? tr('blockLoading', lang) : blockMessage?.[lang] ?? tr('pickBlockHint', lang)}</div>}
         {(mode === 'polygon' || mode === 'rectangle') && <div className="draw-instructions">{blockMessage && <p className="block-message inline-block-message" role="status">{blockMessage[lang]}</p>}<p>{tr(mode === 'polygon' ? 'drawHint' : 'rectangleHint', lang)}</p>{mode === 'polygon' ? <><div className="draw-live"><span>{tr('liveArea', lang)}</span><strong className="mono">{drawnArea === null ? '—' : drawnArea.toFixed(2)} ha</strong><span className="tiny">{vertices.length} {tr(vertices.length === 1 ? 'vertexSingular' : 'vertices', lang)}</span></div><div className="draw-actions"><button className="button secondary small-button" disabled={!vertices.length} onClick={() => setVertices(previous => previous.slice(0, -1))}>{tr('undo', lang)}</button><button className="button primary small-button" disabled={vertices.length < 3} onClick={finishDrawing}>{tr('finish', lang)}<Icon name="check" size={15} /></button></div><button className="text-button center-vertex" onClick={() => map.current && mapClick(map.current.center())}>{tr('addCenter', lang)}</button></> : <><label className="rectangle-input">{tr('rectangleArea', lang)}<input type="number" value={rectangleInput} min={.1} max={100} step={.1} required aria-invalid={!rectangleValid} onChange={event => {
           setRectangleInput(event.target.value)

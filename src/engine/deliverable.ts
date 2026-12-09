@@ -218,6 +218,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   const hazardRow = rows.find(r => r.no === 11)
   if (hazardRow && hazardRow.status !== 'answered' && hazards.some(m=>m?.knownFraction && (m.knownVerdict === 'caution' || m.knownVerdict === 'fail'))) hazardRow.applies = true
   if (hazardRow) hazardRow.note = [hazardRow.note, t('液状化・内水は地図レイヤーで確認できます（判定には未使用）', 'Liquefaction and inland flooding can be viewed in the map layers. Neither is used in the assessment.')].filter(Boolean).join('\n')
+  if(_site.registryParts && _site.boundaryBasis) for(const row of rows) row.basis += ' · '+_site.boundaryBasis[lang]
   return rows
 }
 

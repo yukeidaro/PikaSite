@@ -28,7 +28,7 @@ export function SurveyDeliverable({ state,onForm,assumptions, standalone, fronta
   const metadata = [[t('候補地名','Site name'),site.name[lang]],[t('住所・地番','Address and lot'),sitePlace(site,lang)],[t('座標','Coordinates'), coordinates(centroid(site.polygon).geometry.coordinates,lang)],[t('出力日','Export date'),jstDate(new Date().toISOString())]]
   return <article className="report-page survey-sheet">
     {tabs}{status}<header><small>PikaSite · {site.name[lang]}</small><h1>{surveyTitle[lang]}</h1><Feedback table page="deliverable" lang={lang} />
-      <p>{sitePlace(site,lang)}</p>
+      <p>{sitePlace(site,lang)} {site.registryParts && site.boundaryBasis?.[lang]}</p>
       <p>{t('公開データでわかる項目と、窓口に確認が必要な項目を分けています。窓口の回答を記録すると、この表に反映されます。', 'This table distinguishes public data from questions for the responsible office. Recorded replies appear here.')}</p>
     </header>
     <div className="survey-bar" aria-hidden="true">{counts.filter(c => c.count).map(c => <i key={c.status} data-status={c.status} style={{ flex: c.count }} />)}</div>

@@ -61,5 +61,5 @@ export function revisedSite(site: Site, revised: Site): Site {
   revised = { ...revised, addressFromFile:site.addressFromFile, addressText: site.addressText, lotText: site.lotText }
   // A bundled sample stays reusable; its edited copy can still find the original replies.
   if (!site.id.startsWith('parcel-')) return { ...revised, parentSiteId: site.id }
-  return { ...revised, id: site.id, name: site.name, parentSiteId: site.parentSiteId, boundaryBasis: site.boundaryBasis }
+  return { ...revised, id: site.id, name: site.name, parentSiteId: site.parentSiteId, boundaryBasis: site.registryParts ? undefined : site.boundaryBasis }
 }

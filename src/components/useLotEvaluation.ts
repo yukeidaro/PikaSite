@@ -23,9 +23,9 @@ export function useLotEvaluation(site: Site | null, base: Evaluation | null) {
       } catch { return noLots }
     }
     const routes = base.candidates ?? []
-    void Promise.all([measure(site.polygon), ...routes.map(r => r.road ? measure(lineString(r.road)) : noLots)]).then(([siteLots, ...routeLots]) => {
+    void Promise.all([site.registryParts?.length ? {state:'counted' as const,lots:site.registryParts.length,coveredShare:1,names:site.registryParts.map(f=>f.properties.地番)} : measure(site.polygon), ...routes.map(r => r.road ? measure(lineString(r.road)) : noLots)]).then(([siteLots, ...routeLots]) => {
       if (!active) return
-      const source = siteLots.state === 'no-data' ? {} : {
+      const source = site.registryParts ? {source:site.boundaryBasis ?? {ja:"登記所備付地図",en:"Registry map"},sourceUrl:'https://habs.rad.naro.go.jp',retrievedAt:site.registryRetrievedAt || base.evaluatedAt} : siteLots.state === 'no-data' ? {} : {
         source: lotCredit, sourceUrl: lotSourceUrl, retrievedAt: '2026-12-06',
       }
       const categories = base.categories.map(category => {

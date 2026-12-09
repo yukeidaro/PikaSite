@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto'
 
 export default defineConfig(({ mode, command, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
-  const origins = [env.VITE_VOICE_API_URL, env.VITE_SUPABASE_URL]
+  const origins = [env.VITE_VOICE_API_URL, env.VITE_SUPABASE_URL, env.VITE_LOT_TILES_URL?.startsWith('http') ? env.VITE_LOT_TILES_URL : '']
     .filter(value => value?.trim()).map(value => new URL(value.trim()).origin)
   const assistUrl = env.VITE_DRAFT_ASSIST_URL?.trim()
   if (assistUrl && /^(?:https?:)?\/\//i.test(assistUrl)) origins.push(new URL(assistUrl, 'https://localhost').origin)
@@ -21,7 +21,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     'https://raw.githubusercontent.com/gsi-cyberjapan/gsimaps/gh-pages/js/muni.js',
     'https://msearch.gsi.go.jp', 'https://mreversegeocoder.gsi.go.jp',
     'https://overpass-api.de', 'https://overpass.kumi.systems',
-    'https://s3.amazonaws.com', 'http://localhost:8787',
+    'https://habs.rad.naro.go.jp', 'https://s3.amazonaws.com', 'http://localhost:8787',
     'http://127.0.0.1:8787', 'ws://localhost:7880',
     'wss://localhost:7880', 'wss://*.livekit.cloud',
     'https://*.livekit.cloud', 'https://pikasite-voice.fly.dev',
@@ -101,7 +101,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
         output: {
           onlyExplicitManualChunks: true,
           manualChunks(id) {
-            if (/[/]components[/](BriefMap|InquiryMapUpdates|InquiryUpdateVisual)\.tsx$/.test(id) || id.endsWith('/engine/inquiryMap.ts') || /[/]components[/]inquiry(Map|Updates)\.css$/.test(id)) return 'map-overlays'
+            if (/[/]components[/](mapFrame|discipline)\.ts$/.test(id) || /[/]components[/](BriefMap|InquiryMapUpdates|InquiryUpdateVisual)\.tsx$/.test(id) || id.endsWith('/engine/inquiryMap.ts') || /[/]components[/]inquiry(Map|Updates)\.css$/.test(id)) return 'map-overlays'
             if (/[/]components[/](LayoutEditor|FacilityEditor|Assumptions)\.tsx$/.test(id)) return 'layout-editors'
             // Keep the survey and comparison views in a shared on-demand bundle.
             if (id.endsWith('/engine/surveyForm.ts') || /[/]components[/](SurveyDeliverable|SurveyForm|Report|DraftEditor|DraftMail|Inquiries|Comparison|InquirySources|InquiryContact|StakeholderPacket|LiveInquiryCall|UtilityFormDraft|UtilityGuidance|InquiryAnswerEvidence)\.tsx$/.test(id)) return 'survey-reports'

@@ -38,9 +38,9 @@ function overviewPoints(evaluation?: Evaluation | null) {
 }
 
 export type DrawMode = 'none' | 'polygon' | 'rectangle' | 'edit' | 'block'
-export type Layers = { landUseZones:boolean;planningZones:boolean;fillZones:boolean; lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
+export type Layers = { registry:boolean; landUseZones:boolean;planningZones:boolean;fillZones:boolean; lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
 export type MapHandle = { capture: () => Promise<string | null>; center: () => Position; zoom: () => number; focus: (site?: Site) => void; retryTiles: () => void; resetJapan: () => void }
-type Props = { displayTools:React.ReactNode;layoutTools:React.ReactNode;jump:(section:Section)=>void;onBrief:()=>void;
+type Props = { registryResults:import('../engine/lotSearch').RegistryLot[];selectedLots:string[];onRegistryClick:(p:Record<string,string>,center:Position)=>void; displayTools:React.ReactNode;layoutTools:React.ReactNode;jump:(section:Section)=>void;onBrief:()=>void;
   fillPrefecture?:string;fillRetry:number
   lotsInView:boolean; onLotCoverage:(visible:boolean)=>void
   inquiryUpdate: InquiryMapUpdate | null
@@ -359,7 +359,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
         map.addSource(layer, { type: 'raster', tiles: [`sitecheck://${layer}/{z}/{x}/{y}`], tileSize: 256, minzoom: layer === 'slope' ? TILE_LAYERS.dem.z : basemap ? 4 : 10, maxzoom: layer === 'slope' ? TILE_LAYERS.dem.z : basemap ? BASEMAP_MAX_ZOOM[layer as keyof typeof BASEMAP_MAX_ZOOM] : TILE_LAYERS[layer as HazardKey].z })
         map.addLayer({ id: layer, type: 'raster', source: layer, layout: { visibility: layer === 'pale' ? 'visible' : 'none' }, paint: { 'raster-opacity': basemap ? 1 : .6, 'raster-fade-duration': 0 } })
       }
-      for (const id of ['lots', 'assets', 'asset-points', 'site', 'setback', 'draft', 'along-road', 'connection', 'connection-endpoints', 'layout', 'separation', 'water', 'water-edge', 'samples', 'discipline-objects', 'discipline-lines', 'context-assets', 'unused']) map.addSource(id, { type: 'geojson', data: EMPTY })
+      for (const id of ['registry-results','lots', 'assets', 'asset-points', 'site', 'setback', 'draft', 'along-road', 'connection', 'connection-endpoints', 'layout', 'separation', 'water', 'water-edge', 'samples', 'discipline-objects', 'discipline-lines', 'context-assets', 'unused']) map.addSource(id, { type: 'geojson', data: EMPTY })
       for (const {id, minzoom, maxzoom} of officialLayers) {
         map.addSource(id, {type: 'raster', tiles: [`sitecheck://${id}/{z}/{x}/{y}`], tileSize: 256, minzoom, maxzoom})
         map.addLayer({id, type: 'raster', source: id, layout: {visibility: 'none'},
@@ -412,6 +412,9 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     map.on('click', event => {
       setInspection(null)
       if (latest.current.mode !== 'none') { latest.current.onClick([event.lngLat.lng, event.lngLat.lat]); return }
+      const clickLayers=[...(map.getLayer('result-fill')?['result-fill']:[]),...(map.getLayer('registry-fill')?['registry-fill']:[])]
+      const registryHit=map.queryRenderedFeatures(event.point,{layers:clickLayers})[0]
+      if(registryHit){latest.current.onRegistryClick(registryHit.properties,[event.lngLat.lng,event.lngLat.lat]);return}
       const sampleHit = map.queryRenderedFeatures(event.point, { layers: ['sample-fill'] })[0]
       const sample = SAMPLES.find(sample => sample.id === sampleHit?.properties?.id)
       if (sample) { latest.current.onSample(sample); return }
@@ -487,14 +490,14 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addControl(navigation.current, 'bottom-right')
     }
     if (attribution.current) map.removeControl(attribution.current)
-    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.landUseZones || props.layers.fillZones || props.layers.planningZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
+    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.landUseZones || props.layers.fillZones || props.layers.planningZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${(props.external && props.layers.registry || props.registryResults.length) ? ' · 登記所備付地図データ（法務省）を加工して作成（amx-project）' : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
     map.addControl(attribution.current, 'bottom-right')
     for (const [selector, key] of [['.maplibregl-ctrl-zoom-in', 'zoomIn'], ['.maplibregl-ctrl-zoom-out', 'zoomOut'], ['.maplibregl-ctrl-compass', 'resetBearing'], ['.maplibregl-ctrl-attrib-button', 'attribution']] as const) {
       const control = container.current?.querySelector(selector)
       control?.setAttribute('title', tr(key, props.lang)); control?.setAttribute('aria-label', tr(key, props.lang))
     }
     map.getCanvas().setAttribute('aria-label', tr('mapLabel', props.lang))
-  }, [ready, props.lang, props.basemap, props.layers.gsiLines, props.layers.lots, props.layers.landUseZones, props.layers.fillZones, props.layers.planningZones, props.external])
+  }, [ready, props.lang, props.basemap, props.layers.registry, props.registryResults.length, props.layers.gsiLines, props.layers.lots, props.layers.landUseZones, props.layers.fillZones, props.layers.planningZones, props.external])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map || props.basemap === 'seamlessphoto') return
@@ -522,7 +525,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     const briefLayers = new Set(['pale','flood','power-lines','substation-points','brief-fill','brief-halo','brief-outline'])
     for (const id of map.getLayersOrder()) {
       if (id === 'background') continue
-      const visible = brief ? briefLayers.has(id) : normal.get(id) ?? !id.startsWith('brief-')
+      const visible = brief ? briefLayers.has(id) || id.startsWith('registry-') || id.startsWith('result-') : normal.get(id) ?? !id.startsWith('brief-')
       map.setLayoutProperty(id,'visibility',visible ? 'visible' : 'none')
     }
     map.setPaintProperty('pale','raster-opacity',brief ? .6 : 1)
@@ -694,8 +697,9 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   }, [ready, props.view, props.lang, props.mode])
   useEffect(() => {
     const map = mapRef.current
-    if (!ready || !map || props.mode === 'none') return
+    if (!ready || !map || (props.mode === 'none' && !props.addressFocus)) return
     if (props.addressFocus) {
+      setBrief(false)
       const [lng, lat] = props.addressFocus
       map.flyTo({center:[lng,lat], zoom:15, pitch:0, bearing:0, duration:reducedMotion() ? 0 : 800})
     } else map.jumpTo({pitch:0, bearing:0})
@@ -908,6 +912,24 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       if (mapRef.current === map) setData(map, 'lots', EMPTY)
     }
   }, [ready, brief, props.layers.lots])
+  useEffect(()=>{
+    const map=mapRef.current
+    if(!map || !ready || !props.layers.registry || !props.external)return
+    let active=true
+    void import('./registryLayer').then(({installRegistry})=>{if(active)installRegistry(map)}).catch(()=>{if(active)latest.current.onError('tileError')})
+    return ()=>{active=false;if(mapRef.current===map && map.getSource('registry')){
+      for(const id of ['registry-fill','registry-outline','registry-label'])if(map.getLayer(id))map.removeLayer(id)
+      map.removeSource('registry')
+    }}
+  },[ready,props.layers.registry,props.external])
+  useEffect(()=>{
+    const map=mapRef.current
+    if(!map || !ready)return
+    if(!props.registryResults.length){setData(map,'registry-results',EMPTY);return}
+    let active=true
+    void import('./registryResults').then(({showResults})=>{if(active)showResults(map,props.registryResults,props.selectedLots)})
+    return ()=>{active=false}
+  },[ready,props.registryResults,props.selectedLots])
   useEffect(()=>{
     const map=mapRef.current
     if (!ready || !map) return
