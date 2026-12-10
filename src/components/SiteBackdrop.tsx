@@ -27,7 +27,7 @@ export function SiteBackdrop({ quiet = false }: { quiet?: boolean }) {
           const sweep = Math.pow(Math.max(0, Math.cos(depth * 5 - u * 1.7 - t * .24)), 18)
           const center = 1 - .88 * Math.exp(-(u * u * 7)) * (1 - depth)
           const alpha = (.08 + depth * .17 + sweep * .25) * center
-          context.fillStyle = `rgba(126, 113, 89, ${alpha})`
+          context.fillStyle = `rgba(100, 116, 139, ${alpha})`
           const radius = .55 + depth * .6 + sweep * .35
           context.beginPath(); context.arc(x, y, radius, 0, Math.PI * 2); context.fill()
         }
