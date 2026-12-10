@@ -12,7 +12,7 @@ export const redirectUri = () => new URL('google-oauth.html', location.origin + 
 
 export type GoogleSession = { token: string; email: string; expiresAt: number }
 export class GoogleMailError extends Error {
-  kind: 'closed' | 'denied' | 'expired' | 'failed'
+  kind: 'blocked' | 'closed' | 'denied' | 'expired' | 'failed'
   constructor(kind: GoogleMailError['kind'], message: string = kind) { super(message); this.kind = kind }
 }
 
@@ -30,7 +30,8 @@ export function signIn(hint?: string, signal?: AbortSignal): Promise<GoogleSessi
   if (!clientId) return Promise.reject(new GoogleMailError('failed', 'not configured'))
   const state = crypto.randomUUID()
   const popup = window.open(authUrl(clientId, state, hint), 'pika-google', 'popup,width=520,height=680')
-  if (!popup) return Promise.reject(new GoogleMailError('closed', 'popup blocked'))
+  // The browser refused to open the window: the user has to allow pop-ups, so this is told apart from a cancelled sign-in.
+  if (!popup) return Promise.reject(new GoogleMailError('blocked', 'popup blocked'))
   return new Promise((resolve, reject) => {
     const channel = new BroadcastChannel(OAUTH_CHANNEL)
     let done = false
