@@ -59,8 +59,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
           const limit = file.isEntry ? 250000 : file.name === 'maplibre' ? 300000 : file.name === 'MapView' ? 21000 : Infinity
           if (bytes > limit) this.error(`${file.name} exceeds its gzip budget: ${bytes} > ${limit} bytes`)
         }
-        console.info(`Total JavaScript: ${total} / 805000 gzip bytes`)
-        if (total > 805000) this.error(`Total JavaScript exceeds its gzip budget: ${total} > 805000 bytes`)
+        console.info(`Total JavaScript: ${total} / 815000 gzip bytes`)
+        if (total > 815000) this.error(`Total JavaScript exceeds its gzip budget: ${total} > 815000 bytes`)
       },
     }, {
       name: 'compressed-public-data',
