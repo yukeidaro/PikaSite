@@ -36,6 +36,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_DRAFT_ASSIST_URL: ${{ vars.VITE_DRAFT_ASSIST_URL }}
           VITE_REQUIRE_LOGIN: ${{ vars.VITE_REQUIRE_LOGIN }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: npm run build -- --base "${PAGES_BASE_PATH%/}/"
       - name: Upload the static site

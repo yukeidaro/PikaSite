@@ -25,6 +25,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
     'http://127.0.0.1:8787', 'ws://localhost:7880',
     'wss://localhost:7880', 'wss://*.livekit.cloud',
     'https://*.livekit.cloud', 'https://pikasite-voice.fly.dev',
+    // Gmail drafts and sending from the user's own account (office inquiry emails).
+    'https://gmail.googleapis.com',
   ]
   const policy = [
     "default-src 'self'", `script-src 'self'${nonce ? ` 'nonce-${nonce}'` : ''}`,

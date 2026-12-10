@@ -18,7 +18,7 @@ export { inquiryProgress, isInzai, municipality, utility, utilityRegion } from '
 
 export const INQUIRY_UI = {
   title: text('窓口への確認', 'Office checks'),
-  mock: text('このアプリから電話・メールは送信されません。文面と番号をコピーしてご自身で連絡してください。AI通話はデモです。', 'This app never calls or emails an office. Copy the text and number to contact the office yourself. The AI call is a demo.'),
+  mock: text('このアプリが勝手に電話やメールをすることはありません。メールは、調査成果表の「窓口への問い合わせメール」から、ご自身が確認して送信を押したときだけ、ご自身のGmailから送られます。AI通話はデモです。', 'This app never calls or emails an office on its own. Email goes from your own Gmail only when you review it and press Send in “Office inquiry emails”. The AI call is a demo.'),
   generic: text('汎用チェックリスト — 自治体の規則は未収録', 'Generic checklist — municipal rules not yet loaded'),
   sources: text('法規制の出典 — 印西市', 'Regulatory sources — Inzai City'),
   power: text('公表される系統連系空容量は発電側です。需要側の公開参考図も供給承諾ではありません。本スクリーニングは候補を除外できますが、受電余力を証明しません。受電可能容量・受電時期・工事費負担金は電力会社の回答で確認します。', 'Published grid-connection spare capacity is generation-side. Demand-side reference maps are not supply approval either. Screening can rule areas out, but cannot prove receiving capacity. Capacity, energization and the construction contribution charge require the utility reply.'),
