@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { sites } from './drawer'
 
 test('ocean sample retains depth, pressure and a working seabed view after saving', async ({ page }, info) => {
   const errors: string[] = []
@@ -9,7 +10,7 @@ test('ocean sample retains depth, pressure and a working seabed view after savin
   })
   await page.goto('/?workspace=map')
   await page.getByTestId('open-sites').click()
-  await page.getByTestId('sample-hibikinada-offshore').click()
+  await (await sites(page)).getByTestId('sample-hibikinada-offshore').click()
   const card = page.getByTestId('ocean-card')
   await expect(card).toContainText('Underwater DC (concept)')
   await expect(card).toContainText('(est.)')

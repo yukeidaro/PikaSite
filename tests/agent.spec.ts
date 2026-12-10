@@ -24,13 +24,19 @@ test('default entry shows Yu’s animated agents without an API key and keeps th
   await expect(page.locator('.site-atmosphere canvas')).toHaveAttribute('data-painted', 'true')
   await expect(page.getByTestId('agent-home')).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Where will you build your next data center?')
-  await expect(page.locator('.agent-top-actions').getByRole('button')).toHaveCount(3)
+  // The entry header keeps only sign-in (when a backend is configured) and the map button:
+  // language and light/dark follow the visitor's device, so there are no switches for them.
+  await expect(page.getByTestId('agent-open-map')).toBeVisible()
+  await expect(page.locator('.agent-top-actions').getByRole('button', { name: /^(English|日本語|Dark mode|Light|ダークモード|ライト)$/ })).toHaveCount(0)
   await expect(page.locator('.agent-top-actions').getByRole('link')).toHaveCount(0)
+  const entryActions = await page.locator('.agent-top-actions').getByRole('button').allTextContents()
   const initial = await page.locator('.agent-composer').boundingBox()
-  await page.getByRole('button', { name: '日本語', exact: true }).click()
-  await expect(page.locator('.agent-top-actions').getByRole('button', { name: 'English', exact: true })).toBeVisible()
+  // A link can ask for a language; the composer keeps its size in Japanese.
+  await page.goto('/?lang=ja')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('次のデータセンターを、どこに建てますか？')
   expect((await page.locator('.agent-composer').boundingBox())!.height).toBe(initial!.height)
-  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Where will you build your next data center?')
   await expect(page.locator('.agent-modes, .agent-reach, .agent-suggest')).toHaveCount(0)
   await page.getByTestId('agent-prompt').fill('5 MW in Hokkaido')
   await page.getByTestId('agent-prompt').press('Enter')
@@ -64,7 +70,8 @@ test('default entry shows Yu’s animated agents without an API key and keeps th
   await expect(page.locator('.agent-follow').getByRole('link', { name: 'Web research', exact: true })).toHaveAttribute('href', '/?workspace=research')
   await page.getByRole('button', { name: '+ New search', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.locator('.agent-top-actions').getByRole('button')).toHaveCount(3)
+  // Reset restores the entry actions; language/theme switches were removed.
+  await expect(page.locator('.agent-top-actions').getByRole('button')).toHaveText(entryActions)
   await page.goto('/?workspace=research')
   await expect(page.locator('.pika-composer')).toBeVisible()
 })

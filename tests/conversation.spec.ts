@@ -20,11 +20,11 @@ test('entry is composer-first, stable in both languages at desktop and panel wid
     await expect(page.getByTestId('research-map')).toHaveCount(0)
     await expect(page.locator('.composer-suggestions, .welcome-footnote, .welcome-intro p, .explore-map')).toHaveCount(0)
     await expect(page.locator('.pika-brand img')).toHaveAttribute('src', '/pika.svg')
-    await page.getByRole('button', { name: '日本語に切り替え' }).click()
+    await page.getByRole('button', { name: 'Switch to Japanese' }).click()
     const second = await page.locator('.pika-composer').boundingBox()
     expect(second!.height).toBe(first!.height)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    await page.getByRole('button', { name: 'Switch to English' }).click()
+    await page.getByRole('button', { name: '英語に切り替え' }).click()
     await page.screenshot({ path: `test-results/conversation-entry-${width}-${info.project.name}.png` })
   }
 })
@@ -102,11 +102,14 @@ test('search form and button never grow on Japanese language switch', async ({ p
   for (const width of [page.viewportSize()!.width, 1000]) {
     await page.setViewportSize({ width, height: 844 })
     const before = await page.locator('.address-search').boundingBox()
-    await page.getByRole('button', { name: '日本語に切り替え' }).click()
+    const buttonBefore = await page.locator('.search-submit').boundingBox()
+    await page.getByRole('button', { name: 'Switch to Japanese' }).click()
     expect((await page.locator('.address-search').boundingBox())!.height).toBe(before!.height)
-    expect((await page.locator('.search-submit').boundingBox())!.height).toBe(44)
+    // The compact toolbar replaced the 44px button; switching language must not resize it.
+    expect((await page.locator('.search-submit').boundingBox())!.height).toBe(buttonBefore!.height)
+    await expect(page.locator('.search-submit')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    await page.getByRole('button', { name: 'Switch to English' }).click()
+    await page.getByRole('button', { name: '英語に切り替え' }).click()
   }
 })
 

@@ -11,12 +11,12 @@
 .survey-row {border-top:1px solid var(--line)}
 .survey-row summary {display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:2px 8px;padding:7px 0;cursor:pointer}
 .survey-chip {align-self:start}
-.survey-no {grid-row:span 3;color:#64748b}
+.survey-no {grid-row:span 3;color: #475569}
 .survey-row small,.survey-value {grid-column:2 / -1}
 .survey-row small {color:#475569}
 .survey-value {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .survey-detail {padding:0 0 10px 2.5em;white-space:pre-line;overflow-wrap:anywhere}
-.survey-row summary strong::after {content:'⌄';margin-left:.5em;color:#64748b}
+.survey-row summary strong::after {content:'⌄';margin-left:.5em;color: #475569}
 .survey-row[open] summary strong::after {content:'⌃'}
 .survey-detail a {margin-right:8px}
 @media print {

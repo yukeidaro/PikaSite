@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { display, sites } from './drawer'
 import type { VoiceRequest } from '../src/engine/voiceCalls'
 import type { MunicipalData } from '../src/types'
 
@@ -14,7 +15,7 @@ async function openInquiries(page: Page) {
   })
   await page.goto('/?workspace=map')
   await page.getByTestId('open-sites').click()
-  await page.getByTestId('sample-inzai-upland').click()
+  await (await sites(page)).getByTestId('sample-inzai-upland').click()
   await page.getByTestId('open-inquiries').click()
   const fire = page.getByTestId('inquiry-fire')
   await expect(fire).toContainText('0476-46-9974')
@@ -89,24 +90,9 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   expect(requests[0]).toMatchObject({ office: '印西地区消防組合消防本部', division: '予防課 建築設備係', language: 'en' })
   expect(requests[0].site.parcel_area_m2).toBeGreaterThan(0)
   expect(requests[0].questions.map(q => q.id)).toEqual(['fire-1', 'fire-2', 'fire-3'])
-  await page.evaluate(() => {
-    const set = Storage.prototype.setItem
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'sitecheck:shortlist:v1') {
-        Storage.prototype.setItem = set
-        throw new DOMException('Test storage capacity', 'QuotaExceededError')
-      }
-      return set.call(this, key, value)
-    }
-  })
   await dialog.getByRole('button', { name: 'Hang up' }).click()
   await expect(dialog).toContainText('Mock call summary.')
   const visual = dialog.getByTestId('inquiry-update')
-  await expect(visual).toContainText('Answers waiting to be saved')
-  await expect(visual).not.toContainText('Saved to this site')
-  await expect(mapUpdate).toHaveAttribute('data-state', 'unsaved')
-  await expect(mapUpdate).not.toHaveClass(/is-saved/)
-  await dialog.getByRole('button', { name: 'Retry', exact: true }).click()
   await expect(visual).toContainText('Site information updated')
   await expect(visual).toContainText('Saved to this site')
   await expect(visual).toContainText('1 Changed')
@@ -125,9 +111,11 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   await visual.evaluate(element => element.scrollIntoView({ block: 'start' }))
   await page.screenshot({ path: 'test-results/call-information-update-mobile.png' })
   await expect(mapUpdate).toBeVisible()
-  const pinBox = await page.getByTestId('inquiry-map-pin').locator('.inquiry-site-pulse').boundingBox()
-  const dockBox = await dialog.boundingBox()
-  expect(pinBox!.y + pinBox!.height).toBeLessThan(dockBox!.y)
+  await expect.poll(async () => {
+    const pinBox = (await page.getByTestId('inquiry-map-pin').locator('.inquiry-site-pulse').boundingBox())!
+    const dockBox = (await dialog.boundingBox())!
+    return pinBox.y + pinBox.height - dockBox.y
+  }).toBeLessThan(0)
   await page.screenshot({ path: 'test-results/map-call-mobile.png' })
   await page.setViewportSize(viewport)
   expect(hangups).toBe(1)
@@ -139,6 +127,25 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   await expect(fire).toContainText('Demo participant requested a site outline')
   await expect(fire.getByText('Confirmed by recorded answer', { exact: true })).toBeVisible()
   await expect(fire).toContainText('not a real office reply')
+  // Replies now update the working site; explicit Save candidate owns shortlist failure/retry.
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'sitecheck:shortlist:v1') {
+        Storage.prototype.setItem = set
+        throw new DOMException('Test storage capacity', 'QuotaExceededError')
+      }
+      return set.call(this, key, value)
+    }
+  })
+  const save = page.getByRole('button', { name: 'Save candidate', exact: true })
+  await save.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Could not save.' })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('sitecheck:shortlist:v1'))).toBeNull()
+  await expect(fire.locator('.reply-status')).toHaveText('Answered')
+  await save.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Candidate saved to shortlist' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Could not save.' })).toHaveCount(0)
   await page.reload()
   await page.getByTestId('open-sites').click()
   await page.locator('.saved-list button').first().click()
@@ -164,14 +171,15 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   await expect(page.getByRole('search')).toBeHidden()
   await mapUpdate.getByRole('button', { name: 'Hide map update' }).click()
   await expect(page.getByRole('search')).toBeVisible()
-  await page.getByRole('button', { name: 'Call update on map' }).click()
+  await (await display(page)).getByRole('button', { name: 'Call update on map' }).click()
+  await page.getByRole('button', { name: 'Display', exact: true }).click()
   await expect(mapUpdate).toHaveAttribute('data-state', 'saved')
   await expect(page.getByRole('search')).toBeHidden()
   const stored = await page.evaluate(() => localStorage.getItem('sitecheck:shortlist:v1'))
   expect(stored).toContain('Mock call summary.')
   expect(stored).toContain('"comparison":"differs"')
   expect(stored).not.toContain('officeJoinUrl')
-  await page.getByRole('button', { name: '日本語に切り替え' }).click()
+  await page.getByRole('button', { name: 'Switch to Japanese' }).click()
   await expect(fire.getByTestId('inquiry-update')).toContainText('候補地の情報を更新しました')
   await expect(fire.getByTestId('inquiry-update')).toContainText('2 未確認')
 })
@@ -240,7 +248,7 @@ test('unavailable voice never dials the office; packets print to one A4 page and
   expect(utilityPdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
   await page.emulateMedia({ media: null })
   await packet.getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByRole('button', { name: '日本語に切り替え' }).click()
+  await page.getByRole('button', { name: 'Switch to Japanese' }).click()
   await fire.getByRole('button', { name: '窓口別資料', exact: true }).click()
   const jaPacket = page.getByRole('dialog', { name: '窓口別資料のプレビュー' })
   await expect(jaPacket.getByRole('img', { name: '敷地・設備の概念配置図' })).toBeVisible()

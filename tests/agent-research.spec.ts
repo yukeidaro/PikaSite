@@ -73,19 +73,21 @@ test('without the agent API, a sea request still reaches the sea-area sample and
   await expect(page.getByTestId('agent-ask-fisheries')).toContainText('漁業協同組合')
 })
 
-test('the agent screen switches between the white and dark backgrounds and remembers the choice', async ({ page }) => {
+test('the agent screen follows the device\'s light or dark setting', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('sitecheck:language:v1', 'ja'); localStorage.setItem('sitecheck:external-services:v1', 'false') })
+  await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/#agent')
   const home = page.getByTestId('agent-home')
   await expect(home).toHaveClass(/theme-light/)
   const light = await home.evaluate(el => getComputedStyle(el).backgroundColor)
-  await page.getByTestId('agent-theme').click()
+  // There is no switch: the page changes with the device setting, also while it is open.
+  await expect(page.getByTestId('agent-theme')).toHaveCount(0)
+  await page.emulateMedia({ colorScheme: 'dark' })
   await expect(home).toHaveClass(/theme-dark/)
   await expect.poll(() => home.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(light)
-  await expect(page.getByTestId('agent-theme')).toHaveText('ライト')
   await page.reload()
   await expect(page.getByTestId('agent-home')).toHaveClass(/theme-dark/)
-  await page.getByTestId('agent-theme').click()
+  await page.emulateMedia({ colorScheme: 'light' })
   await expect(page.getByTestId('agent-home')).toHaveClass(/theme-light/)
 })
 
