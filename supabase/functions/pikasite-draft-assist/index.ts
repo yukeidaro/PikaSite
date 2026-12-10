@@ -8,6 +8,7 @@ import { zodOutputFormat } from "npm:@anthropic-ai/sdk/helpers/zod";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ALLOWED_ORIGINS = new Set([
+  "https://pikasite.jinai.md",
   "https://yukeidaro.github.io",
   "http://127.0.0.1:4174", "http://localhost:4174",
   "http://127.0.0.1:4181", "http://localhost:4181",
