@@ -1,7 +1,8 @@
 import { Feedback } from '../backend/launcher'
 import { Component, useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import type { Lang } from '../types'
+import { text, type Lang } from '../types'
+import { isChunkError, retryFailedChunks } from '../lazyRetry'
 import { tr } from '../i18n'
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
@@ -110,12 +111,34 @@ export class RecoveryBoundary extends Component<{ children: ReactNode; lang: Lan
   }
 }
 
+/**
+ * Keeps a failure inside one sheet or dialog. Without it, any error opening 調査成果表 or 検討書 reached
+ * WorkspaceBoundary and replaced the whole map workspace with 「画面を復旧できませんでした」.
+ * With modalTitle the fallback is shown in its own dialog (for children that render their own dialog).
+ */
+export class SectionBoundary extends Component<{ children: ReactNode; lang: Lang; modalTitle?: string; onClose?: () => void }, { failed?: unknown; attempt: number }> {
+  state: { failed?: unknown; attempt: number } = { attempt: 0 }
+  static getDerivedStateFromError(failed: unknown) { return { failed } }
+  componentDidCatch(error: unknown) { console.error('PikaSite section failed to render', error) }
+  render() {
+    const { lang, modalTitle, onClose } = this.props
+    if (this.state.failed === undefined) return <div className="section-boundary" key={this.state.attempt}>{this.props.children}</div>
+    const t = (ja: string, en: string) => text(ja, en)[lang]
+    const fallback = <div className="dialog-content section-error" role="alert" data-testid="sheet-error">
+      <p>{t('この画面を表示できませんでした。地図と保存データはそのままです。', 'This view could not be shown. The map and your saved data are unchanged.')}</p>
+      {isChunkError(this.state.failed) && <p className="small muted">{t('通信が不安定か、サイトが更新された可能性があります。再試行で直らないときは、ページを再読み込みしてください。', 'The connection may be unstable or the site was just updated. If retrying does not help, reload the page.')}</p>}
+      <div className="login-required-actions"><button className="button primary" onClick={() => { retryFailedChunks(); this.setState(state => ({ failed: undefined, attempt: state.attempt + 1 })) }}>{t('再試行', 'Retry')}</button><button className="button secondary" onClick={() => location.reload()}>{t('ページを再読み込み', 'Reload page')}</button></div>
+    </div>
+    return modalTitle ? <Modal title={modalTitle} lang={lang} onClose={onClose}>{fallback}</Modal> : fallback
+  }
+}
+
 export class WorkspaceBoundary extends Component<{ children: ReactNode }, { failed: boolean; attempt: number }> {
   state = { failed: false, attempt: 0 }
   static getDerivedStateFromError() { return { failed: true } }
   render() {
     return this.state.failed
-      ? <main className="workspace-recovery" role="alert"><h1>PikaSite</h1><p>{tr('workspaceError', 'ja')}</p><p>{tr('workspaceError', 'en')}</p><button className="button primary" onClick={() => this.setState(state => ({ failed: false, attempt: state.attempt + 1 }))}>{tr('retry', 'ja')} / {tr('retry', 'en')}</button></main>
+      ? <main className="workspace-recovery" role="alert"><h1>PikaSite</h1><p>{tr('workspaceError', 'ja')}</p><p>{tr('workspaceError', 'en')}</p><button className="button primary" onClick={() => { retryFailedChunks(); this.setState(state => ({ failed: false, attempt: state.attempt + 1 })) }}>{tr('retry', 'ja')} / {tr('retry', 'en')}</button></main>
       : <div key={this.state.attempt}>{this.props.children}</div>
   }
 }

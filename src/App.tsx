@@ -5,7 +5,7 @@ import { cloudAccount } from './backend/cloudStore'
 import { Account, AccountHeader } from './backend/account'
 import { useLotEvaluation } from './components/useLotEvaluation'
 import { lotCaption, LotSource } from './components/LotSource'
-import { lazy, Suspense, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Suspense, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { area, centroid } from '@turf/turf'
 import type { Position } from 'geojson'
 import { DEFAULTS, HAZARD_CATALOG } from './config'
@@ -34,11 +34,12 @@ import type { DrawMode, Layers, MapHandle } from './components/MapView'
 import { PikaAvatar } from './components/PikaAvatar'
 import { EvaluationPanel } from './components/EvaluationPanel'
 import { LoginRequired } from './components/LoginRequired'
-import { CoordinateField, Icon, Modal, RecoveryBoundary, Tip } from './components/ui'
+import { CoordinateField, Icon, Modal, RecoveryBoundary, SectionBoundary, Tip } from './components/ui'
+import { lazyRetry } from './lazyRetry'
 import type { LotSeed } from './components/LotLookup'
 import type { RegistryLot } from './engine/lotSearch'
-const LotLookup = lazy(()=>import('./components/LotLookup'))
-const LayoutEditor = lazy(() => import('./components/LayoutEditor').then(module => ({ default: module.LayoutEditor })))
+const LotLookup = lazyRetry(()=>import('./components/LotLookup'))
+const LayoutEditor = lazyRetry(() => import('./components/LayoutEditor').then(module => ({ default: module.LayoutEditor })))
 import { useMunicipalData } from './components/useMunicipalData'
 import { useVoiceAvailability } from './components/useVoiceAvailability'
 import { AgentHome } from './components/AgentHome'
@@ -47,17 +48,17 @@ import { generateInquiries } from './engine/inquiries'
 import { PROGRESS_TITLE, withHistory } from './engine/officeProgress'
 import { latestMapCall, type InquiryMapUpdate } from './engine/inquiryMap'
 import { inquiryIds, inquiryProgress } from './engine/inquiryState'
-const Inquiries = lazy(() => import('./components/Inquiries').then(module => ({ default: module.Inquiries })))
-const AnswerLog = lazy(() => import('./components/Inquiries').then(module => ({ default: module.AnswerLog })))
-const FacilityEditor = lazy(() => import('./components/FacilityEditor').then(module => ({ default: module.FacilityEditor })))
+const Inquiries = lazyRetry(() => import('./components/Inquiries').then(module => ({ default: module.Inquiries })))
+const AnswerLog = lazyRetry(() => import('./components/Inquiries').then(module => ({ default: module.AnswerLog })))
+const FacilityEditor = lazyRetry(() => import('./components/FacilityEditor').then(module => ({ default: module.FacilityEditor })))
 
-const AssumptionsEditor = lazy(() => import('./components/Assumptions').then(module => ({ default: module.AssumptionsEditor })))
-const OfficeProgress = lazy(() => import('./components/OfficeProgress').then(module => ({ default: module.OfficeProgress })))
-const Comparison = lazy(() => import('./components/Comparison').then(module => ({ default: module.Comparison })))
-const Survey = lazy(() => import('./components/SurveyDeliverable').then(m => ({ default: m.SurveyDeliverable })))
-const Report = lazy(() => import('./components/Report').then(module => ({ default: module.Report })))
-const SeabedView = lazy(() => import('./components/SeabedView').then(module => ({ default: module.SeabedView })))
-const MapView = lazy(() => import('./components/MapView').then(module => ({ default: module.MapView })))
+const AssumptionsEditor = lazyRetry(() => import('./components/Assumptions').then(module => ({ default: module.AssumptionsEditor })))
+const OfficeProgress = lazyRetry(() => import('./components/OfficeProgress').then(module => ({ default: module.OfficeProgress })))
+const Comparison = lazyRetry(() => import('./components/Comparison').then(module => ({ default: module.Comparison })))
+const Survey = lazyRetry(() => import('./components/SurveyDeliverable').then(m => ({ default: m.SurveyDeliverable })))
+const Report = lazyRetry(() => import('./components/Report').then(module => ({ default: module.Report })))
+const SeabedView = lazyRetry(() => import('./components/SeabedView').then(module => ({ default: module.SeabedView })))
+const MapView = lazyRetry(() => import('./components/MapView').then(module => ({ default: module.MapView })))
 
 export default function App() {
   const account = useContext(Account)
@@ -862,9 +863,9 @@ export default function App() {
       </div>
     </Modal>}
     {modal === 'survey' && site && result && <Modal title={(sheetView==='mail' ? text('窓口への問い合わせメール','Office inquiry emails') : sheetView==='screening' ? text('初期スクリーニング報告書','Initial screening report') : sheetView==='form' ? text('用地調査票','Land survey sheet') : text('調査成果表（15項目）','Survey deliverable (15 items)'))[lang]} className="report-dialog" lang={lang} onClose={() => setModal(null)}>
-      <div className="report-document"><Survey state={surveyState} onForm={setSheetView} onInquiry={updateInquiry} assumptions={assumptions} standalone frontage={frontage} site={site} result={result} items={inquiryItems} records={inquiryRecords} lang={lang} open={jumpToInquiry} /></div>
+      <div className="report-document"><SectionBoundary lang={lang}><Suspense fallback={<p className="dialog-content" role="status">{tr('loadingView', lang)}</p>}><Survey state={surveyState} onForm={setSheetView} onInquiry={updateInquiry} assumptions={assumptions} standalone frontage={frontage} site={site} result={result} items={inquiryItems} records={inquiryRecords} lang={lang} open={jumpToInquiry} /></Suspense></SectionBoundary></div>
     </Modal>}
-    {modal === 'report' && site && result && <Report key={site.id} updateInquiry={updateInquiry} surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} />}
+    {modal === 'report' && site && result && <SectionBoundary lang={lang} modalTitle={tr('report', lang)} onClose={() => setModal(null)}><Report key={site.id} updateInquiry={updateInquiry} surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} /></SectionBoundary>}
     {modal === 'answers' && <AnswerLog saved={saved} lang={lang} onClose={() => setModal(null)} />}
     {modal === 'progress' && !account && backendConfigured() && <LoginRequired lang={lang} onClose={() => setModal(null)} />}
     {modal === 'progress' && (account || !backendConfigured()) && <RecoveryBoundary lang={lang} onClose={() => setModal(null)}><OfficeProgress lang={lang} data={municipal.data} unsavedId={site && !savedEntry ? site.id : undefined} currentId={site?.id} current={site && result ? { busy: loading || !!evidence?.pending?.length, unsaved: !savedEntry || dirty, onSave: save, onRecord: updateInquiry } : undefined} onClose={() => setModal(null)}

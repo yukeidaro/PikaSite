@@ -1,4 +1,5 @@
 import { BriefMap, ring } from './BriefMap'
+import { lazyRetry } from '../lazyRetry'
 import { assetLabel } from '../engine/powerLabels'
 import { briefCallouts, voltageLegend, type Section } from './siteBrief'
 import { officialLayers, type OverlayId } from '../officialLayers'
@@ -10,7 +11,7 @@ import { boundsOverlap, lotCredit, lotSourceUrl } from '../engine/lots'
 import { loadLandUse,loadPlanning,loadFill, loadLotCells } from '../data'
 import { lotCaption } from './LotSource'
 import { candidateLines, straightLabel, routeNote, routeSummary } from '../engine/roadRoute'
-import { lazy, Suspense, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { Suspense, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, Map as GLMap } from 'maplibre-gl'
 import { area, bbox, buffer, centroid, difference, featureCollection, pointOnFeature, polygon } from '@turf/turf'
@@ -22,7 +23,7 @@ import { equipmentEnvelopes, separationBands } from '../engine/layout'
 import { SCREENING } from '../config'
 import { DISCIPLINES, ROLE_LABELS, sampleShortName, tr } from '../i18n'
 import { Icon, Tip } from './ui'
-const InquiryMapUpdates = lazy(() => import('./InquiryMapUpdates').then(module => ({ default: module.InquiryMapUpdates })))
+const InquiryMapUpdates = lazyRetry(() => import('./InquiryMapUpdates').then(module => ({ default: module.InquiryMapUpdates })))
 import type { InquiryMapUpdate } from '../engine/inquiryMap'
 import { disciplineGeometry, disciplineFigures } from './discipline'
 
