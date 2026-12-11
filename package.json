@@ -17,6 +17,7 @@
     "fetch:power": "node scripts/fetch-power.mjs && node scripts/prepare-data.mjs",
     "fetch:tiles": "node scripts/fetch-tiles.mjs && node scripts/prepare-data.mjs",
     "fetch:zoning": "node scripts/fetch-zoning.mjs && node scripts/prepare-data.mjs",
+    "cache:overpass": "node scripts/cache-overpass.mjs",
     "factory:check": "node scripts/factory-check.mjs"
   },
   "overrides": {

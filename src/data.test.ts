@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { DOMParser } from '@xmldom/xmldom'
@@ -21,6 +21,8 @@ it('retains OSM XML and JSON conversion with the patched XML parser', () => {
 })
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules() })
+// The live Overpass client retries with real-world backoff (seconds); the module instance the next test imports runs it in milliseconds.
+beforeEach(async () => { Object.assign((await import('./overpass')).overpassTiming, { timeoutMs: 300, staggerMs: 20, backoffMs: [5, 5] }) })
 describe('geocoder runtime boundaries', () => {
   const address = { geometry: { coordinates: [140.12, 35.8] }, properties: { title: 'Valid locality fixture', addressCode: '12231' } }
   it.each([

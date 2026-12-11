@@ -662,6 +662,16 @@ export default function App() {
     allLoading:loading, roadLoading, offline:!external,
     pending:[...(!ocean && result && landUse.state==="loading"?["landUse"]:[]),...(!ocean && planning.state==="loading"?["planning"]:[]),...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
     failed:(!ocean && planning.state==="failed") || (fill?.state === "failed" || !ocean && landUse.state === "failed") || evaluationFailed || municipal.error,
+    // Name what failed, so a partial sheet reads as partial instead of as a failed sheet.
+    failedParts:[
+      ...(result?.powerFailed || evaluationError ? [text('電力設備（OpenStreetMap）','Power assets (OpenStreetMap)')] : []),
+      ...(evidence?.power.gsiFailed ? [text('送電線（国土地理院）','Transmission lines (GSI)')] : []),
+      ...(!ocean && planning.state==="failed" || evidence?.zoning.reason ? [text('用途地域・都市計画','Zoning and city planning')] : []),
+      ...(fill?.state === "failed" || !ocean && landUse.state === "failed" ? [text('土地利用・盛土規制','Land use and embankment zones')] : []),
+      ...(evidence && Object.values(evidence.hazards).some(h=>h.state === 'error') ? [text('ハザード','Hazards')] : []),
+      ...(roadExtras?.parcel === parcel && roadExtras?.failed ? [text('道路沿いの接続ルート','Road connection route')] : []),
+      ...(municipal.error ? [text('窓口一覧','Office list')] : []),
+    ],
     retry: () => {
       if (planning.state==="failed" || (fill?.state === "failed" || !ocean && landUse.state === "failed")) setFillRetry(n=>n+1)
       if (site && evaluationFailed) { map.current?.retryTiles(); void runEvaluation(site) }
