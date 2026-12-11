@@ -58,6 +58,8 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
       source: source || m?.source?.[lang] || t('窓口で確認', 'Office inquiry'), links: [...(m?.sourceUrl && [HAZARD_CATALOG, ZONING_CATALOG, 'https://www.openstreetmap.org/copyright'].includes(m.sourceUrl) ? [m.sourceUrl] : []), ...links] })
   }
   const z = metric('zoning')
+  // The report's zoning metric is the one computation of zone shares; the sheet repeats it rather than recomputing.
+  const regionalZone = e.zoningNames && z ? z.value[lang] : e.zoningNames?.[lang]
   const limits = metric('coverageFar')
   const {coverage, far} = e.zoningLimits ?? {}
   const mappedLimits = coverage != null || far != null
@@ -66,12 +68,26 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     ? (vintage ? t('用途地域（'+vintage+'年度データ）では', 'Use zones (FY '+vintage+'): ') : '') + [t('建蔽率', 'Coverage') + ' ' + (coverage == null ? unknown : coverage + '%'), t('容積率','FAR') + ' ' + (far == null ? unknown : far + '%')].join(' / ')
     : t('公開データでは不明','Unknown in public data')
   const national=e.planning
+  // The evaluation picks one zoning source (bundled A29 first, the 2024 city planning decisions where A29 has
+  // no coverage). The sheet follows that choice so its shares match the report's zoning metric exactly.
+  const regionalUsed=national?.state==='ready' && !!z?.knownFraction && z.sourceUrl!==planningSource
   const planningRow=(field:'zone'|'limits')=>{
     if (!national) return
     const classification=field==='zone' && national.state==='ready' ? planningValue(national,'classification',lang,true) : ''
     let value=planningValue(national,field,lang,field==='zone')
+    if (regionalUsed) {
+      value=field==='zone'
+        ? [regionalZone,t('現行の指定は窓口で確認','Confirm current designation with the office')].filter(Boolean).join(' / ')
+        : [limitValue,planningValue(national,'fire',lang)].filter(Boolean).join(' / ')
+      const regionalMetric=field==='zone'?z:limits
+      row('planning',planning,value,regionalMetric?.knownFraction || field==='limits' && mappedLimits ? 'partial' : 'ask',regionalMetric,'',regionalMetric?.source[lang] ?? planningBasis[lang],[planningSource])
+      const added=rows[rows.length-1]
+      if (classification) added.classification=classification
+      added.sourceRefs=[...(regionalMetric?.sourceUrl ? [{title:regionalMetric.source[lang],url:regionalMetric.sourceUrl,date:regionalMetric.retrievedAt}] : []),...(field==='limits' ? [{title:planningBasis[lang],url:planningSource,date:national.retrievedAt??''}] : [])]
+      return
+    }
     if (national.state!=='ready' && national.state!=='loading') {
-      const regional=field==='zone' ? e.zoningNames?.[lang] : limitValue
+      const regional=field==='zone' ? regionalZone : limitValue
       if (regional && (field==='zone' || mappedLimits)) value=[regional,national.state==='missing' ? t('都市計画決定情報に当該市町村の収録なし','Municipality absent from city planning decisions') : value].filter(Boolean).join(' · ')
       else if (field==='zone' && national.state==='missing') value=t('未確認（'+value+'）','Unverified ('+value+')')
     }
@@ -99,7 +115,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     }
   }
   if (national) planningRow('zone')
-  else row('planning',planning,e.zoningNames?.[lang] ?? t('公開データでは用途地域を確認できませんでした','Public data did not establish the zoning'),z?.knownFraction?'partial':'ask',z,t('現行の指定は窓口で確認','Confirm current designation with the office'))
+  else row('planning',planning,regionalZone ?? t('公開データでは用途地域を確認できませんでした','Public data did not establish the zoning'),z?.knownFraction?'partial':'ask',z,t('現行の指定は窓口で確認','Confirm current designation with the office'))
 
   row('planning', planning, t('都市計画道路・公園などが敷地にかかるか確認', 'Check for planned roads, parks and other facilities'))
   function landRow(farm:boolean) {

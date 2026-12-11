@@ -96,7 +96,7 @@ function displayName(v: Value, lang: Lang) {
   const code = regionalZoneCode(v.properties.YoutoCode)
   return (lang === 'en' && code && zoneNames[code]?.en) || areaNames[v.name]?.[lang] || v.name.normalize('NFKC') || text('名称不明', 'Unnamed')[lang]
 }
-export function planningValue(r: PlanningResult, field: 'zone' | 'classification' | 'limits', lang: Lang, combinedZoneRow = false) {
+export function planningValue(r: PlanningResult, field: 'zone' | 'classification' | 'limits' | 'fire', lang: Lang, combinedZoneRow = false) {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   if (r.state !== 'ready') return r.state === 'missing' ? t('公開データ未収録', 'Municipality absent from public data') : r.state === 'failed' ? t('取得できませんでした', 'Could not retrieve data') : t('取得中…', 'Loading…')
   const { youto, tokei, senbiki, bouka } = r.layers
@@ -106,7 +106,7 @@ export function planningValue(r: PlanningResult, field: 'zone' | 'classification
   }
   const list = (m: Measurement) => m.values.map(v => displayName(v, lang) + pct(v.share))
   const values: string[] = []
-  const relevant = field === 'zone' ? [youto] : field === 'classification' ? [tokei, senbiki] : [youto, bouka]
+  const relevant = field === 'zone' ? [youto] : field === 'classification' ? [tokei, senbiki] : field === 'fire' ? [bouka] : [youto, bouka]
   if (field === 'classification') {
     for (const v of tokei.values) {
       const type = areaNames[v.properties.TokeiType ?? '']?.[lang] || v.properties.TokeiType || t('都市計画区域', 'Planning area')
@@ -121,6 +121,10 @@ export function planningValue(r: PlanningResult, field: 'zone' | 'classification
     values.push(...list(youto))
     if (!youto.present) values.push(t('用途地域の収録なし。窓口で確認','Use zone layer unavailable. Confirm with the office.'))
     else if (youto.outside > 1e-8) values.push(t('用途地域の指定なし（公開データ上）', 'No use zone in public data') + (youto.values.length ? pct(youto.outside) : ''))
+  } else if (field === 'fire') {
+    values.push(...list(bouka))
+    if (!bouka.present) values.push(t('防火・準防火地域の収録なし', 'Fire zone layer unavailable'))
+    else if (bouka.outside > 1e-8) values.push(t('防火・準防火地域の指定なし（公開データ上）', 'Outside mapped fire zones') + (bouka.values.length ? pct(bouka.outside) : ''))
   } else {
     const unknown = t('公開データでは不明', 'Unknown in public data')
     for (const v of youto.values) values.push(displayName(v, lang) + ' ' + t('建蔽率', 'BCR') + ' ' + (v.properties.BCR?.trim() ? v.properties.BCR + '%' : unknown) + ' / ' + t('容積率', 'FAR') + ' ' + (v.properties.FAR?.trim() ? v.properties.FAR + '%' : unknown))

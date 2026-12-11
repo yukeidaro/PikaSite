@@ -951,3 +951,49 @@ it('summarizes overlapping depth legends and small landslide shares consistently
       (['flood','surge','tsunami'].includes(id)?'最大 3.0 m未満 · 想定区域が敷地の約94%':'想定区域が敷地の1%未満')+'（敷地全体で判定）')
   }
 })
+
+it('shows the same zoning shares in the report metric and the survey sheet when both A29 and the 2024 planning data cover the site',async()=>{
+  // Live 2026-12-12: 茨木市彩都 showed 準工業 10.2% in the report but 準工業 7% in the survey sheet.
+  const {planningData}=await import('./planningData')
+  const {deliverableRows}=await import('./deliverable')
+  const [sw, se, ne] = site.geometry.coordinates[0]
+  const stripe = (left: number, right: number) => polygon([[[sw[0] + (se[0] - sw[0]) * left, sw[1]], [sw[0] + (se[0] - sw[0]) * right, sw[1]], [sw[0] + (se[0] - sw[0]) * right, ne[1]], [sw[0] + (se[0] - sw[0]) * left, ne[1]], [sw[0] + (se[0] - sw[0]) * left, sw[1]]]])
+  const data = evidence()
+  data.zoning.features.features = [{...stripe(0,.102),properties:{A29_004:10,A29_006:60,A29_007:200}},{...stripe(.102,1),properties:{A29_004:6,A29_006:60,A29_007:200}}]
+  data.planning = planningData(site,{type:'FeatureCollection',features:[
+    {...stripe(0,.07),properties:{t:'youto',YoutoName:'準工業地域',YoutoCode:10,BCR:'60',FAR:'200'}},
+    {...stripe(.07,1),properties:{t:'youto',YoutoName:'第２種住居地域',YoutoCode:6,BCR:'60',FAR:'200'}},
+  ]})
+  const result = evaluate(site, DEFAULTS, data)
+  const zoning = result.categories.flatMap(c => c.metrics).find(m => m.id === 'zoning')!
+  for (const lang of ['ja','en'] as const) {
+    const row = deliverableRows({id:'parcel-x',name:{ja:'',en:''},location:{ja:'',en:''},polygon:site},result,{},{},lang)[0]
+    expect(row.value).toContain(zoning.value[lang])
+    const shown = (value:string) => value.match(/\d+(\.\d+)?%/g)
+    expect(shown(row.value)).toEqual(shown(zoning.value[lang]))
+  }
+  expect(zoning.value.ja).toContain('10.2%')
+  expect(deliverableRows({id:'parcel-x',name:{ja:'',en:''},location:{ja:'',en:''},polygon:site},result,{},{},'ja')[0].value).not.toMatch(/\b7%/)
+})
+
+it('labels an unnamed OSM substation in words instead of its raw id',async()=>{
+  // Live 2026-12-12 (港区芝公園四丁目): the map showed "way/157104397" for a substation without a name tag.
+  const {deliverableRows}=await import('./deliverable')
+  const data = evidence()
+  data.power.assets.features = [
+    { type: 'Feature', properties: { power: 'substation', voltage: '66000', id: 'way/157104397' }, geometry: { type: 'Polygon', coordinates: [[[140.1395,35.8005],[140.1398,35.8005],[140.1398,35.8008],[140.1395,35.8008],[140.1395,35.8005]]] } },
+    { type: 'Feature', properties: { power: 'line', voltage: '154000', id: 'way/2' }, geometry: { type: 'LineString', coordinates: [[140.14, 35.79], [140.14, 35.82]] } },
+  ]
+  const result = evaluate(site, DEFAULTS, data)
+  expect(result.nearestSupply?.id).toBe('way/157104397')
+  const shown = [
+    ...briefCallouts(result,'ja').map(c => c.label),
+    ...(result.candidates ?? []).map(c => c.label?.ja ?? ''),
+    ...result.categories.flatMap(c => c.metrics).map(m => m.value.ja + m.detail.ja),
+    consultationDraft({id:'parcel-x',name:{ja:'',en:''},location:{ja:'',en:''},polygon:site}, result, DEFAULTS, 'ja', null, false),
+    ...deliverableRows({id:'parcel-x',name:{ja:'',en:''},location:{ja:'',en:''},polygon:site},result,{},{},'ja').map(r => r.value),
+  ].join('\n')
+  expect(shown).not.toContain('way/157104397')
+  expect(briefCallouts(result,'ja').map(c => c.label).join()).toContain('名称不明の変電所')
+  expect((result.candidates ?? []).find(c => c.kind === 'substation')?.label?.en).toBe('Unnamed substation')
+})

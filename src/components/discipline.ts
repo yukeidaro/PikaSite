@@ -1,4 +1,5 @@
 import { text } from '../types'
+import { assetLabel } from '../engine/powerLabels'
 import { routeSummary, straightLabel } from '../engine/roadRoute'
 import { area, buffer, centroid, difference, featureCollection, lineString, point, polygon } from '@turf/turf'
 import type { Feature, FeatureCollection, LineString, MultiPolygon, Polygon } from 'geojson'
@@ -100,7 +101,7 @@ export function disciplineFigures(d: Discipline, r: Evaluation, a: Assumptions, 
     [tr('receiving', lang), `${h.mva.toFixed(1)} MVA · IT×PUE/PF`],
     [tr('transformers', lang), `${h.transformers} × ${a.transformerMva} MVA · N+1`],
     [tr('generators', lang), `${h.generators} × ${a.generatorMw} MW · N+1`],
-    ...(r.nearestSupply ? [[text('最寄り変電所（全電圧）','Nearest substation (any voltage)')[lang],r.nearestSupply.name+' · '+r.nearestSupply.km.toFixed(2)+' km'] as [string,string]] : []),
+    ...(r.nearestSupply ? [[text('最寄り変電所（全電圧）','Nearest substation (any voltage)')[lang],assetLabel(r.nearestSupply,'substation')[lang]+' · '+r.nearestSupply.km.toFixed(2)+' km'] as [string,string]] : []),
     [tr('voltage', lang), `${h.voltage} · ${lang === 'ja' ? '目安' : 'indicative'}`],
     [straightLabel[lang], routeSummary(r.gridEstimate, lang)],
     [lang === 'ja' ? '受電余力' : 'Receiving capacity available', lang === 'ja' ? '不明・電力会社に事前相談' : 'Unknown · confirm with the utility'],
@@ -126,9 +127,9 @@ export function disciplineFigures(d: Discipline, r: Evaluation, a: Assumptions, 
   ]
   if (d === 'access') return [
     [lang === 'ja' ? '構内道路' : 'Internal road', `${a.roadWidthM} m · ${lang === 'ja' ? '設計仮定' : 'design assumption'}`],
-    [lang === 'ja' ? '公道の候補' : 'Public road candidate', r.nearestRoad ? `${r.nearestRoad.name || r.nearestRoad.id} · ${(r.nearestRoad.km * 1000).toFixed(0)} m · OSM` : unknown],
+    [lang === 'ja' ? '公道の候補' : 'Public road candidate', r.nearestRoad ? `${assetLabel(r.nearestRoad,'road')[lang]} · ${(r.nearestRoad.km * 1000).toFixed(0)} m · OSM` : unknown],
     [lang === 'ja' ? '消防・旋回' : 'Turning / fire access', lang === 'ja' ? '4 m · 表示仮定、用地未配分' : '4 m · visual assumption; space unreserved'],
-    [lang === 'ja' ? '既存DC' : 'Existing data center', r.nearestDc ? `${r.nearestDc.name || r.nearestDc.id} · ${r.nearestDc.km.toFixed(2)} km · OSM` : unknown],
+    [lang === 'ja' ? '既存DC' : 'Existing data center', r.nearestDc ? `${assetLabel(r.nearestDc,'dc')[lang]} · ${r.nearestDc.km.toFixed(2)} km · OSM` : unknown],
   ]
   return [
     [tr('capacity', lang), `${h.itMw.toFixed(1)} MW · ${tr(h.edited ? 'editedLayout' : 'generatedLayout', lang)}`],

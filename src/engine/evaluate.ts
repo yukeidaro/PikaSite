@@ -1,4 +1,5 @@
 import { parcelPercent, depthRange } from '../format'
+import { assetLabel, hasAssetName } from './powerLabels'
 import { lotNote } from './lots'
 import { lotsLabel, registryCheck } from './checklist'
 import { gridEstimate, routeNote, routeSummary, straightLabel } from './roadRoute'
@@ -154,8 +155,8 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     if (!asset || !yardPoint) return []
     const voltage = asset.maxVoltage ? `${asset.maxVoltage / 1000} kV` : null
     const label = kind === 'tap' ? text(`送電線への引き込み候補（${voltage ?? '電圧不明'}）`, `Line tap (${voltage ?? 'voltage unknown'})`)
-      : text(asset.name || '変電所', asset.name || 'Substation')
-    return [{ ...gridEstimate(yardPoint.geometry.coordinates, asset.coordinates, routeAssets ?? power.assets), ...(kind === 'substation' ? {km:asset.km} : {}), kind, label, candidateId: asset.id, voltage:asset.maxVoltage ?? asset.voltage, candidateName: asset.name || asset.id, outsideGuide: asset.outsideGuide }]
+      : assetLabel(asset, 'substation')
+    return [{ ...gridEstimate(yardPoint.geometry.coordinates, asset.coordinates, routeAssets ?? power.assets), ...(kind === 'substation' ? {km:asset.km} : {}), kind, label, candidateId: asset.id, voltage:asset.maxVoltage ?? asset.voltage, candidateName: hasAssetName(asset) ? asset.name : undefined, outsideGuide: asset.outsideGuide }]
   })
   const connection = candidates.slice().sort((a,b) => (a.roadKm ?? Infinity) - (b.roadKm ?? Infinity) || a.km - b.km)[0]
   const roadDistance = connection?.roadKm
@@ -191,10 +192,10 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     categories.push({ id, metrics, weight, score, verdict })
   }
   const assetMetric = (id: string, label: Text, asset: Nearest | null, threshold: number) => metric(
-    id, label, id === "substation154" && asset?.name ? text(asset.name+" · "+fmt(asset.km,2)+" km",asset.name+" · "+fmt(asset.km,2)+" km") : asset ? text(`${fmt(asset.km, 2)} km`, `${fmt(asset.km, 2)} km`) : UNKNOWN,
+    id, label, id === "substation154" && asset ? text(assetLabel(asset,'substation').ja+" · "+fmt(asset.km,2)+" km",assetLabel(asset,'substation').en+" · "+fmt(asset.km,2)+" km") : asset ? text(`${fmt(asset.km, 2)} km`, `${fmt(asset.km, 2)} km`) : UNKNOWN,
     !asset ? 'unknown' : asset.km <= threshold && !asset.outsideGuide ? 'pass' : 'caution',
     asset
-      ? text(`${asset.name || asset.id}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000} kV` : '電圧不明'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}。利用・接続可能性は未確認。${asset.outsideGuide ? '需要電圧目安外の候補ですが除外しません。電圧・容量・接続条件は電力会社に確認。' : ''}`, `${asset.name || asset.id}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000} kV` : 'voltage unknown'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}. Usability / connectability unverified.${asset.outsideGuide ? ' Candidate outside the indicative demand-voltage guide, not excluded. Confirm voltage, capacity and connection conditions with the utility.' : ''}`)
+      ? text(`${assetLabel(asset, id === 'line' ? 'line' : id === 'dc' ? 'dc' : id === 'road' ? 'road' : 'substation').ja}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000} kV` : '電圧不明'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}。利用・接続可能性は未確認。${asset.outsideGuide ? '需要電圧目安外の候補ですが除外しません。電圧・容量・接続条件は電力会社に確認。' : ''}`, `${assetLabel(asset, id === 'line' ? 'line' : id === 'dc' ? 'dc' : id === 'road' ? 'road' : 'substation').en}${['line', 'substation66', 'substation154'].includes(id) ? ` · ${asset.voltage ? `${asset.voltage / 1000} kV` : 'voltage unknown'}` : ''}${asset.operator ? ` · ${asset.operator}` : ''}. Usability / connectability unverified.${asset.outsideGuide ? ' Candidate outside the indicative demand-voltage guide, not excluded. Confirm voltage, capacity and connection conditions with the utility.' : ''}`)
       : power.reason ?? text('条件に合うOSM設備が収録範囲にありません。実際の不存在を示しません。', 'No matching OSM asset in the available extract; this does not prove absence.'),
     id.startsWith("substation") ? text("敷地境界から変電所代表点までの直線距離。","Straight-line distance from the parcel boundary to the substation representative point.") : text(`敷地重心→設備代表点の測地線距離（線は最近接点）。目安${threshold} km以下。`, `Geodesic from site centroid to asset representative point (nearest point on lines). Screening threshold ≤${threshold} km.`),
     { sourceUrl: asset?.id ? `https://www.openstreetmap.org/${asset.id}` : 'https://www.openstreetmap.org/copyright' },

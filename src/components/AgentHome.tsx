@@ -1,4 +1,5 @@
 import { projectRead, projectWrite } from '../backend/cloudStore'
+import { assetLabel } from '../engine/powerLabels'
 import { useMunicipalData } from './useMunicipalData'
 import { generateInquiries, municipalOfficeIds, officialOfficeName } from '../engine/inquiries'
 import { Feedback } from '../backend/launcher'
@@ -186,7 +187,7 @@ function siteSummary(outcome: Outcome, request: Request, lang: Lang) {
     categories: evaluation.categories.map(c => ({ id: c.id, verdict: c.verdict, metrics: c.metrics.slice(0, 6).map(m => ({ label: pick(m.label), value: pick(m.value), verdict: m.verdict })) })),
     knockouts: evaluation.knockouts.slice(0, 5).map(f => f[l]),
     warnings: evaluation.evidenceWarnings.slice(0, 5).map(f => f[l]),
-    nearestSupply: supply ? { name: supply.name, km: Math.round(supply.km * 10) / 10, kv: kv(supply) || null } : null,
+    nearestSupply: supply ? { name: assetLabel(supply)[l], km: Math.round(supply.km * 10) / 10, kv: kv(supply) || null } : null,
     fit: evaluation.ocean ? undefined : { itMw: Math.round(evaluation.fit.itMw * 10) / 10, targetFits: request.mwStated ? evaluation.fit.targetFits : undefined },
     ocean: evaluation.ocean ? { pods: evaluation.ocean.pods, itMw: Math.round(oceanMw(evaluation.ocean) * 10) / 10, depthM: evaluation.ocean.assumedDepthM, depthMeasured: evaluation.ocean.depthMeasured, landingKm: evaluation.ocean.landing ? Math.round(evaluation.ocean.landing.km * 10) / 10 : null, cableKm: evaluation.ocean.cableKm } : undefined,
   }
@@ -633,8 +634,8 @@ export function outreach(evaluation: Evaluation, evidence: Outcome["evidence"], 
   const utility = area ? UTILITIES[area] : text('一般送配電事業者', 'the transmission and distribution utility')
   const mw = assumptions.targetStated ? assumptions.targetMw : evaluation.fit.itMw
   const mva = (mw * assumptions.pue / assumptions.powerFactor).toFixed(1)
-  const supplyJa = supply ? `地図上で最寄りの受電候補「${supply.name || '名称不明の設備'}」（${kv(supply) || '電圧不明'}、約${km(supply)}）またはその周辺の変電所` : '最寄りの変電所'
-  const supplyEn = supply ? `the nearest supply candidate on the map, "${supply.name || 'unnamed asset'}" (${kv(supply) || 'voltage unknown'}, about ${km(supply)} away), or substations near it` : 'the nearest substation'
+  const supplyJa = supply ? `地図上で最寄りの受電候補「${assetLabel(supply).ja}」（${kv(supply) || '電圧不明'}、約${km(supply)}）またはその周辺の変電所` : '最寄りの変電所'
+  const supplyEn = supply ? `the nearest supply candidate on the map, "${assetLabel(supply).en}" (${kv(supply) || 'voltage unknown'}, about ${km(supply)} away), or substations near it` : 'the nearest substation'
   const zoning = VERDICT[evaluation.categories.find(c => c.id === 'regulation')?.verdict ?? 'unknown']
   const water = assumptions.coolingType === 'water'
   const list: Outreach[] = [

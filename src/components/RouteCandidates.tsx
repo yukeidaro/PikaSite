@@ -1,4 +1,5 @@
 import { lotText } from '../engine/lots'
+import { assetLabel } from '../engine/powerLabels'
 import { useEffect, useState } from 'react'
 import { text, type Evaluation, type Lang } from '../types'
 import { roadLabel, roadMissing, roadReasons, routeNote, straightLabel, utilityNote } from '../engine/roadRoute'
@@ -42,7 +43,7 @@ export function RouteCandidates({ result, lang, external }: { result: Evaluation
   const hasYard = result.fit.features.features.some(f => f.properties.role === 'substation')
   return <section className="route-candidates">
     <h4>{text('接続ルートの候補', 'Connection route candidates')[lang]}</h4>
-    {result.nearestSupply && <p>{text('最寄り変電所（全電圧）','Nearest substation (any voltage)')[lang]} · {result.nearestSupply.name} · {result.nearestSupply.km.toFixed(2)} km</p>}
+    {result.nearestSupply && <p>{text('最寄り変電所（全電圧）','Nearest substation (any voltage)')[lang]} · {assetLabel(result.nearestSupply,'substation')[lang]} · {result.nearestSupply.km.toFixed(2)} km</p>}
     <div className="route-scroll"><table>
       <thead><tr>{headers.map(h => <th scope="col" key={h.en}>{h[lang]}</th>)}</tr></thead>
       <tbody><tr><th scope="row">{text('敷地', 'Site')[lang]}</th><td colSpan={2}>—</td><td>{lotText(result.siteLots)[lang]}</td><td colSpan={2}>—</td></tr>{routes?.map((r, i) => <tr key={r.kind}>

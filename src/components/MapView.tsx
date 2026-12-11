@@ -1,4 +1,5 @@
 import { BriefMap, ring } from './BriefMap'
+import { assetLabel } from '../engine/powerLabels'
 import { briefCallouts, voltageLegend, type Section } from './siteBrief'
 import { officialLayers, type OverlayId } from '../officialLayers'
 import { visiblePadding } from './mapFrame'
@@ -754,7 +755,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     } else setData(map, 'water-edge', EMPTY)
     const markers: maplibregl.Marker[] = []
     const endpoints = candidates.map(r => ({ point: r.straight[1], name: r.label?.[props.lang], tap: r.kind === 'tap' }))
-    if (landing && nearest) endpoints.push({ point: nearest.coordinates, name: nearest.name, tap: false })
+    if (landing && nearest) endpoints.push({ point: nearest.coordinates, name: assetLabel(nearest)[props.lang], tap: false })
     if (!brief && overview) for (const endpoint of endpoints) {
       const element = document.createElement('button')
       element.className = 'supply-endpoint'

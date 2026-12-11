@@ -1,4 +1,5 @@
 import { depthRange } from '../format'
+import { assetLabel } from '../engine/powerLabels'
 import { text, type Evaluation, type Lang, type RasterStats } from '../types'
 import { planningValue } from '../engine/planningData'
 
@@ -27,7 +28,7 @@ export function briefCallouts(r: Evaluation, lang: Lang, flood?: RasterStats, na
   const addAsset = (asset: typeof station, label: string) => {
     if (asset && Number.isFinite(asset.km)) items.push({section:'power',point:asset.coordinates,label:[label, asset.voltage && asset.voltage/1000+' kV',asset.km.toFixed(2)+' km'].filter(Boolean).join(' · ')})
   }
-  addAsset(station, station?.registeredName || station?.name || text('変電所','Substation')[lang])
+  addAsset(station, station?.registeredName || assetLabel(station,'substation')[lang])
   if (flood && flood.affected > 0 && flood.maxLower !== null) items.push({section:'hazards',label:text('洪水','Flood')[lang]+' · '+depthRange(flood.maxLower, flood.maxUpper, lang)})
   addAsset(r.nearestLine,text('送電線','Transmission line')[lang])
   if (r.zoningNames?.[lang]) items.push({section:'regulation',label:r.zoningNames[lang]})

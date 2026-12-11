@@ -1,4 +1,5 @@
 import { utilityRegion } from './inquiryState'
+import { assetLabel } from './powerLabels'
 import { demand } from './project'
 import { centroid } from '@turf/turf'
 import { text, type Assumptions, type Evaluation, type Lang, type Site } from '../types'
@@ -34,7 +35,7 @@ export function draftBody(facts: ReturnType<typeof draftFacts>, lang: Lang) {
 希望受電電圧：${requested.voltage}（ピーク受電需要kWに基づく一次目安。地域の供給条件・貴社の指定に従います）
 希望受電時期：${facts.supplyDate || tr('unspecified', lang)}
 段階的な増設計画：${facts.phasing || tr('unspecified', lang)}
-最寄り変電所の候補：${nearest ? `${nearest.name || nearest.id}（${nearest.voltage ? `${nearest.voltage / 1000} kV` : '電圧不明'}、直線距離（経路ではありません） 約${number(nearest.km, 2)} km）` : '不明'}
+最寄り変電所の候補：${nearest ? `${assetLabel(nearest,'substation').ja}（${nearest.voltage ? `${nearest.voltage / 1000} kV` : '電圧不明'}、直線距離（経路ではありません） 約${number(nearest.km, 2)} km）` : '不明'}
 ${nearest?.outsideGuide ? 'この候補は需要電圧の一次目安外ですが除外しません。貴社に受電電圧・接続条件を確認します。' : ''}
 
 変電所はOSM由来の地理的な候補であり、電力会社の指定や接続可能性を示すものではありません。需要側の空き容量・受電時期は不明です。
@@ -52,7 +53,7 @@ Indicative apparent power: ${number(requested.kva / 1000, 2)} MVA (assumed power
 Requested voltage: ${requested.voltage} (peak receiving-demand guide in kW, subject to regional utility conditions and your designation)
 Requested energization: ${facts.supplyDate || tr('unspecified', lang)}
 Phased expansion plan: ${facts.phasing || tr('unspecified', lang)}
-Nearby substation candidate: ${nearest ? `${nearest.name || nearest.id} (${nearest.voltage ? `${nearest.voltage / 1000} kV` : 'voltage unknown'}, approximately ${number(nearest.km, 2)} km straight-line distance (not a route))` : 'Unknown'}
+Nearby substation candidate: ${nearest ? `${assetLabel(nearest,'substation').en} (${nearest.voltage ? `${nearest.voltage / 1000} kV` : 'voltage unknown'}, approximately ${number(nearest.km, 2)} km straight-line distance (not a route))` : 'Unknown'}
 ${nearest?.outsideGuide ? 'This candidate is outside the indicative demand-voltage guide, not excluded. Please confirm the receiving voltage and connection conditions.' : ''}
 
 The OSM-derived substation is a geographic candidate, NOT a utility-designated connection point or evidence of connectability. Available grid capacity and supply timing are unknown.
