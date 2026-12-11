@@ -1456,3 +1456,64 @@ a.button, .feedback-link { text-decoration: none }
 /* Result chips can outnumber the room in a narrow panel: let them drop under the title instead of squeezing it. */
 .inquiry-card > summary { flex-wrap: wrap; }
 .inquiry-card > summary strong { flex: 1 1 180px; }
+
+/* Progress tab: one site's status at a glance; each line opens into what was recorded. */
+.site-status { padding: 16px 22px 24px; display: grid; gap: 10px; }
+.site-status h3 { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--foreground, #020617); display: flex; align-items: center; gap: 8px; }
+.status-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.status-tiles > div { padding: 10px 12px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-lg); }
+.status-tiles small { display: block; font-size: 12px; color: #475569; white-space: nowrap; }
+.status-tiles strong { display: block; margin-top: 2px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.status-tiles .attention strong { color: #b45309; }
+.status-tiles .alert { border-color: #fecaca; background: #fef2f2; }
+.status-tiles .alert strong { color: #b91c1c; }
+.status-stages { list-style: none; margin: 0; padding: 12px 14px; display: grid; gap: 12px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-lg); }
+.status-stages > li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; }
+.status-stages > li > span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: #f1f5f9; color: #475569; }
+.status-stages > li.done > span { background: #ecfdf5; color: #047857; }
+.status-stages > li.active > span { background: #0f172a; color: #f8fafc; }
+.status-stages strong { display: block; font-size: 13px; font-weight: 600; }
+.status-stages small, .status-list small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: #475569; overflow-wrap: anywhere; }
+.status-stages .progress-bar { margin: 8px 0 0; }
+.site-status summary { cursor: pointer; }
+.status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.status-list > li { border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-md); font-size: 13px; line-height: 1.5; background: #fff; }
+.status-list > li.plain, .status-list > li.quiet { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.status-list > li > details > summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 44px; }
+.status-row-main { flex: 1; min-width: 0; }
+.status-row-main strong { font-weight: 500; overflow-wrap: anywhere; }
+.status-row-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 45%; }
+.status-row-chips .outcome-chip { margin-right: 0; }
+.status-list > li.alert { border-color: #fecaca; box-shadow: inset 3px 0 0 #dc2626; }
+.status-list > li.quiet { border-style: dashed; color: #475569; font-size: 12px; }
+.status-list .action-pill { flex-shrink: 0; }
+.status-list.nested { padding: 0 10px 10px; }
+.status-detail { padding: 4px 12px 12px; display: grid; gap: 8px; }
+.status-stages .status-detail { padding: 8px 0 0; }
+.status-detail dl { margin: 0; display: grid; gap: 4px; }
+.status-detail dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; font-size: 12px; line-height: 1.6; }
+.status-detail dt { color: #475569; }
+.status-detail dd { margin: 0; overflow-wrap: anywhere; }
+.status-answer { white-space: pre-wrap; }
+.status-detail ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
+.status-detail-heading { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #334155; }
+.status-detail > .small-button { justify-self: start; }
+.status-knockout { margin: 0; font-size: 12px; color: #b91c1c; }
+.status-all > summary { font-size: 13px; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.status-all > .status-list { margin-top: 6px; }
+.status-recent { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; color: #334155; }
+.status-recent li { display: grid; grid-template-columns: auto 1fr; gap: 8px; overflow-wrap: anywhere; }
+.status-recent time { color: #475569; font-variant-numeric: tabular-nums; }
+.site-status > .small-button { justify-self: start; margin-top: 8px; }
+/* A chevron tells the reader a line opens; the browser's own marker is lost on flex summaries. */
+.site-status summary { list-style: none; }
+.site-status summary::-webkit-details-marker { display: none; }
+.status-list > li > details > summary::after, .status-all > summary::after, .status-stages details > summary::after { content: ''; flex-shrink: 0; width: 7px; height: 7px; margin: 0 4px 0 6px; border-right: 1.5px solid #64748b; border-bottom: 1.5px solid #64748b; transform: rotate(-45deg); transition: transform .15s; }
+.site-status details[open] > summary::after { transform: rotate(45deg); }
+.status-stages details > summary { display: flex; align-items: center; }
+.status-stages details > summary > strong { flex: 0 0 auto; }
+.status-stages details > summary { flex-wrap: wrap; }
+.status-stages details > summary > small { order: 3; flex-basis: 100%; }
+.status-stages details > summary::after { margin-left: auto; }
+.status-all > summary::after { margin-left: 10px; }
+@media (prefers-reduced-motion: reduce) { .site-status summary::after { transition: none; } }

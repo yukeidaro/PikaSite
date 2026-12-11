@@ -124,3 +124,30 @@ export function progressCsv(rows: SiteProgress[], lang: Lang) {
     ])),
   ])
 }
+
+// One site at a glance: what the user has to do, what is waiting on an office, and what has happened lately.
+export type SiteStatus = { todo: ProgressItem[]; waiting: ProgressItem[]; notAsked: ProgressItem[]; recent: { item: Inquiry; event: InquiryEvent }[]; counts: ProgressCounts; calls: number; emails: number }
+const rank = (entry: ProgressItem) => entry.overdue ? 0 : entry.outcome === 'ng' ? 1 : entry.record.beforeBoundary ? 2 : 3
+export function siteStatus(progress: ProgressItem[]): SiteStatus {
+  const todo = progress.filter(entry => entry.overdue || entry.outcome === 'ng' || !!entry.record.beforeBoundary || !!entry.record.nextAction?.trim())
+    .sort((a, b) => rank(a) - rank(b) || (a.record.dueDate || '9999').localeCompare(b.record.dueDate || '9999'))
+  const waiting = progress.filter(entry => entry.record.status === 'asked').sort((a, b) => (a.record.date || '9999').localeCompare(b.record.date || '9999'))
+  const notAsked = progress.filter(entry => entry.record.status === 'not-asked' && !todo.includes(entry))
+  const events = progress.flatMap(entry => (entry.record.history ?? []).map(event => ({ item: entry.item, event })))
+  return {
+    todo, waiting, notAsked, counts: countProgress(progress),
+    recent: events.sort((a, b) => b.event.at.localeCompare(a.event.at)).slice(0, 5),
+    calls: progress.reduce((sum, entry) => sum + (entry.record.agentCalls?.length ?? 0), 0),
+    emails: events.filter(({ event }) => event.kind === 'email').length,
+  }
+}
+/** Whole days since an inquiry went out; null when the date is missing or in the future. */
+export function waitingDays(asked: string, today: string): number | null {
+  const days = Math.round((Date.parse(today) - Date.parse(asked)) / 86400000)
+  return Number.isFinite(days) && days >= 0 ? days : null
+}
+export function todoReason(entry: ProgressItem, lang: Lang): string {
+  const t = (ja: string, en: string) => text(ja, en)[lang]
+  return entry.record.nextAction?.trim() || (entry.outcome === 'ng' ? t('不可の回答。進め方を決める', 'Refused. Decide how to proceed')
+    : entry.record.beforeBoundary ? t('境界を変えたので、回答がまだ当てはまるか確認する', 'The boundary changed. Confirm the reply still applies') : t('期日を過ぎています', 'Past its due date'))
+}

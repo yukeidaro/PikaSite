@@ -5,7 +5,7 @@ import { text, type Evaluation, type InquiryRecord, type SavedSite, type Site } 
 import { rectangle } from './geometry'
 import { emptyRecord } from './inquiries'
 import { createTestFit } from './layout'
-import { addEvent, countProgress, eventLabel, isOverdue, itemProgress, overallOutcome, progressCsv, siteProgress, withHistory } from './officeProgress'
+import { addEvent, countProgress, eventLabel, isOverdue, itemProgress, overallOutcome, progressCsv, siteProgress, siteStatus, todoReason, waitingDays, withHistory } from './officeProgress'
 import { generateInquiries } from './inquiries'
 
 const site = (id: string): Site => ({ id, name: text(id, id), location: text('千葉県印西市', 'Inzai, Chiba'), polygon: rectangle([140.12, 35.8], 600, 400) })
@@ -74,5 +74,26 @@ describe('office check progress', () => {
     const entry = candidate('one', {})
     const items = itemProgress(generateInquiries(entry.site, entry.evaluation, entry.assumptions), entry.inquiries, TODAY)
     expect(countProgress(items)).toMatchObject({ total: items.length, notAsked: items.length, answered: 0 })
+  })
+  it('splits one site into what the user does, what waits on an office, and recent activity', () => {
+    const entry = candidate('status', {
+      development: answered({ outcome: 'ng', history: [{ at: '2026-12-11T02:00:00.000Z', kind: 'reply', text: 'office:ng' }] }),
+      planning: answered({ outcome: 'ok', nextAction: '事前協議を予約', dueDate: '2026-12-20' }),
+      utility: { ...emptyRecord(), status: 'asked', date: '2026-12-02', dueDate: '2026-12-08', history: [{ at: '2026-12-02T03:00:00.000Z', kind: 'email', text: 'office@example.invalid' }] },
+      fiber: { ...emptyRecord(), status: 'asked', date: '2026-12-10' },
+    })
+    const status = siteStatus(itemProgress(generateInquiries(entry.site, entry.evaluation, entry.assumptions), entry.inquiries, TODAY))
+    // Overdue first, then the refusal, then the planned step by due date.
+    expect(status.todo.map(item => item.item.id)).toEqual(['utility', 'development', 'planning'])
+    expect(status.todo.map(item => todoReason(item, 'ja'))).toEqual(['期日を過ぎています', '不可の回答。進め方を決める', '事前協議を予約'])
+    // The longest wait comes first.
+    expect(status.waiting.map(item => item.item.id)).toEqual(['utility', 'fiber'])
+    expect(status.notAsked.every(item => item.record.status === 'not-asked')).toBe(true)
+    expect(status.todo.length + status.notAsked.length + 1).toBe(status.counts.total)
+    expect(status.recent.map(row => row.item.id)).toEqual(['development', 'utility'])
+    expect(status.emails).toBe(1)
+    expect(waitingDays('2026-12-02', TODAY)).toBe(10)
+    expect(waitingDays('', TODAY)).toBeNull()
+    expect(waitingDays('2026-12-20', TODAY)).toBeNull()
   })
 })
