@@ -3,6 +3,7 @@ import { sitePlace } from './addressLots'
 import type { SurveyRow } from './deliverable'
 import type { Inquiry } from './inquiries'
 import { printedContact } from '../components/InquirySources'
+export { gmailRaw, validRecipients } from './mailFormat'
 import { text, type Evaluation, type InquiryRecords, type Lang, type Site } from '../types'
 
 export type Sender = { company: string; name: string; phone: string }
@@ -18,13 +19,6 @@ export type OfficeMail = {
   officePage?: string
   subject: string
   body: string
-}
-
-const EMAIL = /^[\w.%+-]+@[\w.-]+\.[a-z]{2,}$/i
-/** One or more addresses separated by commas; no display names, no line breaks. */
-export function validRecipients(value: string) {
-  const list = value.split(/[,、]/).map(v => v.trim()).filter(Boolean)
-  return list.length > 0 && list.every(v => EMAIL.test(v))
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -92,25 +86,4 @@ export function officeMails(site: Site, result: Evaluation, rows: SurveyRow[], i
     })
   }
   return mails
-}
-
-function utf8Base64(value: string) {
-  const bytes = new TextEncoder().encode(value)
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
-}
-const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim()
-/** RFC 2822 message as Gmail's API wants it (base64url). Header values cannot carry line breaks. */
-export function gmailRaw({ to, subject, body }: { to: string; subject: string; body: string }) {
-  const encoded = utf8Base64(body.replace(/\r?\n/g, '\r\n')).replace(/.{1,76}/g, '$&\r\n')
-  const headers = [
-    ...(oneLine(to) ? ['To: ' + oneLine(to).split(/[,、]/).map(v => v.trim()).filter(Boolean).join(', ')] : []),
-    'Subject: =?UTF-8?B?' + utf8Base64(oneLine(subject)) + '?=',
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-  ]
-  const message = headers.join('\r\n') + '\r\n\r\n' + encoded
-  return utf8Base64(message).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }

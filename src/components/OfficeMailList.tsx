@@ -5,7 +5,9 @@ import type { SurveyRow } from '../engine/deliverable'
 import { emptyRecord, type Inquiry } from '../engine/inquiries'
 import { mailto } from '../engine/inquiryEmail'
 import { officeMails, validRecipients, type OfficeMail, type Sender } from '../engine/officeMail'
-import { createDraft, updateDraft, draftLink, googleClientId, GoogleMailError, sendDraft, sentLink, signIn, type GoogleSession } from '../engine/googleMail'
+import { createDraft, updateDraft, draftLink, googleClientId, GoogleMailError, sendDraft, sentLink, signIn } from '../engine/googleMail'
+import { googleMailErrorText } from '../engine/googleMailErrorText'
+import { setGoogleSession, useGoogleSession } from '../engine/googleSession'
 import { jstDate } from '../format'
 import { text, type Evaluation, type InquiryRecord, type InquiryRecords, type Lang, type Site } from '../types'
 import { Modal } from './ui'
@@ -24,7 +26,7 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
   const key = 'pika:mail:' + site.id
   const [sender, setSender] = useState<Sender>(() => readJson(() => localStorage.getItem(SENDER_KEY), { company: '', name: '', phone: '' }))
   const [edits, setEdits] = useState<Record<string, Edit>>(() => readJson(() => projectRead(key, localStorage), {}))
-  const [session, setSession] = useState<GoogleSession | null>(null)
+  const session = useGoogleSession()
   const [signing, setSigning] = useState<AbortController | null>(null)
   const [results, setResults] = useState<Record<string, Result>>({})
   const [busy, setBusy] = useState(false)
@@ -48,9 +50,7 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
     setSender(next)
     try { localStorage.setItem(SENDER_KEY, JSON.stringify(next)) } catch { /* kept in this view */ }
   }
-  const explain = (error: unknown) => error instanceof GoogleMailError
-    ? { blocked: t('サインインの画面を開けませんでした。ブラウザでこのサイトのポップアップを許可してから、もう一度押してください。', 'The sign-in window was blocked. Allow pop-ups for this site in your browser, then try again.'), closed: t('サインインが完了しませんでした。', 'Sign-in did not finish.'), denied: t('Googleでの許可がされませんでした。', 'Google access was not granted.'), expired: t('サインインの有効期限が切れました。もう一度サインインしてください。', 'Your sign-in expired. Please sign in again.'), failed: t('Gmailとの通信に失敗しました。', 'Gmail request failed.') }[error.kind]
-    : t('Gmailとの通信に失敗しました。', 'Gmail request failed.')
+  const explain = (error: unknown) => googleMailErrorText(error, lang)
 
   async function connect() {
     const controller = new AbortController()
@@ -58,10 +58,10 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
     setMessage(t('別の画面でGoogleにサインインしてください。', 'Sign in to Google in the new window.'))
     try {
       const next = await signIn(session?.email, controller.signal)
-      setSession(next)
+      setGoogleSession(next)
       setMessage(t(`${next.email} でサインインしました。`, `Signed in as ${next.email}.`))
     } catch (error) {
-      if (error instanceof GoogleMailError && error.kind === 'expired') setSession(null)
+      if (error instanceof GoogleMailError && error.kind === 'expired') setGoogleSession(null)
       setMessage(explain(error))
     } finally { setSigning(null) }
   }
@@ -77,7 +77,7 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
         setResults(r => ({ ...r, [mail.id]: draft }))
       } catch (error) {
         setResults(r => ({ ...r, [mail.id]: { ...r[mail.id], error: explain(error) } }))
-        if (error instanceof GoogleMailError && error.kind === 'expired') { setSession(null); break }
+        if (error instanceof GoogleMailError && error.kind === 'expired') { setGoogleSession(null); break }
       }
     }
     setBusy(false)
@@ -99,10 +99,10 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
         setResults(r => ({ ...r, [mail.id]: { ...draft, messageId: done.messageId, sent: true } }))
         const record = records[mail.id] ?? emptyRecord()
         const answered = record.status === 'answered'
-        onRecord?.(mail.id, addEvent({ ...record, status: answered ? 'answered' : 'asked', date: answered ? record.date : jstDate(new Date().toISOString()), sentRecipient: mail.to, appliesTo: mail.rows.map(r => r.no) }, 'email', mail.to, new Date().toISOString()))
+        onRecord?.(mail.id, addEvent({ ...record, status: answered ? 'answered' : 'asked', date: answered ? record.date : jstDate(new Date().toISOString()), sentRecipient: mail.to, mailThreadId: done.threadId, mailMessageId: done.messageId, mailFrom: session.email, mailReply: undefined, mailBounced: undefined, mailCheckedAt: undefined, appliesTo: mail.rows.map(r => r.no) }, 'email', mail.to, new Date().toISOString()))
       } catch (error) {
         setResults(r => ({ ...r, [mail.id]: { ...r[mail.id], error: explain(error) } }))
-        if (error instanceof GoogleMailError && error.kind === 'expired') { setSession(null); break }
+        if (error instanceof GoogleMailError && error.kind === 'expired') { setGoogleSession(null); break }
       }
     }
     setBusy(false)
@@ -123,7 +123,7 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
       </fieldset>
       <div className="office-mail-google">
         {!configured ? <p>{t('Google連携は準備中です（管理者の設定待ち）。今は、1通ずつ「メールアプリで開く」か「コピー」で送れます。', 'Google sign-in is not set up yet. For now, open each email in your mail app or copy it.')}</p>
-          : session ? <p>{t('Gmail：', 'Gmail: ')}<b>{session.email}</b> <button className="button secondary" onClick={() => { setSession(null); setMessage(t('サインアウトしました。', 'Signed out.')) }}>{t('サインアウト', 'Sign out')}</button></p>
+          : session ? <p>{t('Gmail：', 'Gmail: ')}<b>{session.email}</b> <button className="button secondary" onClick={() => { setGoogleSession(null); setMessage(t('サインアウトしました。', 'Signed out.')) }}>{t('サインアウト', 'Sign out')}</button></p>
           : signing ? <p>{t('Googleの画面でサインインしています…', 'Signing in on Google…')} <button className="button secondary" onClick={() => signing.abort()}>{t('キャンセル', 'Cancel')}</button></p>
           : <p><button className="button primary" onClick={() => void connect()}>{t('Googleでサインイン（最初の1回だけ許可）', 'Sign in with Google')}</button> <small>{t('Gmailの下書き作成と送信にだけ使います。受信メールは読みません。', 'Used only to create and send drafts. Your inbox is not read.')}</small></p>}
       </div>

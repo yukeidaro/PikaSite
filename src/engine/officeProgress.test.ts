@@ -5,7 +5,7 @@ import { text, type Evaluation, type InquiryRecord, type SavedSite, type Site } 
 import { rectangle } from './geometry'
 import { emptyRecord } from './inquiries'
 import { createTestFit } from './layout'
-import { addEvent, countProgress, eventLabel, isOverdue, itemProgress, overallOutcome, progressCsv, siteProgress, siteStatus, todoReason, waitingDays, withHistory } from './officeProgress'
+import { addEvent, applyThreadStatus, countProgress, eventLabel, isOverdue, itemProgress, overallOutcome, progressCsv, siteProgress, siteStatus, todoReason, waitingDays, withHistory } from './officeProgress'
 import { generateInquiries } from './inquiries'
 
 const site = (id: string): Site => ({ id, name: text(id, id), location: text('千葉県印西市', 'Inzai, Chiba'), polygon: rectangle([140.12, 35.8], 600, 400) })
@@ -25,6 +25,32 @@ const answered = (patch: Partial<InquiryRecord> = {}): InquiryRecord => ({ ...em
 const TODAY = '2026-12-12'
 
 describe('office check progress', () => {
+  it('records a new email without recording an office answer or duplicating history', () => {
+    const record = { ...emptyRecord(), status: 'asked' as const, answer: 'existing', outcome: 'ng' as const }
+    const reply = { at: '2026-12-11T00:00:00.000Z', from: 'office@example.com', snippet: 'x'.repeat(350) }
+    const status = { found: true, messages: 2, reply, bounced: true }
+    const updated = applyThreadStatus(record, status, '2026-12-12T00:00:00.000Z')
+    expect(updated).toMatchObject({ status: 'asked', answer: 'existing', outcome: 'ng', mailBounced: true, mailCheckedAt: '2026-12-12T00:00:00.000Z', mailReply: { ...reply, snippet: 'x'.repeat(300) } })
+    expect(updated.history).toEqual([{ at: reply.at, kind: 'received', text: reply.from }])
+    expect(eventLabel(updated.history![0], 'en')).toBe('Reply email received · office@example.com')
+    expect(applyThreadStatus(updated, status, '2026-12-12T01:00:00.000Z').history).toHaveLength(1)
+  })
+  it('puts replies and bounces after overdue items and marks them stuck only while asked', () => {
+    const entry = candidate('mail', {
+      utility: { ...emptyRecord(), status: 'asked', dueDate: '2026-12-01' },
+      planning: { ...emptyRecord(), status: 'asked', mailReply: { at: '2026-12-11T00:00:00Z', from: 'office', snippet: 'hello' } },
+      development: { ...emptyRecord(), status: 'asked', mailBounced: true },
+      fiber: { ...emptyRecord(), status: 'answered', mailBounced: true },
+    })
+    const progress = itemProgress(generateInquiries(entry.site, entry.evaluation, entry.assumptions), entry.inquiries, TODAY)
+    const todo = siteStatus(progress).todo
+    expect(todo[0].item.id).toBe('utility')
+    expect(todo.slice(1).map(row => row.item.id).sort()).toEqual(['development', 'planning'])
+    expect(todo.slice(1).every(row => row.stuck)).toBe(true)
+    expect(todoReason(todo.find(row => row.item.id === 'planning')!, 'en')).toBe('A reply email has arrived. Read it and record the reply')
+    expect(todoReason(todo.find(row => row.item.id === 'development')!, 'en')).toBe('The email may not have been delivered. Check the address')
+    expect(progress.find(row => row.item.id === 'fiber')?.stuck).toBe(false)
+  })
   it('lets one refusal decide the topic even when the other office allows it', () => {
     const record = answered({ outcome: 'ok', prefecture: { outcome: 'ng', date: '2026-12-11', who: '県 開発指導課', note: '区域外' } })
     expect(overallOutcome('development', record)).toBe('ng')

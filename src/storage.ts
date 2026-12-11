@@ -167,6 +167,9 @@ function isInquiries(records: unknown): records is NonNullable<SavedSite['inquir
       && (record.appliesTo === undefined || Array.isArray(record.appliesTo) && record.appliesTo.every(n => Number.isInteger(n) && n >= 1 && n <= 15))
       && (record.beforeBoundary === undefined || typeof record.beforeBoundary === 'boolean')
       && (record.sentRecipient === undefined || typeof record.sentRecipient === 'string')
+      && ['mailThreadId', 'mailMessageId', 'mailFrom', 'mailCheckedAt'].every(key => record[key] === undefined || typeof record[key] === 'string')
+      && (record.mailBounced === undefined || typeof record.mailBounced === 'boolean')
+      && (record.mailReply === undefined || isRecord(record.mailReply) && typeof record.mailReply.at === 'string' && typeof record.mailReply.from === 'string' && typeof record.mailReply.snippet === 'string' && record.mailReply.snippet.length <= 300)
       && (record.reason === undefined || typeof record.reason === 'string')
       && ['lots','owners'].every(key => record[key] === undefined || typeof record[key] === 'string' && /^\d*$/.test(record[key]))
       && ['date', 'who', 'answer', 'gap', 'capacityKva', 'energizationDate', 'contributionYen'].every(key => typeof record[key] === 'string')
@@ -176,7 +179,7 @@ function isInquiries(records: unknown): records is NonNullable<SavedSite['inquir
       && (record.prefecture === undefined || isRecord(record.prefecture) && (record.prefecture.outcome === undefined || isOutcome(record.prefecture.outcome))
         && ['date', 'who', 'note'].every(key => typeof (record.prefecture as Record<string, unknown>)[key] === 'string'))
       && (record.history === undefined || Array.isArray(record.history) && record.history.every(event => isRecord(event)
-        && typeof event.at === 'string' && typeof event.text === 'string' && ['email', 'call', 'reply', 'status'].includes(String(event.kind))))
+        && typeof event.at === 'string' && typeof event.text === 'string' && ['email', 'call', 'reply', 'received', 'status'].includes(String(event.kind))))
       && (record.agentCalls === undefined || Array.isArray(record.agentCalls) && record.agentCalls.every(isCallRecord)))
 }
 export function isSaved(value: unknown): value is SavedSite {

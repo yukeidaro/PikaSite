@@ -213,8 +213,8 @@ export type InquiryCall = { id: string; date: string; completedAt?: string; summ
 export type InquiryOutcome = 'ok' | 'conditional' | 'ng'
 /** A second authority for the same topic: the prefecture can say yes while the city says no. */
 export type LevelReply = { outcome?: InquiryOutcome; date: string; who: string; note: string }
-export type InquiryEvent = { at: string; kind: 'email' | 'call' | 'reply' | 'status'; text: string }
-export type InquiryRecord = { outcome?: InquiryOutcome; nextAction?: string; dueDate?: string; prefecture?: LevelReply; history?: InquiryEvent[]; sentRecipient?: string; registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
+export type InquiryEvent = { at: string; kind: 'email' | 'call' | 'reply' | 'received' | 'status'; text: string }
+export type InquiryRecord = { outcome?: InquiryOutcome; nextAction?: string; dueDate?: string; prefecture?: LevelReply; history?: InquiryEvent[]; sentRecipient?: string; mailThreadId?: string; mailMessageId?: string; mailFrom?: string; mailReply?: { at: string; from: string; snippet: string }; mailBounced?: boolean; mailCheckedAt?: string; registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
 export type InquiryRecords = Record<string, InquiryRecord>
 export type RegulatorySource = { url: string; title: string; section: string; quotes: string[]; retrievedAt: string }
 export type MunicipalRule = { id: string; topic: string; excerpt: Text; sources: RegulatorySource[] }

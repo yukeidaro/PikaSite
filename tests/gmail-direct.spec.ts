@@ -1,0 +1,102 @@
+import { expect, test } from '@playwright/test'
+import { sites } from './drawer'
+
+// Needs a build made with VITE_GOOGLE_CLIENT_ID set (any value): Google and Gmail are replaced by local stand-ins here,
+// so nothing is sent and no real account is used. Run with PIKA_E2E_GOOGLE=1 against such a build.
+test.skip(!process.env.PIKA_E2E_GOOGLE, 'needs a build with a Google client ID')
+
+const SENDER = 'sender@example.invalid'
+const OFFICE = 'office@example.invalid'
+
+test('an office email is sent from the card after a confirm step, and a reply found later becomes a next action', async ({ page }) => {
+  const calls: string[] = []
+  let replied = false
+  await page.route('https://pikasite-voice.fly.dev/**', route => route.fulfill({ json: { ok: false }, headers: { 'Access-Control-Allow-Origin': '*' } }))
+  await page.route('https://gmail.googleapis.com/**', async route => {
+    const request = route.request(), path = new URL(request.url()).pathname.replace('/gmail/v1/users/me', '')
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type' }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    calls.push(`${request.method()} ${path}`)
+    expect(request.headers().authorization).toBe('Bearer test-token')
+    if (path === '/profile') return route.fulfill({ json: { emailAddress: SENDER }, headers })
+    if (path === '/drafts') return route.fulfill({ json: { id: 'draft-1', message: { id: 'message-0' } }, headers })
+    if (path === '/drafts/send') return route.fulfill({ json: { id: 'message-1', threadId: 'thread-1', labelIds: ['SENT'] }, headers })
+    if (path === '/threads/thread-1') return route.fulfill({ headers, json: { id: 'thread-1', messages: [
+      { id: 'message-1', internalDate: '1797000000000', snippet: 'Preliminary inquiry', payload: { headers: [{ name: 'From', value: SENDER }] } },
+      ...(replied ? [{ id: 'message-2', internalDate: '1797003600000', snippet: 'Thank you for your inquiry. Please bring a site plan.', payload: { headers: [{ name: 'From', value: `City planning <${OFFICE}>` }] } }] : []),
+    ] } })
+    return route.fulfill({ status: 404, json: {}, headers })
+  })
+  await page.addInitScript(() => {
+    localStorage.setItem('sitecheck:external-services:v1', 'false')
+    localStorage.setItem('sitecheck:language:v1', 'en')
+    // Stand-in for Google's sign-in window: hand back a token for exactly the scopes that were asked for.
+    const open = window.open.bind(window)
+    window.open = (url, ...rest) => {
+      const target = new URL(String(url), location.href)
+      if (target.hostname !== 'accounts.google.com') return open(url, ...rest)
+      ;(window as unknown as { asked: string[] }).asked = [...((window as unknown as { asked?: string[] }).asked ?? []), target.searchParams.get('scope') ?? '']
+      setTimeout(() => {
+        const channel = new BroadcastChannel('pika-google-oauth')
+        channel.postMessage({ state: target.searchParams.get('state'), token: 'test-token', expiresIn: '3600', scope: target.searchParams.get('scope'), error: null })
+        channel.close()
+      }, 30)
+      return {} as Window
+    }
+  })
+  await page.goto('/?workspace=map')
+  await (await sites(page)).getByTestId('sample-inzai-upland').click()
+  await page.getByTestId('open-inquiries').click()
+  const planning = page.getByTestId('inquiry-planning')
+  await planning.locator('> summary').click()
+  await planning.getByRole('button', { name: 'Email', exact: true }).click()
+  const dialog = planning.getByRole('dialog')
+
+  // Nothing can be sent before signing in; the mail app stays available.
+  await expect(dialog.getByRole('button', { name: 'Send this email' })).toHaveCount(0)
+  await expect(dialog.getByRole('link', { name: 'Open mail app' })).toBeVisible()
+  await dialog.getByRole('textbox', { name: 'To', exact: true }).fill(OFFICE)
+  await dialog.getByRole('button', { name: 'Sign in with Google' }).click()
+  await expect(dialog).toContainText(`Sending from ${SENDER}`)
+  expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual(['https://www.googleapis.com/auth/gmail.compose'])
+
+  await dialog.getByRole('textbox', { name: 'Subject', exact: true }).fill('Test subject for the planning desk')
+  await dialog.getByRole('button', { name: 'Send this email' }).click()
+  // The confirm step repeats who gets it; only its Send button sends.
+  expect(calls.filter(call => call.startsWith('POST'))).toEqual([])
+  await expect(dialog.getByTestId('mail-confirm')).toContainText(OFFICE)
+  await expect(dialog.getByTestId('mail-confirm')).toContainText('Test subject for the planning desk')
+  await dialog.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(dialog.getByRole('status')).toContainText('Sent')
+  expect(calls.filter(call => call.startsWith('POST'))).toEqual(['POST /drafts', 'POST /drafts/send'])
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(planning.locator('> summary .reply-status')).toHaveText('In progress')
+  await planning.getByTestId('history-planning').locator('summary').click()
+  await expect(planning.getByTestId('history-planning')).toContainText(`Email sent · ${OFFICE}`)
+
+  // Progress tab: the email is tracked; checking asks for the read permission only now.
+  await page.getByTestId('open-status').click()
+  const status = page.getByTestId('site-status')
+  await expect(status.getByTestId('status-waiting').getByTestId('status-row-planning')).toBeVisible()
+  const ai = status.getByTestId('status-ai')
+  await expect(ai).toContainText('1 sent emails tracked')
+  await ai.getByRole('button', { name: 'Check for replies' }).click()
+  await expect(ai).toContainText('Checked 1, 0 replies')
+  expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked[1])).toBe('https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.readonly')
+  await expect(status.getByTestId('status-todo').getByTestId('status-row-planning')).toHaveCount(0)
+
+  replied = true
+  await ai.getByRole('button', { name: 'Check for replies' }).click()
+  await expect(ai).toContainText('Checked 1, 1 replies')
+  const todo = status.getByTestId('status-todo').getByTestId('status-row-planning')
+  await expect(todo.locator('summary')).toContainText('A reply email has arrived. Read it and record the reply')
+  await todo.locator('summary').click()
+  await expect(todo).toContainText('Please bring a site plan.')
+  await expect(todo).toContainText('has not been recorded as the office’s answer')
+  await expect(todo.getByRole('link', { name: /Open in Gmail/ })).toHaveAttribute('href', /authuser=sender%40example\.invalid#all\/thread-1$/)
+  // The app did not decide anything by itself.
+  await expect(todo.locator('summary .reply-status')).toHaveText('In progress')
+  await expect(status.getByTestId('status-tiles')).toContainText('Answered0/')
+  expect(calls.filter(call => call.includes('/threads/'))).toEqual(['GET /threads/thread-1', 'GET /threads/thread-1'])
+  await page.screenshot({ path: `test-results/gmail-direct-${test.info().project.name}.png` })
+})

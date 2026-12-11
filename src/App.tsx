@@ -594,8 +594,10 @@ export default function App() {
   }
   const updateInquiry = (id: string, record: InquiryRecord) => {
     if (!site || !result) return false
-    const inquiries = { ...inquiryRecords, [id]: withHistory(inquiryRecords[id], record, new Date().toISOString()) }
-    setWorkingReplies({ site, inquiries })
+    setWorkingReplies(current => {
+      const previous = current && (current.site.id === site.id || current.site.id === site.parentSiteId) ? boundaryRecords(current, site) : inquiryRecords
+      return { site, inquiries: { ...previous, [id]: withHistory(previous[id], record, new Date().toISOString()) } }
+    })
     return true
   }
   const changeFacility = (next: Assumptions) => {
@@ -830,7 +832,7 @@ export default function App() {
         {capturing && <div className="capture-status" role="status">{tr('snapshotLoading', lang)}</div>}
         </div>
       </div>
-{site && <EvaluationPanel onCheckMap={() => {
+{site && <EvaluationPanel onRecord={updateInquiry} onCheckMap={() => {
           setLayers(previous => ({ ...previous, lots: true }))
           map.current?.focus(site)
           document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()

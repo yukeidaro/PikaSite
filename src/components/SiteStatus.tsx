@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { STATUS_LABELS, type Inquiry } from '../engine/inquiries'
 import { hasRecordedUtilityValues } from '../engine/inquiryAnswers'
-import { contactState, eventLabel, itemProgress, officeOutcome, prefectureOutcome, siteStatus, todoReason, waitingDays, type ProgressItem } from '../engine/officeProgress'
+import { applyThreadStatus, contactState, eventLabel, itemProgress, officeOutcome, prefectureOutcome, siteStatus, todoReason, waitingDays, type ProgressItem } from '../engine/officeProgress'
+import { GMAIL_READ_SCOPE, GMAIL_SCOPE, GoogleMailError, signIn, threadStatus, type GoogleSession } from '../engine/googleMail'
+import { googleMailErrorText } from '../engine/googleMailErrorText'
+import { setGoogleSession, useGoogleSession } from '../engine/googleSession'
 import { jstDate } from '../format'
 import { CATEGORY_LABELS } from '../i18n'
-import { text, type Evaluation, type InquiryRecords, type Lang } from '../types'
+import { text, type Evaluation, type InquiryRecord, type InquiryRecords, type Lang } from '../types'
 import { OutcomeChip } from './OfficeProgress'
 import { Icon } from './ui'
 
@@ -12,8 +15,10 @@ type Props = {
   result: Evaluation; items: Inquiry[]; records: InquiryRecords; lang: Lang; decision: string
   unsaved: boolean; busy: boolean
   onInquiry: (id?: string) => void; onEvidence: () => void; onSave: () => void; onBoard?: () => void
+  onRecord: (id: string, record: InquiryRecord) => boolean
 }
 
+const jstTime = (at: string, lang: Lang) => Number.isFinite(Date.parse(at)) ? `${jstDate(at, lang)} ${new Intl.DateTimeFormat(lang === 'ja' ? 'ja-JP' : 'en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))} JST` : '—'
 /** Everything recorded for one office check, shown when its row is opened. */
 function OfficeDetail({ entry, lang, onInquiry }: { entry: ProgressItem; lang: Lang; onInquiry: (id?: string) => void }) {
   const t = (ja: string, en: string) => text(ja, en)[lang]
@@ -26,6 +31,7 @@ function OfficeDetail({ entry, lang, onInquiry }: { entry: ProgressItem; lang: L
     ...(prefecture ? [[t('県の窓口', 'Prefecture office'), <><OutcomeChip outcome={prefecture.outcome} lang={lang} />{[prefecture.date, prefecture.who, prefecture.note].filter(Boolean).join(' · ')}</>] as [string, ReactNode]] : []),
     ...(record.who ? [[t('確認先', 'Contact'), record.who] as [string, ReactNode]] : []),
     ...(record.sentRecipient ? [[t('送信した宛先', 'Sent to'), record.sentRecipient] as [string, ReactNode]] : []),
+    ...(record.mailReply ? [[t('返信メール', 'Reply email'), <>{jstTime(record.mailReply.at, lang)} · {record.mailReply.from}<br />{record.mailReply.snippet}<br />{record.mailFrom && record.mailThreadId && <a href={`https://mail.google.com/mail/?authuser=${encodeURIComponent(record.mailFrom)}#all/${encodeURIComponent(record.mailThreadId)}`} target="_blank" rel="noreferrer">{t('Gmailで開く', 'Open in Gmail')} ↗</a>}<p>{t('このメールは窓口の回答として記録されていません。内容を読み、回答を記録してください。', 'This email has not been recorded as the office’s answer. Read it and record the reply.')}</p></>] as [string, ReactNode]] : []),
     ...(record.answer.trim() ? [[t('回答', 'Reply'), <span className="status-answer">{record.answer}</span>] as [string, ReactNode]] : []),
     ...(item.id === 'utility' && hasRecordedUtilityValues(record) ? [[t('電力会社の回答値', 'Utility values'), `${record.capacityKva || '—'} kVA / ${record.energizationDate || '—'} / ${record.contributionYen || '—'} JPY`] as [string, ReactNode]] : []),
     ...(record.reason ? [[t('理由・根拠', 'Reason given'), record.reason] as [string, ReactNode]] : []),
@@ -53,8 +59,62 @@ function Row({ entry, lang, title, note, onInquiry, alert }: { entry: ProgressIt
 }
 
 /** The "Progress" tab: the whole picture for this site first, with each line opening into what was recorded. */
-export function SiteStatus({ result, items, records, lang, decision, unsaved, busy, onInquiry, onEvidence, onSave, onBoard }: Props) {
+export function SiteStatus({ result, items, records, lang, decision, unsaved, busy, onInquiry, onEvidence, onSave, onBoard, onRecord }: Props) {
   const t = (ja: string, en: string) => text(ja, en)[lang]
+  const session = useGoogleSession()
+  const [checking, setChecking] = useState(false)
+  const [checkMessage, setCheckMessage] = useState('')
+  const current = useRef({ records, onRecord, lang })
+  current.current = { records, onRecord, lang }
+  const initialSession = useRef(session)
+  const active = useRef(false)
+  const inFlight = useRef(false)
+  const tracked = Object.entries(records).filter(([, record]) => !!record.mailThreadId)
+  const lastChecked = tracked.map(([, record]) => record.mailCheckedAt).filter((at): at is string => !!at && Number.isFinite(Date.parse(at))).sort().at(-1)
+
+  async function checkMail(existing: GoogleSession | null, prompt: boolean) {
+    if (inFlight.current) return
+    inFlight.current = true
+    setChecking(true); setCheckMessage('')
+    let account = existing
+    let checked = 0, replies = 0, skipped = 0
+    try {
+      if (!account || !account.scopes.includes(GMAIL_READ_SCOPE)) {
+        if (!prompt) return
+        account = await signIn(account?.email, undefined, [GMAIL_SCOPE, GMAIL_READ_SCOPE])
+        setGoogleSession(account)
+        if (!account.scopes.includes(GMAIL_READ_SCOPE)) throw new GoogleMailError('denied')
+      }
+      const list = Object.entries(current.current.records).filter(([, record]) => !!record.mailThreadId)
+      for (const [id, record] of list) {
+        if (!active.current) break
+        if (!record.mailFrom || record.mailFrom.toLowerCase() !== account.email.toLowerCase()) { skipped++; continue }
+        const status = await threadStatus(account, record.mailThreadId!, record.mailMessageId)
+        if (!active.current) break
+        const latest = current.current.records[id]
+        if (!latest || latest.mailThreadId !== record.mailThreadId || latest.mailFrom?.toLowerCase() !== account.email.toLowerCase()) continue
+        if (!current.current.onRecord(id, applyThreadStatus(latest, status, new Date().toISOString()))) throw new Error('Could not save inquiry')
+        checked++
+        if (status.reply) replies++
+      }
+      if (active.current) setCheckMessage(text(`${checked}件を確認、返信${replies}件${skipped ? ` · 別のアカウントから送信した${skipped}件をスキップ` : ''}`, `Checked ${checked}, ${replies} replies${skipped ? ` · Skipped ${skipped} sent from another account` : ''}`)[current.current.lang])
+    } catch (error) {
+      if (error instanceof GoogleMailError && error.kind === 'expired') setGoogleSession(null)
+      if (active.current) setCheckMessage(googleMailErrorText(error, current.current.lang))
+    } finally { inFlight.current = false; if (active.current) setChecking(false) }
+  }
+  const autoCheck = useRef(checkMail)
+  autoCheck.current = checkMail
+  useEffect(() => {
+    active.current = true
+    const timer = window.setTimeout(() => {
+      const account = initialSession.current
+      const entries = Object.values(current.current.records).filter(record => record.mailThreadId && record.mailFrom?.toLowerCase() === account?.email.toLowerCase())
+      const latest = entries.map(record => record.mailCheckedAt).filter((at): at is string => !!at && Number.isFinite(Date.parse(at))).sort().at(-1)
+      if (account && account.scopes.includes(GMAIL_READ_SCOPE) && entries.length && (!latest || Date.now() - Date.parse(latest) > 5 * 60 * 1000)) void autoCheck.current(account, false)
+    }, 0)
+    return () => { active.current = false; window.clearTimeout(timer) }
+  }, [])
   const today = jstDate(new Date().toISOString())
   const progress = itemProgress(items, records, today)
   const status = siteStatus(progress)
@@ -112,6 +172,12 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
       <li className="plain"><span className="status-row-main"><strong>{busy ? t('公開データを取得して評価中です', 'Fetching public data and evaluating') : t('公開データで一次評価を済ませました', 'Screened the site with public data')}</strong><small>{busy ? t('終わると結果が更新されます。', 'Results update when it finishes.') : `${jstDate(result.evaluatedAt, lang)} · ${t('電力・災害・法規制・規模', 'power, hazards, regulation, scale')}`}</small></span><span className={`status-dot ${busy ? 'caution' : 'pass'}`} /></li>
       <li className="plain"><span className="status-row-main"><strong>{t(`窓口ごとの質問と文面を${drafts}件用意しました`, `Prepared questions and draft messages for ${drafts} offices`)}</strong><small>{t('電話台本とメール文面です。送信・電話はあなたが行います。', 'Phone scripts and email text. You send and call.')}</small></span><span className="status-dot pass" /></li>
       {status.emails > 0 && <li className="plain"><span className="status-row-main"><strong>{t(`あなたが送ったメール ${status.emails}件を記録しました`, `Logged ${status.emails} emails you sent`)}</strong></span><span className="status-dot pass" /></li>}
+      <li className="plain"><span className="status-row-main"><strong>{t('Gmailで返信を確認', 'Check Gmail for replies')}</strong>
+        {!tracked.length ? <small>{t('この画面から送ったメールはまだありません', 'No email has been sent from here yet')}</small> : <>
+          <small>{t(`送信したメール ${tracked.length}件`, `${tracked.length} sent emails tracked`)}{lastChecked && ` · ${t('最終確認', 'Last checked')}: ${jstTime(lastChecked, lang)}`}</small>
+          {(!session || !session.scopes.includes(GMAIL_READ_SCOPE)) && <small>{t('返信を確認するには、Gmailを読む許可が必要です。Googleの画面には「メールの閲覧」と表示されますが、PikaSiteが読むのは、ここから送ったメールとその返信だけです。', 'Checking for replies needs permission to read Gmail. Google will show “view your email”, but PikaSite reads only the emails sent from here and their replies.')}</small>}
+          {checkMessage && <small role="status">{checkMessage}</small>}
+        </>}</span>{tracked.length > 0 && <button className="button secondary" disabled={checking} onClick={() => void checkMail(session, true)}>{checking ? t('確認中…', 'Checking…') : t('返信を確認', 'Check for replies')}</button>}</li>
       {status.calls > 0 && <li className="plain"><span className="status-row-main"><strong>{t(`AI通話（デモ）の記録 ${status.calls}件`, `${status.calls} AI call (demo) records`)}</strong><small>{t('デモです。実際の窓口には発信していません。', 'Demo only. No office was dialled.')}</small></span><span className="status-dot unknown" /></li>}
       <li className="quiet">{busy ? t('このほかに自動で動いている作業はありません。', 'Nothing else is running automatically.') : t('いま自動で動いている作業はありません。PikaSiteが窓口に勝手に連絡することはありません。', 'Nothing is running automatically now. PikaSite never contacts an office on its own.')}</li>
     </ul>

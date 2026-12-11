@@ -4,6 +4,7 @@ import { emptyRecord, generateInquiries, STATUS_LABELS, type Inquiry } from './i
 import { hasRecordedAnswer } from './inquiryAnswers'
 import { spreadsheet } from './deliverable'
 import { sitePlace } from './addressLots'
+import type { ThreadStatus } from './googleMail'
 
 // Progress of office checks across candidate sites. An office's conclusion (allowed / conditional / not allowed) is
 // recorded apart from the contact status, and the prefecture gets its own line because it can differ from the city.
@@ -38,6 +39,13 @@ const HISTORY_LIMIT = 50
 export function addEvent(record: InquiryRecord, kind: InquiryEvent['kind'], detail: string, at: string): InquiryRecord {
   return { ...record, history: [...(record.history ?? []), { at, kind, text: detail }].slice(-HISTORY_LIMIT) }
 }
+export function applyThreadStatus(record: InquiryRecord, status: ThreadStatus, at: string): InquiryRecord {
+  let next: InquiryRecord = { ...record, mailCheckedAt: at, mailBounced: status.bounced }
+  if (status.reply && status.reply.at !== record.mailReply?.at) {
+    next = addEvent({ ...next, mailReply: { ...status.reply, snippet: status.reply.snippet.slice(0, 300) } }, 'received', status.reply.from, status.reply.at)
+  }
+  return next
+}
 /** Log what changed between two saves, unless the caller already logged the action itself (an email, for example). */
 export function withHistory(previous: InquiryRecord | undefined, next: InquiryRecord, at: string): InquiryRecord {
   const before = previous?.history ?? []
@@ -53,6 +61,7 @@ export function withHistory(previous: InquiryRecord | undefined, next: InquiryRe
 export function eventLabel(event: InquiryEvent, lang: Lang): string {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   if (event.kind === 'email') return t('メールを送信', 'Email sent') + (event.text ? ` · ${event.text}` : '')
+  if (event.kind === 'received') return t('返信メールを受信', 'Reply email received') + (event.text ? ` · ${event.text}` : '')
   if (event.kind === 'call') return t('AI通話（デモ）を記録', 'AI call (demo) recorded') + (event.text ? ` · ${event.text}` : '')
   if (event.kind === 'status') return t('状況：', 'Status: ') + (STATUS_LABELS[event.text as InquiryRecord['status']]?.[lang] ?? event.text)
   const [level, outcome] = event.text.split(':')
@@ -80,7 +89,7 @@ export function itemProgress(items: Inquiry[], records: InquiryRecords = {}, tod
     const record = records[item.id] ?? emptyRecord()
     const outcome = overallOutcome(item.id, record)
     const overdue = isOverdue(record, today)
-    return { item, record, outcome, overdue, stuck: outcome === 'ng' || overdue || record.status === 'blocked' || !!record.beforeBoundary }
+    return { item, record, outcome, overdue, stuck: outcome === 'ng' || overdue || record.status === 'blocked' || !!record.beforeBoundary || mailNeedsAttention(record) }
   })
 }
 /** Sites with a refusal or a missed date come first, so the list opens on what needs attention. */
@@ -97,6 +106,7 @@ export function stuckReason(entry: ProgressItem, lang: Lang): string {
     entry.overdue && t(`期日超過（${entry.record.dueDate}）`, `Overdue (${entry.record.dueDate})`),
     entry.record.status === 'blocked' && STATUS_LABELS.blocked[lang],
     entry.record.beforeBoundary && t('境界変更前の回答', 'Answered before the boundary change'),
+    mailNeedsAttention(entry.record) && mailReason(entry.record, lang),
   ].filter(Boolean).join(' · ')
 }
 export function progressSummary(counts: ProgressCounts, lang: Lang) {
@@ -127,9 +137,13 @@ export function progressCsv(rows: SiteProgress[], lang: Lang) {
 
 // One site at a glance: what the user has to do, what is waiting on an office, and what has happened lately.
 export type SiteStatus = { todo: ProgressItem[]; waiting: ProgressItem[]; notAsked: ProgressItem[]; recent: { item: Inquiry; event: InquiryEvent }[]; counts: ProgressCounts; calls: number; emails: number }
-const rank = (entry: ProgressItem) => entry.overdue ? 0 : entry.outcome === 'ng' ? 1 : entry.record.beforeBoundary ? 2 : 3
+const mailNeedsAttention = (record: InquiryRecord) => record.status === 'asked' && (!!record.mailReply || !!record.mailBounced)
+const mailReason = (record: InquiryRecord, lang: Lang) => record.mailBounced
+  ? text('メールが届かなかった可能性があります。宛先を確認する', 'The email may not have been delivered. Check the address')[lang]
+  : text('返信メールが届いています。内容を読んで回答を記録する', 'A reply email has arrived. Read it and record the reply')[lang]
+const rank = (entry: ProgressItem) => entry.overdue ? 0 : mailNeedsAttention(entry.record) ? 1 : entry.outcome === 'ng' ? 2 : entry.record.beforeBoundary ? 3 : 4
 export function siteStatus(progress: ProgressItem[]): SiteStatus {
-  const todo = progress.filter(entry => entry.overdue || entry.outcome === 'ng' || !!entry.record.beforeBoundary || !!entry.record.nextAction?.trim())
+  const todo = progress.filter(entry => entry.overdue || mailNeedsAttention(entry.record) || entry.outcome === 'ng' || !!entry.record.beforeBoundary || !!entry.record.nextAction?.trim())
     .sort((a, b) => rank(a) - rank(b) || (a.record.dueDate || '9999').localeCompare(b.record.dueDate || '9999'))
   const waiting = progress.filter(entry => entry.record.status === 'asked').sort((a, b) => (a.record.date || '9999').localeCompare(b.record.date || '9999'))
   const notAsked = progress.filter(entry => entry.record.status === 'not-asked' && !todo.includes(entry))
@@ -148,6 +162,7 @@ export function waitingDays(asked: string, today: string): number | null {
 }
 export function todoReason(entry: ProgressItem, lang: Lang): string {
   const t = (ja: string, en: string) => text(ja, en)[lang]
+  if (mailNeedsAttention(entry.record)) return mailReason(entry.record, lang)
   return entry.record.nextAction?.trim() || (entry.outcome === 'ng' ? t('不可の回答。進め方を決める', 'Refused. Decide how to proceed')
     : entry.record.beforeBoundary ? t('境界を変えたので、回答がまだ当てはまるか確認する', 'The boundary changed. Confirm the reply still applies') : t('期日を過ぎています', 'Past its due date'))
 }

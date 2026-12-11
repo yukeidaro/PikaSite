@@ -53,6 +53,18 @@ describe('external service preference', () => {
   })
 })
 describe('persisted shortlist boundary', () => {
+  it('validates tracked Gmail fields and received history', () => {
+    const saved = valid()
+    const record = { ...emptyRecord(), mailThreadId: 'thread', mailMessageId: 'message', mailFrom: 'me@example.com', mailCheckedAt: '2026-12-12T00:00:00Z', mailBounced: false, mailReply: { at: '2026-12-11T00:00:00Z', from: 'office', snippet: 'hello' }, history: [{ at: '2026-12-11T00:00:00Z', kind: 'received' as const, text: 'office' }] }
+    saved.inquiries = { planning: record }
+    expect(isSaved(JSON.parse(JSON.stringify(saved)))).toBe(true)
+    saved.inquiries = { planning: { ...record, mailReply: { ...record.mailReply, snippet: 'x'.repeat(301) } } }
+    expect(isSaved(saved)).toBe(false)
+    saved.inquiries = { planning: { ...record, mailThreadId: 123 as never } }
+    expect(isSaved(saved)).toBe(false)
+    saved.inquiries = { planning: { ...record, mailBounced: 'yes' as never } }
+    expect(isSaved(saved)).toBe(false)
+  })
   it('keeps an office result, next action, due date, prefecture reply and history, and rejects an unknown result', () => {
     const saved = valid()
     const record = { ...emptyRecord(), status: 'answered' as const, date: '2026-12-10', answer: 'Synthetic test reply', outcome: 'conditional' as const, nextAction: 'Submit drawings', dueDate: '2026-12-20',
