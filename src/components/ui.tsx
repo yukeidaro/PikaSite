@@ -1,5 +1,5 @@
 import { Feedback } from '../backend/launcher'
-import { Component, useEffect, useId, useRef, useState } from 'react'
+import { Component, Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { text, type Lang } from '../types'
 import { isChunkError, retryFailedChunks } from '../lazyRetry'
@@ -122,7 +122,7 @@ export class SectionBoundary extends Component<{ children: ReactNode; lang: Lang
   componentDidCatch(error: unknown) { console.error('PikaSite section failed to render', error) }
   render() {
     const { lang, modalTitle, onClose } = this.props
-    if (this.state.failed === undefined) return <div className="section-boundary" key={this.state.attempt}>{this.props.children}</div>
+    if (this.state.failed === undefined) return <Fragment key={this.state.attempt}>{this.props.children}</Fragment>
     const t = (ja: string, en: string) => text(ja, en)[lang]
     const fallback = <div className="dialog-content section-error" role="alert" data-testid="sheet-error">
       <p>{t('この画面を表示できませんでした。地図と保存データはそのままです。', 'This view could not be shown. The map and your saved data are unchanged.')}</p>

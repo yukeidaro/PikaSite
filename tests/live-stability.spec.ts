@@ -38,3 +38,25 @@ test('a lasting download failure stays inside the sheet, and Retry recovers', as
   await error.getByRole('button', { name: '再試行' }).click()
   await expect(page.locator('.survey-sheet')).toBeVisible()
 })
+
+// The two crashes kept from 2026-12-11 (23:15 and 23:22 JST) each came seconds after a GitHub Pages deploy
+// finished: the open page asked for the old chunk name of 窓口への確認 / the sheet's report tabs and got a 404.
+test('a deploy during a session (old chunk now 404) stays inside 窓口への確認, and Retry recovers once the chunk is back', async ({ page }) => {
+  let gone = true, asked = 0
+  await page.route(/\/assets\/survey-reports-[^/]+\.js$/, route => { asked++; return gone ? route.fulfill({ status: 404, contentType: 'text/html', body: 'Not Found' }) : route.continue() })
+  await page.goto('/?workspace=map&site=osaka')
+  const tab = page.getByTestId('open-inquiries')
+  await expect(tab).toBeVisible({ timeout: 30_000 })
+  await tab.click()
+  const error = page.getByTestId('sheet-error')
+  await expect(error).toContainText('地図と保存データはそのままです', { timeout: 15_000 })
+  await expect(error).toContainText('ページを再読み込みしてください')
+  await expect(page.locator('.workspace-recovery')).toHaveCount(0)
+  await expect(page.getByTestId('map')).toBeVisible()
+  await expect(page.locator('.app-header')).toBeVisible()
+  expect(asked).toBeGreaterThanOrEqual(3)
+  gone = false
+  await error.getByRole('button', { name: '再試行' }).click()
+  await expect(page.getByTestId('inquiries-tab')).toBeVisible()
+  await expect(page.locator('.workspace-recovery')).toHaveCount(0)
+})
