@@ -76,15 +76,26 @@ export function Tip({ label, children, className = '', placement = '' }: { label
   </span>
 }
 
-export function Modal({ title, children, onClose, lang, className = '', initialFocus }: { title: string; children: ReactNode; onClose?: () => void; lang: Lang; className?: string; initialFocus?: string }) {
+export function Modal({ title, children, onClose, lang, className = '', initialFocus, modal = true }: { title: string; children: ReactNode; onClose?: () => void; lang: Lang; className?: string; initialFocus?: string; modal?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const close = useRef(onClose)
+  useEffect(() => { close.current = onClose })
   useEffect(() => {
     const dialog = ref.current
     const previous = document.activeElement
-    dialog?.showModal()
+    if (modal) dialog?.showModal()
+    else dialog?.show()
     dialog?.querySelector<HTMLElement>(initialFocus ?? '.dialog-heading h2')?.focus()
-    return () => { dialog?.close(); if (previous instanceof HTMLElement) previous.focus() }
-  }, [initialFocus])
+    // A non-modal notice leaves the page usable: a click elsewhere or Escape dismisses it, and the click still lands.
+    const outside = (event: PointerEvent) => { if (dialog && event.target instanceof Node && !dialog.contains(event.target)) close.current?.() }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') close.current?.() }
+    if (!modal) { document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', escape) }
+    return () => {
+      document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape)
+      dialog?.close()
+      if (modal && previous instanceof HTMLElement) previous.focus()
+    }
+  }, [initialFocus, modal])
   return <dialog ref={ref} className={`dialog ${className}`} onCancel={event => { event.preventDefault(); onClose?.() }} aria-label={title}>
     <div className="dialog-heading no-print"><h2 tabIndex={-1}>{title}</h2>{!className.includes('site-drawer') && !className.includes('report-dialog') && <Feedback inline lang={lang} />}{onClose && <button className="icon-button" aria-label={tr('close', lang)} onClick={onClose}><Icon name="close" /></button>}</div>
     {children}
