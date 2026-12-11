@@ -412,6 +412,12 @@ for (const success of [true, false]) test(`out-of-bundle evaluation shows live l
     await expect(page.getByTestId('metric-existingFeatures')).toContainText('Unknown')
     // Every public server answered with a database error page, so each was asked once and set aside.
     expect(requests).toHaveLength(4)
+    // The survey sheet names the missing part instead of reading as a failed sheet.
+    await page.getByRole('button', { name: 'Survey results and land survey sheet' }).click()
+    await expect(page.locator('.survey-status')).toContainText('Some data could not be retrieved: Power assets (OpenStreetMap)', { timeout: 20_000 })
+    await expect(page.locator('.survey-status')).toContainText('The other rows are complete.')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.survey-sheet')).toHaveCount(0)
     available = true
     await page.locator('.power-coverage-notice').getByRole('button', { name: 'Retry', exact: true }).click()
   }
