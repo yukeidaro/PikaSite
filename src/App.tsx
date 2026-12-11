@@ -2,10 +2,10 @@ import { loadOverlaySelection, officialLayers, overlayGroups, type OverlayId } f
 import { Feedback, FeedbackView } from './backend/launcher'
 import { recordUsage } from './backend/client'
 import { cloudAccount } from './backend/cloudStore'
-import { AccountHeader } from './backend/account'
+import { Account, AccountHeader } from './backend/account'
 import { useLotEvaluation } from './components/useLotEvaluation'
 import { lotCaption, LotSource } from './components/LotSource'
-import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { area, centroid } from '@turf/turf'
 import type { Position } from 'geojson'
 import { DEFAULTS, HAZARD_CATALOG } from './config'
@@ -33,6 +33,7 @@ import { FLOOD_LEGEND } from './engine/raster'
 import type { DrawMode, Layers, MapHandle } from './components/MapView'
 import { PikaAvatar } from './components/PikaAvatar'
 import { EvaluationPanel } from './components/EvaluationPanel'
+import { ProgressNavButton } from './components/ProgressNavButton'
 import { CoordinateField, Icon, Modal, RecoveryBoundary, Tip } from './components/ui'
 import type { LotSeed } from './components/LotLookup'
 import type { RegistryLot } from './engine/lotSearch'
@@ -59,6 +60,7 @@ const SeabedView = lazy(() => import('./components/SeabedView').then(module => (
 const MapView = lazy(() => import('./components/MapView').then(module => ({ default: module.MapView })))
 
 export default function App() {
+  const account = useContext(Account)
   const [sectionRequest, jumpSection] = useState<{section: import('./components/siteBrief').Section} | null>(null)
   const [languagePreference] = useState(readLanguage)
   const [lang, setLang] = useState(languagePreference.lang)
@@ -706,7 +708,7 @@ export default function App() {
     page: inquiriesOpen ? 'inquiries' : 'map', siteName: site?.name[lang], position: feedbackPosition,
   }}><main className="app-shell">
     {agent && <AgentHome key={agentVersion} lang={lang} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} />}
-    <header className="app-header" inert={agent || undefined} style={agent ? { display: 'none' } : undefined}><a className="brand" href={import.meta.env.BASE_URL} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a><nav className="workspace-nav" aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}><button data-testid="open-sites" aria-expanded={drawerOpen && leftTab === 'sites'} onClick={() => { setLeftTab('sites'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="pin" size={17} />{tr('sites', lang)}</button><button data-testid="open-layers" aria-expanded={drawerOpen && leftTab === 'layers'} onClick={() => { setLeftTab('layers'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="layers" size={17} />{tr('layers', lang)}</button></nav><div className="header-actions"><AccountHeader lang={lang} /><details className="mobile-agent-menu"><summary aria-label={text("メニュー","Menu")[lang]}>☰</summary><div className="mobile-menu-items"><AccountHeader lang={lang} /><button onClick={e => { e.currentTarget.closest('details')!.open = false; openWorkspace(true) }}>{text("AIに相談","Ask AI")[lang]}</button></div></details><button className="back-to-pika" data-testid="open-agent" onClick={() => openWorkspace(true)}>{lang === 'ja' ? 'AIに相談' : 'Ask AI'}</button><button className="language-toggle" aria-label={text('英語に切り替え','Switch to Japanese')[lang]} onClick={() => {
+    <header className="app-header" inert={agent || undefined} style={agent ? { display: 'none' } : undefined}><a className="brand" href={import.meta.env.BASE_URL} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a><nav className="workspace-nav" aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}><button data-testid="open-sites" aria-expanded={drawerOpen && leftTab === 'sites'} onClick={() => { setLeftTab('sites'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="pin" size={17} />{tr('sites', lang)}</button><button data-testid="open-layers" aria-expanded={drawerOpen && leftTab === 'layers'} onClick={() => { setLeftTab('layers'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="layers" size={17} />{tr('layers', lang)}</button><ProgressNavButton lang={lang} open={modal === 'progress'} onOpen={() => { setDrawerOpen(false); setParcelToolsOpen(false); setModal('progress') }} /></nav><div className="header-actions"><AccountHeader lang={lang} /><details className="mobile-agent-menu"><summary aria-label={text("メニュー","Menu")[lang]}>☰</summary><div className="mobile-menu-items"><AccountHeader lang={lang} /><button onClick={e => { e.currentTarget.closest('details')!.open = false; openWorkspace(true) }}>{text("AIに相談","Ask AI")[lang]}</button></div></details><button className="back-to-pika" data-testid="open-agent" onClick={() => openWorkspace(true)}>{lang === 'ja' ? 'AIに相談' : 'Ask AI'}</button><button className="language-toggle" aria-label={text('英語に切り替え','Switch to Japanese')[lang]} onClick={() => {
       const next = lang === 'ja' ? 'en' : 'ja'
       setLang(next)
       try { writeLanguage(next) } catch { setNotice('languageSaveFailed') }
@@ -832,7 +834,7 @@ export default function App() {
         {capturing && <div className="capture-status" role="status">{tr('snapshotLoading', lang)}</div>}
         </div>
       </div>
-{site && <EvaluationPanel onRecord={updateInquiry} onCheckMap={() => {
+{site && <EvaluationPanel showStatus={!account} onRecord={updateInquiry} onCheckMap={() => {
           setLayers(previous => ({ ...previous, lots: true }))
           map.current?.focus(site)
           document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()
@@ -854,7 +856,7 @@ export default function App() {
     </Modal>}
     {modal === 'report' && site && result && <Report key={site.id} updateInquiry={updateInquiry} surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} />}
     {modal === 'answers' && <AnswerLog saved={saved} lang={lang} onClose={() => setModal(null)} />}
-    {modal === 'progress' && <RecoveryBoundary lang={lang} onClose={() => setModal(null)}><OfficeProgress lang={lang} data={municipal.data} unsavedId={site && !savedEntry ? site.id : undefined} onClose={() => setModal(null)}
+    {modal === 'progress' && <RecoveryBoundary lang={lang} onClose={() => setModal(null)}><OfficeProgress lang={lang} data={municipal.data} unsavedId={site && !savedEntry ? site.id : undefined} currentId={site?.id} current={site && result ? { busy: loading || !!evidence?.pending?.length, unsaved: !savedEntry || dirty, onSave: save, onRecord: updateInquiry } : undefined} onClose={() => setModal(null)}
       sites={site && result ? [...saved.filter(s => s.site.id !== site.id), { site, assumptions, evaluation: result, layout, inquiries: inquiryRecords, savedAt: savedEntry?.savedAt ?? new Date().toISOString() }] : saved}
       onOpen={(candidate, inquiryId) => {
         if (candidate.site.id !== site?.id) openSaved(candidate)

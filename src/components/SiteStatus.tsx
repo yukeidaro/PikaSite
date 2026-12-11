@@ -8,14 +8,14 @@ import { setGoogleSession, useGoogleSession } from '../engine/googleSession'
 import { jstDate } from '../format'
 import { CATEGORY_LABELS } from '../i18n'
 import { text, type Evaluation, type InquiryRecord, type InquiryRecords, type Lang } from '../types'
-import { OutcomeChip } from './OfficeProgress'
+import { OutcomeChip } from './OutcomeChip'
 import { Icon } from './ui'
 
 type Props = {
   result: Evaluation; items: Inquiry[]; records: InquiryRecords; lang: Lang; decision: string
   unsaved: boolean; busy: boolean
-  onInquiry: (id?: string) => void; onEvidence: () => void; onSave: () => void; onBoard?: () => void
-  onRecord: (id: string, record: InquiryRecord) => boolean
+  onInquiry: (id?: string) => void; onEvidence: () => void; onSave?: () => void; onBoard?: () => void
+  onRecord?: (id: string, record: InquiryRecord) => boolean
 }
 
 const jstTime = (at: string, lang: Lang) => Number.isFinite(Date.parse(at)) ? `${jstDate(at, lang)} ${new Intl.DateTimeFormat(lang === 'ja' ? 'ja-JP' : 'en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))} JST` : '—'
@@ -73,7 +73,7 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
   const lastChecked = tracked.map(([, record]) => record.mailCheckedAt).filter((at): at is string => !!at && Number.isFinite(Date.parse(at))).sort().at(-1)
 
   async function checkMail(existing: GoogleSession | null, prompt: boolean) {
-    if (inFlight.current) return
+    if (inFlight.current || !current.current.onRecord) return
     inFlight.current = true
     setChecking(true); setCheckMessage('')
     let account = existing
@@ -93,7 +93,9 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
         if (!active.current) break
         const latest = current.current.records[id]
         if (!latest || latest.mailThreadId !== record.mailThreadId || latest.mailFrom?.toLowerCase() !== account.email.toLowerCase()) continue
-        if (!current.current.onRecord(id, applyThreadStatus(latest, status, new Date().toISOString()))) throw new Error('Could not save inquiry')
+        const recordReply = current.current.onRecord
+        if (!recordReply) break
+        if (!recordReply(id, applyThreadStatus(latest, status, new Date().toISOString()))) throw new Error('Could not save inquiry')
         checked++
         if (status.reply) replies++
       }
@@ -111,7 +113,7 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
       const account = initialSession.current
       const entries = Object.values(current.current.records).filter(record => record.mailThreadId && record.mailFrom?.toLowerCase() === account?.email.toLowerCase())
       const latest = entries.map(record => record.mailCheckedAt).filter((at): at is string => !!at && Number.isFinite(Date.parse(at))).sort().at(-1)
-      if (account && account.scopes.includes(GMAIL_READ_SCOPE) && entries.length && (!latest || Date.now() - Date.parse(latest) > 5 * 60 * 1000)) void autoCheck.current(account, false)
+      if (current.current.onRecord && account && account.scopes.includes(GMAIL_READ_SCOPE) && entries.length && (!latest || Date.now() - Date.parse(latest) > 5 * 60 * 1000)) void autoCheck.current(account, false)
     }, 0)
     return () => { active.current = false; window.clearTimeout(timer) }
   }, [])
@@ -120,7 +122,7 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
   const status = siteStatus(progress)
   const { counts } = status
   const drafts = items.filter(item => item.id !== 'lots').length
-  const yours = status.todo.length + (status.notAsked.length ? 1 : 0) + (unsaved ? 1 : 0)
+  const yours = status.todo.length + (status.notAsked.length ? 1 : 0) + (unsaved && onSave ? 1 : 0)
   const tiles: [string, string | number, string][] = [
     [t('あなたの対応', 'For you'), yours, yours ? 'attention' : ''],
     [t('返事待ち', 'Waiting'), counts.asked, ''],
@@ -150,7 +152,7 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
         <summary><span className="status-row-main"><strong>{t(`まだ聞いていない窓口が${status.notAsked.length}件あります`, `${status.notAsked.length} offices have not been asked yet`)}</strong><small>{status.notAsked.slice(0, 3).map(entry => entry.item.topic[lang]).join(t('、', ', '))}{status.notAsked.length > 3 && t(' ほか', ' and more')}</small></span></summary>
         <ul className="status-list nested">{status.notAsked.map(entry => <Row key={entry.item.id} entry={entry} lang={lang} onInquiry={onInquiry} />)}</ul>
       </details></li>}
-      {unsaved && <li className="plain">
+      {unsaved && onSave && <li className="plain">
         <span className="status-row-main"><strong>{t('この候補地を保存する', 'Save this site')}</strong><small>{t('保存すると、全候補地の進捗一覧と比較に並びます。', 'Saved sites appear on the progress board and in the comparison.')}</small></span>
         <button className="button secondary action-pill" onClick={onSave}>{t('保存', 'Save')}</button>
       </li>}
@@ -172,12 +174,12 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
       <li className="plain"><span className="status-row-main"><strong>{busy ? t('公開データを取得して評価中です', 'Fetching public data and evaluating') : t('公開データで一次評価を済ませました', 'Screened the site with public data')}</strong><small>{busy ? t('終わると結果が更新されます。', 'Results update when it finishes.') : `${jstDate(result.evaluatedAt, lang)} · ${t('電力・災害・法規制・規模', 'power, hazards, regulation, scale')}`}</small></span><span className={`status-dot ${busy ? 'caution' : 'pass'}`} /></li>
       <li className="plain"><span className="status-row-main"><strong>{t(`窓口ごとの質問と文面を${drafts}件用意しました`, `Prepared questions and draft messages for ${drafts} offices`)}</strong><small>{t('電話台本とメール文面です。送信・電話はあなたが行います。', 'Phone scripts and email text. You send and call.')}</small></span><span className="status-dot pass" /></li>
       {status.emails > 0 && <li className="plain"><span className="status-row-main"><strong>{t(`あなたが送ったメール ${status.emails}件を記録しました`, `Logged ${status.emails} emails you sent`)}</strong></span><span className="status-dot pass" /></li>}
-      <li className="plain"><span className="status-row-main"><strong>{t('Gmailで返信を確認', 'Check Gmail for replies')}</strong>
+      {onRecord && <li className="plain"><span className="status-row-main"><strong>{t('Gmailで返信を確認', 'Check Gmail for replies')}</strong>
         {!tracked.length ? <small>{t('この画面から送ったメールはまだありません', 'No email has been sent from here yet')}</small> : <>
           <small>{t(`送信したメール ${tracked.length}件`, `${tracked.length} sent emails tracked`)}{lastChecked && ` · ${t('最終確認', 'Last checked')}: ${jstTime(lastChecked, lang)}`}</small>
           {(!session || !session.scopes.includes(GMAIL_READ_SCOPE)) && <small>{t('返信を確認するには、Gmailを読む許可が必要です。Googleの画面には「メールの閲覧」と表示されますが、PikaSiteが読むのは、ここから送ったメールとその返信だけです。', 'Checking for replies needs permission to read Gmail. Google will show “view your email”, but PikaSite reads only the emails sent from here and their replies.')}</small>}
           {checkMessage && <small role="status">{checkMessage}</small>}
-        </>}</span>{tracked.length > 0 && <button className="button secondary" disabled={checking} onClick={() => void checkMail(session, true)}>{checking ? t('確認中…', 'Checking…') : t('返信を確認', 'Check for replies')}</button>}</li>
+        </>}</span>{tracked.length > 0 && <button className="button secondary" disabled={checking} onClick={() => void checkMail(session, true)}>{checking ? t('確認中…', 'Checking…') : t('返信を確認', 'Check for replies')}</button>}</li>}
       {status.calls > 0 && <li className="plain"><span className="status-row-main"><strong>{t(`AI通話（デモ）の記録 ${status.calls}件`, `${status.calls} AI call (demo) records`)}</strong><small>{t('デモです。実際の窓口には発信していません。', 'Demo only. No office was dialled.')}</small></span><span className="status-dot unknown" /></li>}
       <li className="quiet">{busy ? t('このほかに自動で動いている作業はありません。', 'Nothing else is running automatically.') : t('いま自動で動いている作業はありません。PikaSiteが窓口に勝手に連絡することはありません。', 'Nothing is running automatically now. PikaSite never contacts an office on its own.')}</li>
     </ul>

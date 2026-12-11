@@ -15,7 +15,7 @@ import { Modal } from './ui'
 import { jstDate } from '../format'
 import type { InquiryMapUpdate } from '../engine/inquiryMap'
 import { countProgress, emptyLevel, eventLabel, hasPrefectureRow, isOutcome, itemProgress, OUTCOME_LABELS } from '../engine/officeProgress'
-import { OutcomeChip } from './OfficeProgress'
+import { OutcomeChip } from './OutcomeChip'
 
 type Props = { target: { id: string } | null; site: Site; result: Evaluation; assumptions: Assumptions; records: InquiryRecords; saved: SavedSite[]; lang: Lang; data: MunicipalData | null; sourceError: boolean; voiceService: VoiceService | null | undefined; probeVoice: () => void; onSupplyDate: (date: string) => void; onChange: (id: string, record: InquiryRecord) => boolean; onMapUpdate: (update: InquiryMapUpdate | null) => void; onProgress?: () => void }
 export function Inquiries({ target, site, result, assumptions, records, saved, lang, data, sourceError, voiceService, probeVoice, onSupplyDate, onChange, onMapUpdate, onProgress }: Props) {

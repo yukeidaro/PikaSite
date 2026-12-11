@@ -75,7 +75,7 @@ export function FitDetails({ result, assumptions, lang }: { result: Evaluation; 
   </div>
 }
 
-type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>void; evaluationPending:boolean;powerError:boolean; dirty:boolean; isSaved: boolean; onCheckMap: () => void; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
+type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>void; evaluationPending:boolean;powerError:boolean; dirty:boolean; isSaved: boolean; showStatus: boolean; onCheckMap: () => void; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
   inquiries: (target: { id: string } | null) => React.ReactNode
   needsLotCounts: boolean
   pending: string[]
@@ -88,8 +88,9 @@ type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>vo
   requestedInquiry: {id: string} | null; onAddress: (key: 'addressText' | 'lotText', value: string) => void
   onEvaluate: () => void; onSample: () => void; onSave: () => void; onSurvey: () => void; onReport: () => void; onDraft: () => void; onFlood: () => void; onAssumptions: () => void
 }
-export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerError,dirty,isSaved, onCheckMap, onInquiryView, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onSurvey, onReport, onDraft, onFlood, onAssumptions, onBoard, onRecord }: Props) {
+export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerError,dirty,isSaved,showStatus, onCheckMap, onInquiryView, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onSurvey, onReport, onDraft, onFlood, onAssumptions, onBoard, onRecord }: Props) {
   const [tab, setTab] = useState<'evidence' | 'fit' | 'inquiries' | 'status'>('evidence')
+  if (!showStatus && tab === 'status') setTab('evidence')
   useEffect(()=>{
     if (!sectionRequest) return
     const section=sectionRequest.section
@@ -195,7 +196,7 @@ export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerErr
             </li>
           })}</ol>
         </BriefSection>
-        <div className="tabs panel-tabs"><button onClick={() => setTab('evidence')} aria-selected={tab === 'evidence'} className={tab === 'evidence' ? 'active' : ''}>{tr('results', lang)}</button><button onClick={() => setTab('fit')} aria-selected={tab === 'fit'} className={tab === 'fit' ? 'active' : ''}><Icon name="cube" size={15} />{tr('layout', lang)}</button><button data-testid="open-inquiries" onClick={() => openInquiry()} aria-selected={tab === 'inquiries'} className={tab === 'inquiries' ? 'active' : ''}>{tr('inquiryCalls', lang)} <span className="inquiry-count">{pending.length}</span></button><button data-testid="open-status" onClick={() => setTab('status')} aria-selected={tab === 'status'} className={tab === 'status' ? 'active' : ''}>{text('進捗', 'Progress')[lang]}</button></div>
+        <div className="tabs panel-tabs"><button onClick={() => setTab('evidence')} aria-selected={tab === 'evidence'} className={tab === 'evidence' ? 'active' : ''}>{tr('results', lang)}</button><button onClick={() => setTab('fit')} aria-selected={tab === 'fit'} className={tab === 'fit' ? 'active' : ''}><Icon name="cube" size={15} />{tr('layout', lang)}</button><button data-testid="open-inquiries" onClick={() => openInquiry()} aria-selected={tab === 'inquiries'} className={tab === 'inquiries' ? 'active' : ''}>{tr('inquiryCalls', lang)} <span className="inquiry-count">{pending.length}</span></button>{showStatus && <button data-testid="open-status" onClick={() => setTab('status')} aria-selected={tab === 'status'} className={tab === 'status' ? 'active' : ''}>{text('進捗', 'Progress')[lang]}</button>}</div>
         {tab === 'status' ? <SiteStatus key={site?.id} result={result} items={items} records={records} lang={lang} decision={decision.label} unsaved={!isSaved || dirty} busy={loading || evaluationPending} onInquiry={openInquiry} onEvidence={() => setTab('evidence')} onSave={onSave} onBoard={onBoard} onRecord={onRecord} /> : tab === 'inquiries' ? inquiries(target) : tab === 'fit' ? <div id="brief-fit" tabIndex={-1}>{capacityNote(result, lang)}{layoutTools}{result.ocean ? <OceanFitDetails result={result} assumptions={assumptions} lang={lang} /> : <FitDetails result={result} assumptions={assumptions} lang={lang} />}</div> : <div className="evidence-groups">
           <BriefSection id="coverage" className="category-card evidence-summary" heading={tr('completeness',lang)+' · '+result.completeness+'%'}>
             {capacityNote(result, lang)}
