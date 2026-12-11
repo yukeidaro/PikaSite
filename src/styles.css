@@ -1408,3 +1408,51 @@ a.button, .feedback-link { text-decoration: none }
 .login-card button, .feedback-panel button { font-size: 13px; font-weight: 500 }
 .login-card form button, .login-card > button { margin: 0; min-height: 36px; font-size: 14px }
 .draft-mail input { padding: .45rem .7rem; box-shadow: var(--shadow-xs); background: var(--background) }
+
+/* Office check progress: result chips, next action, history and the cross-site board. */
+.outcome-chip { display: inline-block; border-radius: var(--radius-sm); padding: .15em .5em; margin-right: 4px; font-size: 12px; font-weight: 500; white-space: nowrap; background: #f1f5f9; color: #334155; }
+.outcome-chip.ok { background: #ecfdf5; color: #047857; }
+.outcome-chip.conditional { background: #fffbeb; color: #b45309; }
+.outcome-chip.ng { background: #fef2f2; color: #b91c1c; }
+.next-action { margin: 8px 0; padding: 8px 10px; border-radius: var(--radius-md); background: #f8fafc; border: 1px solid var(--border, #e2e8f0); }
+.next-action strong { margin-right: 6px; color: #475569; font-weight: 500; }
+.inquiry-history { margin: 8px 0; }
+.inquiry-history ol { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.inquiry-history li { font-size: 12px; color: #334155; overflow-wrap: anywhere; }
+.inquiry-history time { color: #475569; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.level-reply { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-md); }
+.level-reply legend { padding: 0 6px; font-size: 12px; font-weight: 500; color: #475569; }
+.progress-dialog .comparison-tools { flex-wrap: wrap; margin-bottom: 12px; }
+.progress-total { margin: 0; font-weight: 600; font-size: 14px; color: var(--foreground, #020617); flex: 1 1 320px; }
+.progress-site { margin: 16px 0; padding: 16px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-xl); background: #fff; }
+.progress-site > header { display: flex; align-items: center; gap: 16px; }
+.progress-site > header > div { flex: 1; min-width: 0; }
+.progress-site h3 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.progress-site h3 .tag { margin-left: 0; }
+.progress-site header small { color: #475569; font-size: 12px; }
+.progress-counts { margin: 0; font-size: 13px; color: #334155; white-space: nowrap; }
+.progress-bar { display: flex; height: 6px; margin: 12px 0; border-radius: 3px; overflow: hidden; background: #f1f5f9; }
+.progress-bar i { display: block; min-width: 2px; }
+.progress-bar .answered { background: #10b981; }
+.progress-bar .asked { background: #f59e0b; }
+.progress-bar .blocked { background: #94a3b8; }
+.progress-bar .not-asked { background: #e2e8f0; }
+.progress-stuck { margin: 0 0 10px; padding: 10px 12px 10px 28px; border-radius: var(--radius-md); background: #fef2f2; color: #7f1d1d; font-size: 13px; line-height: 1.7; }
+.progress-site details > summary { cursor: pointer; font-size: 13px; color: #334155; min-height: 32px; display: flex; align-items: center; }
+.progress-table { width: 100%; border-collapse: collapse; min-width: 720px; }
+.progress-table th, .progress-table td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; line-height: 1.5; }
+.progress-table thead th { background: #f8fafc; color: #475569; font-weight: 500; font-size: 12px; position: sticky; top: 0; }
+.progress-table tbody th { font-weight: 500; width: 34%; }
+.progress-table small { display: block; color: #475569; font-size: 12px; font-weight: 400; }
+.progress-table tr.stuck > th { box-shadow: inset 3px 0 0 #dc2626; }
+.progress-table td.overdue { color: #b91c1c; }
+.progress-table tr:last-child > * { border-bottom: 0; }
+.link-button { padding: 0; border: 0; background: none; color: var(--foreground, #020617); font: inherit; font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-button:hover { color: #334155; }
+.report-progress { margin: 12px 0; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: var(--radius-md); }
+.report-progress h3 { margin: 0; font-size: 14px; }
+.report-progress ul { margin: 8px 0 0; padding-left: 20px; }
+.reply-editor fieldset.level-reply label { display: grid; gap: 5px; margin: 9px 0; }
+/* Result chips can outnumber the room in a narrow panel: let them drop under the title instead of squeezing it. */
+.inquiry-card > summary { flex-wrap: wrap; }
+.inquiry-card > summary strong { flex: 1 1 180px; }

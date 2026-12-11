@@ -160,6 +160,7 @@ function isAssumptions(assumptions: unknown): assumptions is SavedSite['assumpti
     && assumptions.modules.some(m => isRecord(m) && m.id === assumptions.moduleId)
     && ['batteryKwh', 'fuelLitres', 'cutHeightM', 'fillHeightM'].every(key => assumptions[key] === undefined || finite(assumptions[key]) && assumptions[key] >= 0)
 }
+const isOutcome = (value: unknown) => value === 'ok' || value === 'conditional' || value === 'ng'
 function isInquiries(records: unknown): records is NonNullable<SavedSite['inquiries']> {
   return isRecord(records) && Object.values(records).every(record =>
       isRecord(record) && ['not-asked', 'asked', 'answered', 'blocked'].includes(String(record.status))
@@ -170,6 +171,12 @@ function isInquiries(records: unknown): records is NonNullable<SavedSite['inquir
       && ['lots','owners'].every(key => record[key] === undefined || typeof record[key] === 'string' && /^\d*$/.test(record[key]))
       && ['date', 'who', 'answer', 'gap', 'capacityKva', 'energizationDate', 'contributionYen'].every(key => typeof record[key] === 'string')
       && (record.comparison === undefined || isComparison(record.comparison))
+      && (record.outcome === undefined || isOutcome(record.outcome))
+      && ['nextAction', 'dueDate'].every(key => record[key] === undefined || typeof record[key] === 'string')
+      && (record.prefecture === undefined || isRecord(record.prefecture) && (record.prefecture.outcome === undefined || isOutcome(record.prefecture.outcome))
+        && ['date', 'who', 'note'].every(key => typeof (record.prefecture as Record<string, unknown>)[key] === 'string'))
+      && (record.history === undefined || Array.isArray(record.history) && record.history.every(event => isRecord(event)
+        && typeof event.at === 'string' && typeof event.text === 'string' && ['email', 'call', 'reply', 'status'].includes(String(event.kind))))
       && (record.agentCalls === undefined || Array.isArray(record.agentCalls) && record.agentCalls.every(isCallRecord)))
 }
 export function isSaved(value: unknown): value is SavedSite {

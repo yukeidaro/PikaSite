@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { area } from '@turf/turf'
+import { DEFAULTS } from '../config'
+import { text, type Evaluation, type InquiryRecord, type SavedSite, type Site } from '../types'
+import { rectangle } from './geometry'
+import { emptyRecord } from './inquiries'
+import { createTestFit } from './layout'
+import { addEvent, countProgress, eventLabel, isOverdue, itemProgress, overallOutcome, progressCsv, siteProgress, withHistory } from './officeProgress'
+import { generateInquiries } from './inquiries'
+
+const site = (id: string): Site => ({ id, name: text(id, id), location: text('千葉県印西市', 'Inzai, Chiba'), polygon: rectangle([140.12, 35.8], 600, 400) })
+function evaluation(polygon: Site['polygon']): Evaluation {
+  return {
+    fit: createTestFit(polygon, DEFAULTS), score: 80, verdict: 'pass', completeness: 80, hazardCompleteness: 100,
+    areaM2: area(polygon), evaluatedAt: '2026-12-05', knockouts: [], evidenceWarnings: [],
+    nearest66: null, nearest154: null, nearestSupply: null, nearestLine: null, nearestDc: null,
+    farmland: { state: 'unknown', areaM2: 0 }, earthworkLikely: false, categories: [],
+  } as unknown as Evaluation
+}
+const candidate = (id: string, inquiries: SavedSite['inquiries']): SavedSite => {
+  const parcel = site(id)
+  return { site: parcel, assumptions: DEFAULTS, evaluation: evaluation(parcel.polygon), savedAt: '2026-12-10T00:00:00.000Z', inquiries }
+}
+const answered = (patch: Partial<InquiryRecord> = {}): InquiryRecord => ({ ...emptyRecord(), status: 'answered', date: '2026-12-10', answer: '回答あり', comparison: 'new_info', ...patch })
+const TODAY = '2026-12-12'
+
+describe('office check progress', () => {
+  it('lets one refusal decide the topic even when the other office allows it', () => {
+    const record = answered({ outcome: 'ok', prefecture: { outcome: 'ng', date: '2026-12-11', who: '県 開発指導課', note: '区域外' } })
+    expect(overallOutcome('development', record)).toBe('ng')
+    expect(overallOutcome('development', answered({ outcome: 'conditional', prefecture: { outcome: 'ok', date: '', who: '', note: '' } }))).toBe('conditional')
+    // The utility has no prefectural counterpart, so a stray prefecture entry is ignored.
+    expect(overallOutcome('utility', record)).toBe('ok')
+  })
+  it('does not count a result until the reply is recorded, or after the boundary changed', () => {
+    expect(overallOutcome('planning', { ...emptyRecord(), status: 'asked', outcome: 'ng' })).toBeUndefined()
+    expect(overallOutcome('planning', answered({ outcome: 'ng', beforeBoundary: true }))).toBeUndefined()
+  })
+  it('treats a passed date as overdue only while something is still to be done', () => {
+    expect(isOverdue({ ...emptyRecord(), status: 'asked', dueDate: '2026-12-11' }, TODAY)).toBe(true)
+    expect(isOverdue({ ...emptyRecord(), status: 'asked', dueDate: TODAY }, TODAY)).toBe(false)
+    expect(isOverdue(answered({ dueDate: '2026-12-01' }), TODAY)).toBe(false)
+    expect(isOverdue(answered({ dueDate: '2026-12-01', nextAction: '事前協議の申込み' }), TODAY)).toBe(true)
+  })
+  it('logs status, result and call changes, and leaves an action the caller logged alone', () => {
+    const at = '2026-12-12T01:00:00.000Z'
+    const asked = withHistory(undefined, { ...emptyRecord(), status: 'asked' }, at)
+    expect(asked.history).toEqual([{ at, kind: 'status', text: 'asked' }])
+    const replied = withHistory(asked, { ...asked, ...answered({ outcome: 'ng' }), prefecture: { outcome: 'ok', date: '', who: '', note: '' } }, at)
+    expect(replied.history?.map(event => event.text)).toEqual(['asked', 'answered', 'office:ng', 'prefecture:ok'])
+    expect(withHistory(replied, { ...replied, who: '都市計画課' }, at)).toEqual({ ...replied, who: '都市計画課' })
+    const mailed = addEvent({ ...emptyRecord(), status: 'asked' }, 'email', 'office@example.invalid', at)
+    expect(withHistory(undefined, mailed, at).history).toHaveLength(1)
+    expect(eventLabel(mailed.history![0], 'ja')).toBe('メールを送信 · office@example.invalid')
+    expect(eventLabel(replied.history![3], 'ja')).toBe('県の結果：可')
+  })
+  it('puts the site with a refusal first and lists what is stuck', () => {
+    const clear = candidate('clear', { planning: answered({ outcome: 'ok' }) })
+    const refused = candidate('refused', {
+      development: answered({ outcome: 'ok', prefecture: { outcome: 'ng', date: '2026-12-11', who: '', note: '' } }),
+      utility: { ...emptyRecord(), status: 'asked', date: '2026-12-01', dueDate: '2026-12-08', nextAction: '回答を催促' },
+    })
+    const rows = siteProgress([clear, refused], TODAY)
+    expect(rows.map(row => row.candidate.site.id)).toEqual(['refused', 'clear'])
+    expect(rows[0].counts).toMatchObject({ ng: 1, overdue: 1, asked: 1, answered: 1 })
+    expect(rows[0].stuck.map(entry => entry.item.id).sort()).toEqual(['development', 'utility'])
+    expect(rows[1].counts).toMatchObject({ ok: 1, ng: 0, overdue: 0 })
+    expect(rows[1].counts.total).toBe(rows[1].counts.answered + rows[1].counts.asked + rows[1].counts.blocked + rows[1].counts.notAsked)
+    const csv = progressCsv(rows, 'ja')
+    expect(csv).toContain('回答を催促')
+    expect(csv).toContain('期日超過（2026-12-08）')
+  })
+  it('counts every generated check once', () => {
+    const entry = candidate('one', {})
+    const items = itemProgress(generateInquiries(entry.site, entry.evaluation, entry.assumptions), entry.inquiries, TODAY)
+    expect(countProgress(items)).toMatchObject({ total: items.length, notAsked: items.length, answered: 0 })
+  })
+})

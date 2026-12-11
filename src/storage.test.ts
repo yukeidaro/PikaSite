@@ -53,6 +53,17 @@ describe('external service preference', () => {
   })
 })
 describe('persisted shortlist boundary', () => {
+  it('keeps an office result, next action, due date, prefecture reply and history, and rejects an unknown result', () => {
+    const saved = valid()
+    const record = { ...emptyRecord(), status: 'answered' as const, date: '2026-12-10', answer: 'Synthetic test reply', outcome: 'conditional' as const, nextAction: 'Submit drawings', dueDate: '2026-12-20',
+      prefecture: { outcome: 'ng' as const, date: '2026-12-11', who: 'Prefecture desk', note: '' }, history: [{ at: '2026-12-12T01:00:00.000Z', kind: 'email' as const, text: 'office@example.invalid' }] }
+    saved.inquiries = { planning: record }
+    expect(isSaved(JSON.parse(JSON.stringify(saved)))).toBe(true)
+    saved.inquiries = { planning: { ...record, outcome: 'maybe' as never } }
+    expect(isSaved(JSON.parse(JSON.stringify(saved)))).toBe(false)
+    saved.inquiries = { planning: { ...record, history: [{ at: '2026-12-12', kind: 'fax' as never, text: '' }] } }
+    expect(isSaved(JSON.parse(JSON.stringify(saved)))).toBe(false)
+  })
   it('persists inquiry roles, gaps and utility replies for the municipality knowledge log', () => {
     const saved = valid()
     saved.site.municipality = text('テスト自治体', 'Test municipality')

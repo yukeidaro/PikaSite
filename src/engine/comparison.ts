@@ -9,6 +9,7 @@ import { inquiryIds, inquiryProgress } from './inquiryState'
 import { lotText } from './lots'
 import { capacityNote, projectDecision, targetMiss } from './project'
 import { spreadsheet } from './deliverable'
+import { isOverdue, overallOutcome } from './officeProgress'
 
 type Cell = {label:string; value:string; notes?:string[]; details?:string[]; className?:string}
 
@@ -21,11 +22,14 @@ export function comparisonCells(s:SavedSite,lang:Lang,showUtility:boolean):Cell[
   const module = a.modules.find(m=>m.id === a.moduleId)
   const scenario = a.facilityType === 'container' ? `${e.fit.moduleCount ?? 0} × ${module?.itKw ?? '—'} kW` : `${a.floors}F · ${a.rackKw} kW/rack`
   const cell = (label:string,value:string,extras?:Partial<Cell>):Cell => ({label,value,...extras})
+  const ids = inquiryIds(e,a), today = jstDate(new Date().toISOString())
+  const refused = ids.filter(id=>overallOutcome(id,s.inquiries?.[id]) === 'ng').length
+  const overdue = ids.filter(id=>isOverdue(s.inquiries?.[id],today)).length
   return [
     cell(t('希望の規模が入るか','Fits target'),target),
     cell(priorityLabel[lang],PRIORITIES[a.scoringPriority ?? 'standard'][lang]),
     cell(lotsLabel[lang],lotText(e.siteLots)[lang]),
-    cell(t('照会進捗','Inquiry progress'),inquiryProgress(inquiryIds(e,a).map(id=>({id})),s.inquiries,lang)),
+    cell(t('照会進捗','Inquiry progress'),inquiryProgress(ids.map(id=>({id})),s.inquiries,lang),{notes:[refused && t(`不可 ${refused}件`,`Not allowed ${refused}`),overdue && t(`期日超過 ${overdue}件`,`Overdue ${overdue}`)].filter((note):note is string=>!!note)}),
     cell(t('施設タイプ','Facility type'),FACILITY_LABELS[a.facilityType][lang]+(e.fit.moduleCount !== undefined ? ' · '+e.fit.moduleCount : '')),
     ...(showUtility ? [cell(t('電力会社回答：容量/受電時期/負担金','Utility reply: capacity / energization / charge'),hasRecordedUtilityValues(reply) && reply
       ? [reply.beforeBoundary && BEFORE_BOUNDARY[lang],(reply.capacityKva || '—')+' kVA',reply.energizationDate || '—',(reply.contributionYen || '—')+' JPY'].filter(Boolean).join(' / ') : '')] : []),

@@ -1,3 +1,4 @@
+import { addEvent } from '../engine/officeProgress'
 import { useMemo, useRef, useState } from 'react'
 import { projectRead, projectWrite } from '../backend/cloudStore'
 import type { SurveyRow } from '../engine/deliverable'
@@ -98,7 +99,7 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
         setResults(r => ({ ...r, [mail.id]: { ...draft, messageId: done.messageId, sent: true } }))
         const record = records[mail.id] ?? emptyRecord()
         const answered = record.status === 'answered'
-        onRecord?.(mail.id, { ...record, status: answered ? 'answered' : 'asked', date: answered ? record.date : jstDate(new Date().toISOString()), sentRecipient: mail.to, appliesTo: mail.rows.map(r => r.no) })
+        onRecord?.(mail.id, addEvent({ ...record, status: answered ? 'answered' : 'asked', date: answered ? record.date : jstDate(new Date().toISOString()), sentRecipient: mail.to, appliesTo: mail.rows.map(r => r.no) }, 'email', mail.to, new Date().toISOString()))
       } catch (error) {
         setResults(r => ({ ...r, [mail.id]: { ...r[mail.id], error: explain(error) } }))
         if (error instanceof GoogleMailError && error.kind === 'expired') { setSession(null); break }

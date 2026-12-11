@@ -30,6 +30,7 @@ import { coordinates, jstDate, planSummary } from '../format'
 import { emptyRecord, generateInquiries, inquiryProgress, INQUIRY_UI, STATUS_LABELS } from '../engine/inquiries'
 import { OfficeContact, RegulatorySources, SiteRuleChecks } from './InquirySources'
 import { InquiryAnswerEvidence } from './InquiryAnswerEvidence'
+import { addEvent, countProgress, itemProgress, officeOutcome, OUTCOME_LABELS, prefectureOutcome, progressSummary, PROGRESS_TITLE, stuckReason } from '../engine/officeProgress'
 import { BEFORE_BOUNDARY, hasRecordedAnswer, hasRecordedUtilityValues, PUBLIC_PREDICTIONS } from '../engine/inquiryAnswers'
 
 function subscribeDraft(refresh: () => void) {
@@ -61,6 +62,12 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
   }
   const plan = planSummary(assumptions.phasing)
   const items = generateInquiries(site, result, assumptions, municipal)
+  const progress = itemProgress(items, inquiries, jstDate(new Date().toISOString()))
+  const outcomeText = (id: string, record?: InquiryRecords[string]) => {
+    const office = officeOutcome(record), prefecture = prefectureOutcome(id, record)
+    return [office && ` · ${lang === 'ja' ? '結果' : 'Result'}: ${OUTCOME_LABELS[office][lang]}`,
+      prefecture && ` · ${lang === 'ja' ? '県の結果' : 'Prefecture result'}: ${OUTCOME_LABELS[prefecture][lang]}${record?.prefecture?.note ? `（${record.prefecture.note}）` : ''}`].filter(Boolean).join('')
+  }
   useEffect(() => {
     if (!lookup || !external) return
     const controller = new AbortController()
@@ -146,6 +153,10 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
         <label className="no-print"><input type="checkbox" checked={printInquiries} onChange={event => setPrintInquiries(event.target.checked)} />{lang === 'ja' ? '照会・法規制出典の別紙も印刷（ページ追加）' : 'Print inquiry / regulatory source appendix (adds pages)'}</label>
         <h2>{INQUIRY_UI.title[lang]} · {inquiryProgress(items, inquiries, lang)}</h2><p>{INQUIRY_UI.mock[lang]}</p><p>{INQUIRY_UI.power[lang]}</p>
         {!municipal && <p>{INQUIRY_UI.generic[lang]}</p>}
+        <div className="report-progress" data-testid="report-progress">
+          <h3>{PROGRESS_TITLE[lang]} · {progressSummary(countProgress(progress), lang)}</h3>
+          {progress.some(entry => entry.stuck) && <ul>{progress.filter(entry => entry.stuck).map(entry => <li key={entry.item.id}><strong>{entry.item.topic[lang]}</strong> · {entry.item.office[lang]} — {stuckReason(entry, lang)}</li>)}</ul>}
+        </div>
         <p>{lang === 'ja' ? '離隔は仮定 — 消防協議で確認' : 'Separation assumptions — confirm with fire HQ'}: {lang === 'ja' ? '蓄電池' : 'Battery'} {assumptions.batteryBuildingM}/{assumptions.batteryBoundaryM}m · {lang === 'ja' ? '燃料' : 'Fuel'} {assumptions.fuelBuildingM}/{assumptions.fuelBoundaryM}m ({lang === 'ja' ? '建物/境界' : 'building/boundary'})</p>
         {items.map(item => {
           const record = inquiries[item.id]
@@ -154,7 +165,8 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
             {item.official && <OfficeContact office={item.official} lang={lang} />}
             <p><strong>{PUBLIC_PREDICTIONS[lang]}</strong> · {item.why[lang]}</p>
             <SiteRuleChecks item={item} lang={lang} expanded={printInquiries} />
-            <p>{STATUS_LABELS[record?.status ?? 'not-asked'][lang]} · {record?.date || '—'} · {record?.who || '—'}</p>
+            <p>{STATUS_LABELS[record?.status ?? 'not-asked'][lang]} · {record?.date || '—'} · {record?.who || '—'}{outcomeText(item.id, record)}</p>
+            {(record?.nextAction || record?.dueDate) && <p>{lang === 'ja' ? '次にやること' : 'Next action'}: {record.nextAction || '—'}{record.dueDate && ` · ${lang === 'ja' ? '期日' : 'Due'} ${record.dueDate}`}</p>}
             <InquiryAnswerEvidence record={record} lang={lang} report />
             {hasRecordedAnswer(record) && <><p>{record?.answer || '—'}</p>{record?.gap && <p>{record.gap}</p>}</>}
           </section>
@@ -167,6 +179,6 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
       <details className="draft-input-editor"><summary>{tr('draftInputs', lang)}</summary><div className="consultation-inputs"><label>{tr('supplyDate', lang)}<input type="date" value={assumptions.supplyDate} onChange={event => onChange({ ...assumptions, supplyDate: event.target.value })} /></label><label>{tr('phasing', lang)}<textarea rows={2} placeholder={tr('phasingPlaceholder', lang)} value={assumptions.phasing} onChange={event => onChange({ ...assumptions, phasing: event.target.value })} /></label></div></details>
       <p className={`small ${addressState === 'error' ? 'error-text' : 'muted'}`} role="status">{addressState === 'loading' ? tr('reverseLoading', lang) : addressState === 'error' ? tr('reverseError', lang) : addressState === 'ok' ? address : tr('locationUnverified', lang)}</p><button className="button secondary small-button" disabled={!external || addressState === 'loading'} onClick={() => { setAddress(null); setAddressState('loading'); setLookup(value => value + 1) }}>{tr('lookupLocation', lang)}</button>{!external && <p className="small">{tr('bundledOnly', lang)}</p>}<DraftEditor lang={lang} draft={draft} generated={generated} edited={edited} facts={facts} save={saveDraft} />
       <DraftMail key={site.id + lang} site={site} lang={lang} item={items.find(item => item.id === 'utility')} draft={draft} record={recipient =>
-        updateInquiry('utility',{...(inquiries.utility ?? emptyRecord()),status:'asked',date:jstDate(new Date().toISOString()),sentRecipient:recipient})} /></div>}
+        updateInquiry('utility',addEvent({...(inquiries.utility ?? emptyRecord()),status:'asked',date:jstDate(new Date().toISOString()),sentRecipient:recipient},'email',recipient,new Date().toISOString()))} /></div>}
   </Modal>
 }
