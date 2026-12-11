@@ -109,7 +109,7 @@ export default function Gate({children, required}: {children: ReactNode; require
       }}><label>{t('メールアドレス','Email address')}<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
         <button className="button primary" disabled={busy}>{t('ログイン用リンクを送る','Send login link')}</button></form>}
     {!required && <button onClick={()=>showLogin(false)}>{t('デモに戻る','Return to demo')}</button>}
-    <small>{t('この端末にだけ保存','Saved on this device only')}</small>
+    <small>{required ? t('招待制です。招待されたメールアドレスでログインしてください。','Access is by invitation. Sign in with the email address that was invited.') : t('この端末にだけ保存','Saved on this device only')}</small>
     {error && failure}
   </section><Feedback page="login" lang={lang} /></main>
 }
