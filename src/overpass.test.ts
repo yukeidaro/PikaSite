@@ -73,6 +73,10 @@ describe('fetching with fallback and retry', () => {
     const retries: number[] = []
     await expect(fetchOverpass('q', 'k', { ...fast, endpoints: [A, B], onRetry: r => retries.push(r) })).rejects.toThrow(/banned[\s\S]*\(database unavailable\)/)
     expect(retries).toEqual([])
+    // The user's own retry later asks every server again.
+    calls = []
+    await expect(fetchOverpass('q', 'k', { ...fast, endpoints: [A, B] })).rejects.toThrow()
+    expect(calls).toEqual([A, B])
   })
   it('uses the copy shipped with the site without contacting any public server', async () => {
     const key = overpassKey(139.7486, 35.6561)

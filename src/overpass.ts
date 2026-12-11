@@ -188,6 +188,8 @@ export async function fetchOverpass(query: string, key: string, options: Overpas
     const site = await readSite(key, options.siteCache, options.signal)
     if (site) return { ...site, from: 'site-cache' }
   }
+  // When every server was set aside, a new request (the user's 再試行) gives them all another chance.
+  if ((options.endpoints ?? OVERPASS_ENDPOINTS).every(isSkipped)) skipped.clear()
   const errors: string[] = []
   const backoff = options.backoffMs ?? overpassTiming.backoffMs
   for (let attempt = 0; attempt <= backoff.length; attempt++) {
