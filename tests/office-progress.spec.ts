@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './account'
 import { sites } from './drawer'
 
 test.beforeEach(async ({ page }) => {
   // Never depend on or create sessions against the deployed voice provider.
   await page.route('https://pikasite-voice.fly.dev/**', route => route.fulfill({ json: { ok: false }, headers: { 'Access-Control-Allow-Origin': '*' } }))
+  // Progress belongs to an account.
+  await signIn(page)
   await page.addInitScript(() => {
     localStorage.setItem('sitecheck:external-services:v1', 'false')
     localStorage.setItem('sitecheck:language:v1', 'en')
@@ -62,9 +65,9 @@ test('an office result, next action and due date show on the card, the cross-sit
   await expect(board).toBeHidden()
   await expect(planning).toBeInViewport()
 
-  // The Progress tab gives this site's whole picture, and each line opens into what was recorded.
-  await page.getByTestId('open-status').click()
-  const status = page.getByTestId('site-status')
+  // Progress in the header gives this site's whole picture, and each line opens into what was recorded.
+  await page.getByTestId('open-progress-nav').click()
+  const status = board.getByTestId('site-status')
   await expect(status.getByTestId('status-tiles')).toContainText('Answered1/')
   await expect(status.getByTestId('status-tiles').locator('.alert')).toContainText('Refused1')
   const todo = status.getByTestId('status-todo')
@@ -83,7 +86,7 @@ test('an office result, next action and due date show on the card, the cross-sit
   await status.getByTestId('status-screening').locator('summary').click()
   await status.getByRole('button', { name: 'See the evidence' }).click()
   await expect(status).toBeHidden()
-  await page.getByTestId('open-status').click()
+  await page.getByTestId('open-progress-nav').click()
   await status.getByTestId('status-all').locator('> summary').click()
   await status.getByTestId('status-all').getByTestId('status-row-planning').locator('summary').click()
   await status.getByTestId('status-all').getByRole('button', { name: 'Open this office to record' }).click()

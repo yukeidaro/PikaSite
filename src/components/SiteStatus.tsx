@@ -14,7 +14,7 @@ import { Icon } from './ui'
 type Props = {
   result: Evaluation; items: Inquiry[]; records: InquiryRecords; lang: Lang; decision: string
   unsaved: boolean; busy: boolean
-  onInquiry: (id?: string) => void; onEvidence: () => void; onSave?: () => void; onBoard?: () => void
+  onInquiry: (id?: string) => void; onEvidence: () => void; onSave?: () => void
   onRecord?: (id: string, record: InquiryRecord) => boolean
 }
 
@@ -59,7 +59,7 @@ function Row({ entry, lang, title, note, onInquiry, alert }: { entry: ProgressIt
 }
 
 /** The "Progress" tab: the whole picture for this site first, with each line opening into what was recorded. */
-export function SiteStatus({ result, items, records, lang, decision, unsaved, busy, onInquiry, onEvidence, onSave, onBoard, onRecord }: Props) {
+export function SiteStatus({ result, items, records, lang, decision, unsaved, busy, onInquiry, onEvidence, onSave, onRecord }: Props) {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const session = useGoogleSession()
   const [checking, setChecking] = useState(false)
@@ -191,6 +191,5 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
 
     {status.recent.length > 0 && <><h3>{t('最近の動き', 'Recent activity')}</h3>
       <ol className="status-recent" data-testid="status-recent">{status.recent.map(({ item, event }, index) => <li key={index}><time dateTime={event.at}>{jstDate(event.at)}</time><span>{item.topic[lang]} — {eventLabel(event, lang)}</span></li>)}</ol></>}
-    {onBoard && <button className="button secondary small-button" onClick={onBoard}>{t('全候補地の進捗を見る', 'Progress across all sites')}</button>}
   </section>
 }

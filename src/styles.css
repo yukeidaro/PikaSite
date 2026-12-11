@@ -1514,3 +1514,8 @@ a.button, .feedback-link { text-decoration: none }
 .status-stages details > summary::after { margin-left: auto; }
 .status-all > summary::after { margin-left: 10px; }
 @media (prefers-reduced-motion: reduce) { .site-status summary::after { transition: none; } }
+
+/* Login notice for progress tracking */
+.login-required-dialog { max-width: 560px }
+.login-required-dialog p { margin: 0 0 12px; line-height: 1.7 }
+.login-required-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px }

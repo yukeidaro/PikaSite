@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './account'
 import { sites } from './drawer'
 
 // Needs a build made with VITE_GOOGLE_CLIENT_ID set (any value): Google and Gmail are replaced by local stand-ins here,
@@ -11,6 +12,8 @@ const OFFICE = 'office@example.invalid'
 test('an office email is sent from the card after a confirm step, and a reply found later becomes a next action', async ({ page }) => {
   const calls: string[] = []
   let replied = false
+  // Progress belongs to an account.
+  await signIn(page)
   await page.route('https://pikasite-voice.fly.dev/**', route => route.fulfill({ json: { ok: false }, headers: { 'Access-Control-Allow-Origin': '*' } }))
   await page.route('https://gmail.googleapis.com/**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname.replace('/gmail/v1/users/me', '')
@@ -74,8 +77,8 @@ test('an office email is sent from the card after a confirm step, and a reply fo
   await planning.getByTestId('history-planning').locator('summary').click()
   await expect(planning.getByTestId('history-planning')).toContainText(`Email sent · ${OFFICE}`)
 
-  // Progress tab: the email is tracked; checking asks for the read permission only now.
-  await page.getByTestId('open-status').click()
+  // Progress: the email is tracked; checking asks for the read permission only now.
+  await page.getByTestId('open-progress-nav').click()
   const status = page.getByTestId('site-status')
   await expect(status.getByTestId('status-waiting').getByTestId('status-row-planning')).toBeVisible()
   const ai = status.getByTestId('status-ai')
