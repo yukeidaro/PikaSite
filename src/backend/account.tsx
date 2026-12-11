@@ -17,7 +17,7 @@ export function AccountHeader({lang}: {lang: Lang}) {
     const result=await monthlyUsage(account.id)
     setCounts(result.ok ? result.value : null)
   }}><summary aria-label={text('アカウント','Account')[lang]}>{account.email.slice(0,1).toUpperCase()}</summary>
-    <section><strong>{account.email}</strong><small>{planLabel(account.plan,lang)}</small>
+    <section><strong>{account.email}</strong>{account.plan && <small>{planLabel(account.plan,lang)}</small>}
     <b>{text('今月の利用回数','Usage this month')[lang]}</b>
     {counts ? <dl>{kinds.map((k,i)=><div key={k.en}><dt>{k[lang]}</dt><dd>{counts[i]}</dd></div>)}</dl> : <small>{(counts===null ? text('取得できませんでした','Usage unavailable') : text('読み込み中…','Loading…'))[lang]}</small>}
     <small role="status">{status[lang]}</small><button onClick={account.logout}>{text('ログアウト','Sign out')[lang]}</button></section></details>

@@ -62,7 +62,7 @@ export default function Gate({children, required}: {children: ReactNode; require
       if (!current || id !== generation) return
       if (!plan.ok) return dispatch({type: 'error'})
       setUserId(session.value.user.id)
-      dispatch({type: 'signedIn', email: session.value.user.email || '', plan: required ? plan.value : plan.value ?? ''})
+      dispatch({type: 'signedIn', email: session.value.user.email || '', plan: plan.value ?? ''})
     }
     void check()
     const observer = observeSession(session => {
@@ -109,7 +109,7 @@ export default function Gate({children, required}: {children: ReactNode; require
       }}><label>{t('メールアドレス','Email address')}<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
         <button className="button primary" disabled={busy}>{t('ログイン用リンクを送る','Send login link')}</button></form>}
     {!required && <button onClick={()=>showLogin(false)}>{t('デモに戻る','Return to demo')}</button>}
-    <small>{required ? t('招待制です。招待されたメールアドレスでログインしてください。','Access is by invitation. Sign in with the email address that was invited.') : t('この端末にだけ保存','Saved on this device only')}</small>
+    <small>{required ? t('はじめての方も、メールアドレスを入れるとログイン用リンクが届き、そのまま登録されます。メールアドレスは、ログインとアカウントごとの利用状況の記録に使います。','New here? Enter your email address: the login link also registers you. Your address is used for signing in and for recording usage per account.') : t('この端末にだけ保存','Saved on this device only')}</small>
     {error && failure}
   </section><Feedback page="login" lang={lang} /></main>
 }

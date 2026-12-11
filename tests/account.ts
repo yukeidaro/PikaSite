@@ -12,8 +12,9 @@ const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('bas
 /**
  * Stand in for a signed-in account: a stored session plus canned backend replies.
  * No request reaches the real backend. A build without a backend has no login, so there is nothing to do.
+ * plan: null stands for someone who signed up on their own and has no row in the plan table.
  */
-export async function signIn(page: Page) {
+export async function signIn(page: Page, { plan = 'unlimited' as string | null } = {}) {
   const url = backendUrl()
   if (!url) return
   const { hostname, origin } = new URL(url)
@@ -21,7 +22,7 @@ export async function signIn(page: Page) {
     const request = route.request()
     const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': '*' }
     const path = new URL(request.url()).pathname
-    if (path.endsWith('/pikasite_allowed_emails')) return route.fulfill({ json: [{ plan: 'unlimited' }], headers })
+    if (path.endsWith('/pikasite_allowed_emails')) return route.fulfill({ json: plan === null ? [] : [{ plan }], headers })
     if (path.endsWith('/pikasite_projects')) {
       if (request.method() === 'GET') return route.fulfill({ json: [], headers })
       return route.fulfill({ status: request.method() === 'POST' ? 201 : 200, json: [{ key: request.postDataJSON()?.key }], headers })
