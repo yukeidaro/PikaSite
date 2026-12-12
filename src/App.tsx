@@ -1,6 +1,6 @@
 import { loadOverlaySelection, officialLayers, overlayGroups, type OverlayId } from './officialLayers'
 import { Feedback, FeedbackView } from './backend/launcher'
-import { backendConfigured, recordUsage } from './backend/client'
+import { backendConfigured, recordEvent, recordUsage } from './backend/client'
 import { cloudAccount } from './backend/cloudStore'
 import { Account, AccountHeader } from './backend/account'
 import { useLotEvaluation } from './components/useLotEvaluation'
@@ -152,6 +152,13 @@ export default function App() {
   const frontageRequest = useRef<AbortController | null>(null)
   const [roadLoading,setRoadLoading] = useState(false)
   const [sheetView,setSheetView] = useState<import('./components/SurveyDeliverable').SurveyTab>('results')
+  // The screen a signed-in person is looking at: a dialog if one is open, else the AI home, the map or a site.
+  const screen = modal === 'survey' ? 'survey:' + sheetView : modal ?? (agent ? 'agent' : view === 'site' ? 'site' : 'map')
+  const accountId = account?.id
+  useEffect(() => {
+    if (accountId) recordEvent('screen', lang, screen)
+  // A language switch is not a new screen.
+  }, [screen, accountId])
   const [frontage, setFrontage] = useState<import('./engine/frontage').Frontage>()
   const [reportInquiry, setReportInquiry] = useState<{id: string} | null>(null)
   const [query, setQuery] = useState('')

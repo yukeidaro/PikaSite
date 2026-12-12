@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState, useLayoutEffect, type ReactNod
 import { text, type Lang } from '../types'
 import { startCloud, type SaveState } from './cloudStore'
 import { Account } from './account'
-import { getSession, isAllowed, observeSession, openLoginLink, signInWithEmail, signOut } from './client'
+import { getSession, isAllowed, observeSession, openLoginLink, recordEvent, signInWithEmail, signOut } from './client'
 import { gateReducer } from './model'
 import { Feedback } from './launcher'
 
@@ -10,9 +10,16 @@ import { Feedback } from './launcher'
 // Anything else that opens the link (a mail scanner, another device) must press the button, and so cannot use it up unseen.
 const REQUESTED = 'pikasite:login-requested:v1'
 
-function SignedIn({id,email,plan,logout,children}:{id:string;email:string;plan:string;logout:()=>void;children:ReactNode}) {
+const opened = new Set<string>()
+function SignedIn({id,email,plan,lang,logout,children}:{id:string;email:string;plan:string;lang:Lang;logout:()=>void;children:ReactNode}) {
   const [save,setSave]=useState<SaveState>('saving')
   const [ready,setReady]=useState(false)
+  useEffect(()=>{
+    if (opened.has(id)) return
+    opened.add(id)
+    recordEvent('app_open',lang)
+  // Once per account per page load; a later language switch is not a new visit.
+  },[id])
   useLayoutEffect(()=>{
     const stop=startCloud(id,setSave,key=>window.dispatchEvent(new CustomEvent('pika:projects',{detail:key})))
     setReady(true)
@@ -53,13 +60,14 @@ export default function Gate({children, required}: {children: ReactNode; require
   const [refresh, retry] = useReducer(n => n + 1, 0)
   const [link, setLink] = useState(() => new URLSearchParams(location.search).get('login') ?? '')
   const [linkFailed, setLinkFailed] = useState(false)
-  const opened = useRef(false)
+  const linkSeen = useRef(false)
+  const viewed = useRef(false)
   async function openLink() {
     setBusy(true); setError(false)
     const result = await openLoginLink(link)
     try { localStorage.removeItem(REQUESTED) } catch { /* storage unavailable */ }
     setBusy(false); setLink(''); setLinkFailed(!result.ok)
-    if (result.ok) retry()
+    if (result.ok) { recordEvent('login_done', lang); retry() }
   }
   useEffect(() => {
     if (!link) return
@@ -68,8 +76,15 @@ export default function Gate({children, required}: {children: ReactNode; require
     history.replaceState(history.state, '', url)
   }, [link])
   useEffect(() => {
-    if (!link || state.status !== 'signedOut' || opened.current) return
-    opened.current = true
+    if (state.status !== 'signedOut' || viewed.current || !(required || login || link)) return
+    viewed.current = true
+    recordEvent('login_view', lang)
+  // Once per page load, when the login card is first shown to someone signed out.
+  }, [state.status, required, login, link])
+  useEffect(() => {
+    if (!link || state.status !== 'signedOut' || linkSeen.current) return
+    linkSeen.current = true
+    recordEvent('login_link', lang)
     let asked = 0
     try { asked = Number(localStorage.getItem(REQUESTED)) } catch { /* storage unavailable */ }
     if (Date.now() - asked < 3600_000) void openLink()
@@ -114,7 +129,7 @@ export default function Gate({children, required}: {children: ReactNode; require
     if (result.ok) dispatch({type: 'signedOut'})
   }
   const failure = <p role="alert">{t('通信できません。もう一度お試しください。', 'Connection failed. Please try again.')}</p>
-  if (state.status === 'allowed') return <SignedIn key={userId} id={userId} email={state.email} plan={state.plan} logout={logout}>{children}{error && failure}</SignedIn>
+  if (state.status === 'allowed') return <SignedIn key={userId} id={userId} email={state.email} plan={state.plan} lang={lang} logout={logout}>{children}{error && failure}</SignedIn>
   if (!required && !login && !link) return <LocalWorkspace>{children}{error && failure}</LocalWorkspace>
   async function sendLink() {
     if (busy || remaining) return
@@ -123,6 +138,7 @@ export default function Gate({children, required}: {children: ReactNode; require
     setBusy(false)
     if (result.ok) {
       setRemaining(60); setLinkFailed(false); dispatch({type:'linkSent'})
+      recordEvent('login_request', lang)
       try { localStorage.setItem(REQUESTED, String(Date.now())) } catch { /* storage unavailable */ }
     }
     else setError(true)
@@ -141,7 +157,7 @@ export default function Gate({children, required}: {children: ReactNode; require
       }}><label>{t('メールアドレス','Email address')}<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
         <button className="button primary" disabled={busy}>{t('ログイン用リンクを送る','Send login link')}</button></form></>}
     {!required && <button onClick={()=>showLogin(false)}>{t('デモに戻る','Return to demo')}</button>}
-    <small>{required ? t('はじめての方も、メールアドレスを入れるとログイン用リンクが届き、そのまま登録されます。メールアドレスは、ログインとアカウントごとの利用状況の記録に使います。','New here? Enter your email address: the login link also registers you. Your address is used for signing in and for recording usage per account.') : t('この端末にだけ保存','Saved on this device only')}</small>
+    <small>{required ? <>{t('はじめての方も、メールアドレスを入れるとログイン用リンクが届き、そのまま登録されます。','New here? Enter your email address: the login link also registers you.')}<span data-testid="login-notice">{t('メールアドレスは、ログインと、アカウントごとの利用状況（開いた画面や操作）の記録に使います。この画面を開いた回数も、個人を特定しない形で記録します。PikaSite についてのご案内をメールでお送りすることがあります。不要な場合は hello@jinai.md までご連絡ください。','Your address is used for signing in and for recording usage per account (screens opened and actions taken). Visits to this screen are also counted without identifying you. We may email you about PikaSite; to stop these emails, write to hello@jinai.md.')}</span></> : t('この端末にだけ保存','Saved on this device only')}</small>
     {error && failure}
   </section><Feedback page="login" lang={lang} /></main>
 }

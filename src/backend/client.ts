@@ -64,7 +64,40 @@ export async function recordUsage(kind: UsageKind, siteId?: string, action?:obje
   try { await logUsage(kind, siteId ? await hashSiteRef(siteId) : null, null) } catch { /* Telemetry is best effort. */ }
 }
 
-export const usageKinds = ['evaluate','import','deliverable_open','report_open','export','inquiry_copy'] as const
+type EventKind = 'login_view' | 'login_request' | 'login_link' | 'login_done' | 'app_open' | 'screen'
+const VISITOR = 'pikasite:visitor:v1'
+let visitor = ''
+function visitorId() {
+  if (visitor) return visitor
+  try { visitor = localStorage.getItem(VISITOR) ?? '' } catch { /* storage unavailable */ }
+  if (!/^[0-9a-f-]{36}$/.test(visitor)) {
+    visitor = crypto.randomUUID()
+    try { localStorage.setItem(VISITOR, visitor) } catch { /* storage unavailable */ }
+  }
+  return visitor
+}
+// Where this visit came from, read once: the linking site's host and a utm_source label, never a full address.
+let arrival: {referrer: string | null; source: string | null} | undefined
+function arrivedFrom() {
+  if (arrival) return arrival
+  let referrer: string | null = null
+  try { const host = new URL(document.referrer).host; if (host && host !== location.host) referrer = host.slice(0, 100) } catch { /* no referrer */ }
+  return arrival = {referrer, source: new URLSearchParams(location.search).get('utm_source')?.slice(0, 60) || null}
+}
+/**
+ * Note one step of a visit: a login step or a screen opened. Best effort, and never any site data.
+ * A browser driven by automation is not a visitor, so it records nothing.
+ */
+export function recordEvent(kind: EventKind, lang: string, screen?: string) {
+  if (navigator.webdriver) return
+  // Read at the first step noted, before anything later changes the address.
+  const from = arrivedFrom()
+  void withClient(async client => {
+    await client.from('pikasite_events').insert({kind, screen: screen ?? null, visitor: visitorId(), lang: lang === 'en' ? 'en' : 'ja', app_version: __APP_VERSION__, ...from})
+  })
+}
+
+export const usageKinds =['evaluate','import','deliverable_open','report_open','export','inquiry_copy'] as const
 export function monthlyUsage(user: string) {
   return withClient(async client => {
     const {session}=await unwrap<{session:Session|null}>(client.auth.getSession())

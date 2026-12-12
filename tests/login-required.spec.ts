@@ -85,3 +85,55 @@ test('asking for a login email is remembered in this browser', async ({ page }) 
   await expect(page.locator('.login-card')).toContainText('Check your email.')
   expect(Number(await page.evaluate(() => localStorage.getItem('pikasite:login-requested:v1')))).toBeGreaterThan(Date.now() - 60_000)
 })
+
+// What the app notes about a visit. A browser driven by automation notes nothing, so these tests present as an ordinary one.
+const notedSteps = async (page: import('@playwright/test').Page) => {
+  const seen: Record<string, unknown>[] = []
+  page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/pikasite_events')) seen.push(request.postDataJSON()) })
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }))
+  return seen
+}
+const steps = (seen: Record<string, unknown>[]) => seen.map(row => row.kind === 'screen' ? `screen ${row.screen}` : row.kind)
+
+test('the login screen says what is recorded and that emails may follow', async ({ page }) => {
+  await page.goto('/')
+  const notice = page.getByTestId('login-notice')
+  await expect(notice).toContainText('screens opened and actions taken')
+  await expect(notice).toContainText('We may email you about PikaSite')
+  await expect(notice).toContainText('hello@jinai.md')
+})
+
+test('seeing the login screen and asking for the email are noted, without the address', async ({ page }) => {
+  await signIn(page, { plan: null, stored: false })
+  const seen = await notedSteps(page)
+  await page.goto('/?utm_source=deck')
+  await expect.poll(() => steps(seen)).toEqual(['login_view'])
+  await page.locator('.login-card input[type=email]').fill('tester@example.invalid')
+  await page.getByRole('button', { name: 'Send login link' }).click()
+  await expect.poll(() => steps(seen)).toEqual(['login_view', 'login_request'])
+  expect(seen[0]).toEqual({ kind: 'login_view', screen: null, visitor: expect.stringMatching(/^[0-9a-f-]{36}$/), lang: 'en', app_version: expect.any(String), referrer: null, source: 'deck' })
+  expect(seen[1].visitor).toBe(seen[0].visitor)
+  expect(JSON.stringify(seen)).not.toContain('tester@')
+})
+
+test('finishing login and each screen opened afterwards are noted', async ({ page }) => {
+  await signIn(page, { plan: null, stored: false })
+  const seen = await notedSteps(page)
+  await page.goto('/?workspace=map&login=one-time-code')
+  await page.getByTestId('open-login-link').click()
+  await page.getByTestId('open-progress-nav').click()
+  await expect(page.getByTestId('office-progress')).toBeVisible()
+  await expect.poll(() => steps(seen)).toEqual(['login_view', 'login_link', 'login_done', 'app_open', 'screen map', 'screen progress'])
+  // The same browser keeps one visitor id from the login screen through to the workspace.
+  expect(new Set(seen.map(row => row.visitor)).size).toBe(1)
+})
+
+test('a browser driven by automation notes nothing', async ({ page }) => {
+  await signIn(page, { plan: null })
+  const seen: unknown[] = []
+  page.on('request', request => { if (new URL(request.url()).pathname.endsWith('/pikasite_events')) seen.push(request.url()) })
+  await page.goto('/?workspace=map')
+  await page.getByTestId('open-progress-nav').click()
+  await expect(page.getByTestId('office-progress')).toBeVisible()
+  expect(seen).toEqual([])
+})

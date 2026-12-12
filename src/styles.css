@@ -1137,6 +1137,7 @@ details.account-header {position:relative;display:block;color:var(--ink)}
 .login-card h1 {grid-area:1/1;justify-self:start}
 .login-card input {border:1px solid var(--line);border-radius:var(--radius-sm)}
 .login-card small {color:var(--muted)}
+.login-card small span { display:block; margin-top:.4rem }
 
 .official-group { padding: 0 7px 8px; }
 .official-group summary { padding: 10px 0; cursor: pointer; }
