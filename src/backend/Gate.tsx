@@ -1,10 +1,14 @@
-import { useEffect, useReducer, useState, useLayoutEffect, type ReactNode } from 'react'
+import { useEffect, useReducer, useRef, useState, useLayoutEffect, type ReactNode } from 'react'
 import { text, type Lang } from '../types'
 import { startCloud, type SaveState } from './cloudStore'
 import { Account } from './account'
-import { getSession, isAllowed, observeSession, signInWithEmail, signOut } from './client'
+import { getSession, isAllowed, observeSession, openLoginLink, signInWithEmail, signOut } from './client'
 import { gateReducer } from './model'
 import { Feedback } from './launcher'
+
+// Set when this browser asks for a login email, so the link from that email signs in without another click.
+// Anything else that opens the link (a mail scanner, another device) must press the button, and so cannot use it up unseen.
+const REQUESTED = 'pikasite:login-requested:v1'
 
 function SignedIn({id,email,plan,logout,children}:{id:string;email:string;plan:string;logout:()=>void;children:ReactNode}) {
   const [save,setSave]=useState<SaveState>('saving')
@@ -47,6 +51,30 @@ export default function Gate({children, required}: {children: ReactNode; require
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [refresh, retry] = useReducer(n => n + 1, 0)
+  const [link, setLink] = useState(() => new URLSearchParams(location.search).get('login') ?? '')
+  const [linkFailed, setLinkFailed] = useState(false)
+  const opened = useRef(false)
+  async function openLink() {
+    setBusy(true); setError(false)
+    const result = await openLoginLink(link)
+    try { localStorage.removeItem(REQUESTED) } catch { /* storage unavailable */ }
+    setBusy(false); setLink(''); setLinkFailed(!result.ok)
+    if (result.ok) retry()
+  }
+  useEffect(() => {
+    if (!link) return
+    const url = new URL(location.href)
+    url.searchParams.delete('login')
+    history.replaceState(history.state, '', url)
+  }, [link])
+  useEffect(() => {
+    if (!link || state.status !== 'signedOut' || opened.current) return
+    opened.current = true
+    let asked = 0
+    try { asked = Number(localStorage.getItem(REQUESTED)) } catch { /* storage unavailable */ }
+    if (Date.now() - asked < 3600_000) void openLink()
+  // Runs once, when the first session check finds nobody signed in.
+  }, [link, state.status])
   useEffect(() => {
     let current = true
     let generation = 0
@@ -87,13 +115,16 @@ export default function Gate({children, required}: {children: ReactNode; require
   }
   const failure = <p role="alert">{t('通信できません。もう一度お試しください。', 'Connection failed. Please try again.')}</p>
   if (state.status === 'allowed') return <SignedIn key={userId} id={userId} email={state.email} plan={state.plan} logout={logout}>{children}{error && failure}</SignedIn>
-  if (!required && !login) return <LocalWorkspace>{children}{error && failure}</LocalWorkspace>
+  if (!required && !login && !link) return <LocalWorkspace>{children}{error && failure}</LocalWorkspace>
   async function sendLink() {
     if (busy || remaining) return
     setBusy(true); setError(false)
     const result=await signInWithEmail(email)
     setBusy(false)
-    if (result.ok) {setRemaining(60);dispatch({type:'linkSent'})}
+    if (result.ok) {
+      setRemaining(60); setLinkFailed(false); dispatch({type:'linkSent'})
+      try { localStorage.setItem(REQUESTED, String(Date.now())) } catch { /* storage unavailable */ }
+    }
     else setError(true)
   }
   return <main className="login-page" lang={lang}><section className="login-card">
@@ -103,11 +134,12 @@ export default function Gate({children, required}: {children: ReactNode; require
     {state.status === 'checking' ? <p role="status">{t('確認中…','Checking…')}</p> :
       state.status === 'error' ? <>{failure}<button onClick={() => { dispatch({type: 'checking'}); retry() }}>{t('再試行','Retry')}</button></> :
       state.status === 'notAllowed' ? <><p>{t('招待制です。利用については管理者にお問い合わせください。','Access is by invitation. Contact the administrator.')}</p><button disabled={busy} onClick={logout}>{t('ログアウト','Sign out')}</button></> :
+      link ? <><p>{t('メールのリンクを確認しました。下のボタンを押すと、ログインが完了します。','Your login link is ready. Press the button to finish signing in.')}</p><button className="button primary" data-testid="open-login-link" disabled={busy} onClick={openLink}>{t('ログインする','Sign in')}</button></> :
       state.status === 'linkSent' ? <><p role="status">{t('メールを確認してください','Check your email.')}</p><button disabled={busy || remaining>0} onClick={sendLink}>{t('再送する','Resend')}{remaining>0 && ' ('+remaining+'s)'}</button></> :
-      <form onSubmit={async event => {
+      <>{linkFailed && <p role="alert" data-testid="login-link-failed">{t('このリンクは使えませんでした。期限が切れたか、すでに使われています。もう一度メールアドレスを入力してください。','This link could not be used. It has expired or was already used. Enter your email address again.')}</p>}<form onSubmit={async event => {
         event.preventDefault(); await sendLink()
       }}><label>{t('メールアドレス','Email address')}<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
-        <button className="button primary" disabled={busy}>{t('ログイン用リンクを送る','Send login link')}</button></form>}
+        <button className="button primary" disabled={busy}>{t('ログイン用リンクを送る','Send login link')}</button></form></>}
     {!required && <button onClick={()=>showLogin(false)}>{t('デモに戻る','Return to demo')}</button>}
     <small>{required ? t('はじめての方も、メールアドレスを入れるとログイン用リンクが届き、そのまま登録されます。メールアドレスは、ログインとアカウントごとの利用状況の記録に使います。','New here? Enter your email address: the login link also registers you. Your address is used for signing in and for recording usage per account.') : t('この端末にだけ保存','Saved on this device only')}</small>
     {error && failure}

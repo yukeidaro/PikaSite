@@ -31,6 +31,10 @@ export const getSession = () => withClient(async client => (await unwrap<{sessio
 export const signInWithEmail = (email: string) => withClient(async client => {
   await unwrap(client.auth.signInWithOtp({email: email.trim(), options: {emailRedirectTo: location.origin + import.meta.env.BASE_URL}}))
 })
+/** Finish a login from the one-time code carried by the link in the login email. */
+export const openLoginLink = (code: string) => withClient(async client => {
+  await unwrap(client.auth.verifyOtp({token_hash: code, type: 'email'}))
+})
 export const signOut = () => withClient(async client => { const {error} = await client.auth.signOut({scope:'local'}); if (error) throw error })
 export const isAllowed = () => withClient(async client => (await unwrap(client.from('pikasite_allowed_emails').select('plan').maybeSingle()))?.plan ?? null)
 export const observeSession = (change: (session: Session | null) => void) => withClient(async client => {
