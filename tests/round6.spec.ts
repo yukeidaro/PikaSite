@@ -368,12 +368,28 @@ async function outsideParcel(page: Page) {
   await page.locator('.rectangle-input input').fill('3')
   await page.getByRole('button', { name: 'Place at center', exact: true }).click()
 }
+// All public Overpass servers the app may try (src/overpass.ts), so no test request reaches the internet.
+const OVERPASS = /https:\/\/(overpass[.-][^/]*|maps\.mail\.ru\/osm\/tools\/overpass)\/api\/interpreter/
+test('a busy Overpass round is retried automatically, without pressing Retry', async ({ page }) => {
+  // Live 2026-12-12: 「取得できませんでした」 stayed until 再試行 had been pressed several times.
+  let calls = 0
+  await page.route(OVERPASS, route => ++calls <= 4
+    ? route.fulfill({ status: 504, body: 'Gateway Time-out' })
+    : route.fulfill({ json: { elements: [{ type: 'node', id: 1, lon: 140.86, lat: 38.35, tags: { power: 'substation', voltage: '66000' } }] } }))
+  await outsideParcel(page)
+  await page.locator('.site-ready-chip').getByRole('button', { name: 'Evaluate this site' }).click()
+  await expect(page.getByTestId('evaluation-result')).toBeVisible()
+  await expect(page.locator('.power-coverage-notice')).toContainText('Live OSM', { timeout: 20_000 })
+  await expect(page.locator('.power-coverage-notice')).not.toContainText('Could not retrieve')
+  await expect(page.getByTestId('metric-substation66')).not.toContainText('Unknown')
+  expect(calls).toBe(5)
+})
 for (const success of [true, false]) test(`out-of-bundle evaluation shows live loading, zoning unknown and Overpass ${success ? 'success' : 'honest failure / retry'}`, async ({ page }) => {
   const pageErrors: string[] = [], requests: string[] = []
   page.on('pageerror', e => pageErrors.push(e.message))
   let available = success, release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route(/https:\/\/overpass[.-].*\/api\/interpreter/, async route => {
+  await page.route(OVERPASS, async route => {
     requests.push(decodeURIComponent(route.request().url()))
     await gate
     await route.fulfill(available ? { json: { elements: [{ type: 'node', id: 1, lon: 140.86, lat: 38.35, tags: { power: 'substation', voltage: '66000', name: 'Synthetic Overpass regression fixture' } }] } }
@@ -394,7 +410,14 @@ for (const success of [true, false]) test(`out-of-bundle evaluation shows live l
     await expect(page.locator('.power-coverage-notice')).toContainText('Could not retrieve power data. Please retry.')
     await expect(page.locator('.power-coverage-notice')).toContainText('non-JSON error response')
     await expect(page.getByTestId('metric-existingFeatures')).toContainText('Unknown')
-    expect(requests).toHaveLength(2)
+    // Every public server answered with a database error page, so each was asked once and set aside.
+    expect(requests).toHaveLength(4)
+    // The survey sheet names the missing part instead of reading as a failed sheet.
+    await page.getByRole('button', { name: 'Survey results and land survey sheet' }).click()
+    await expect(page.locator('.survey-status')).toContainText('Some data could not be retrieved: Power assets (OpenStreetMap)', { timeout: 20_000 })
+    await expect(page.locator('.survey-status')).toContainText('The other rows are complete.')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.survey-sheet')).toHaveCount(0)
     available = true
     await page.locator('.power-coverage-notice').getByRole('button', { name: 'Retry', exact: true }).click()
   }

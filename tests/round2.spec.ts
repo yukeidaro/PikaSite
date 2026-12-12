@@ -256,7 +256,7 @@ test('invalid successful GeoJSON keeps the workspace usable; one bad save cannot
   await shot(page, 'comparison-sticky', info.project.name)
 })
 
-test('unexpected React render failure shows a retry boundary and leaves saved candidates intact', async ({ page }, info) => {
+test('unexpected React render failure stays inside the report and leaves the map and saved candidates intact', async ({ page }, info) => {
   await page.route(/\/assets\/(?:Report|survey-reports)-[^/]+\.js$/, async route => {
     if (route.request().url().includes('/Report-')) return route.fulfill({ contentType: 'text/javascript', body: 'export function Report() { throw new Error("Workspace render regression fixture") }' })
     const response = await route.fetch(), original = await response.text()
@@ -269,14 +269,22 @@ test('unexpected React render failure shows a retry boundary and leaves saved ca
   await sample(page)
   await page.getByRole('button', { name: 'Save candidate', exact: true }).click()
   await page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('The workspace could not render. Saved data has not been deleted. Please retry.')
+  // The broken view is contained in its own window; the workspace itself keeps running.
+  await expect(page.getByTestId('sheet-error')).toContainText('This view could not be shown. The map and your saved data are unchanged.')
+  await expect(page.locator('.workspace-recovery')).toHaveCount(0)
+  await expect(page.locator('.app-header')).toBeVisible()
   const errors = failures.get(page)!
   expect(errors.length).toBeGreaterThan(0)
   expect(errors.every(error => error.includes('Workspace render regression fixture'))).toBe(true)
   errors.length = 0
   await shot(page, 'workspace-recovery', info.project.name)
-  await page.getByRole('button', { name: '再試行 / Retry', exact: true }).click()
-  await expect(page.locator('.app-header')).toBeVisible()
+  // Retry renders the same broken view again and is still contained.
+  await page.getByTestId('sheet-error').getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(page.getByTestId('sheet-error')).toBeVisible()
+  await expect(page.locator('.workspace-recovery')).toHaveCount(0)
+  errors.length = 0
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('sheet-error')).toHaveCount(0)
   await expect((await sites(page)).getByRole('button', { name: 'Compare sites (1)', exact: true })).toBeVisible()
 })
 

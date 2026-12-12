@@ -127,7 +127,18 @@ npm run fetch:tiles
 npm run fetch:zoning
 ```
 
-Each command refreshes one source, then reprocesses the bundled data. [Data sources and refresh](docs/DATA.md) covers what each script fetches, how the sample parcels were drawn, and how to add a demo region.
+Each command refreshes one source, then reprocesses the bundled data.
+
+Parcels outside the bundled regions get power and surroundings from public Overpass servers at run time. Those servers rate-limit and go down, so before a demo save the places you will show:
+
+```sh
+npm run cache:overpass -- "東京都港区芝公園四丁目=139.747635,35.65646"
+npm run cache:overpass -- --list
+```
+
+The copy goes to `public/data/overpass/` and ships with the site; a parcel within about 400 m of a saved centre uses it, and the app shows its retrieval date. Without a copy the app tries several servers, retries with backoff, and keeps a browser copy for 14 days.
+
+[Data sources and refresh](docs/DATA.md) covers what each script fetches, how the sample parcels were drawn, and how to add a demo region.
 
 Attribution: [GSI](https://maps.gsi.go.jp/development/ichiran.html), [Hazard Map Portal](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html), [MLIT National Land Numerical Information A29](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A29-v2_1.html), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
 

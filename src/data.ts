@@ -8,6 +8,8 @@ import sampleData from '../public/data/samples.json'
 import tileLayers from '../shared/tile-layers.json'
 import type { Assets, Evidence, HazardKey, PixelSample, PowerData, RasterStats, Region, Sample, TerrainPoint, TileManifest, TileRecord, ZoningData } from './types'
 import { text } from './types'
+import { fetchOverpass, overpassKey, powerQuery, type OverpassElement } from './overpass'
+import { jstDate } from './format'
 import { localProjection } from './engine/geometry'
 import { decodeDem, summarizeRaster, summarizeTerrain } from './engine/raster'
 import { validateAddresses, validateGeoJSON, validateReverseAddress } from './validation'
@@ -318,33 +320,8 @@ export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, al
       featuresUnknown: true, roadsUnknown: true,
       reason: text('この地域の電力・道路・建物データは未収録です。配置は仮の試算です。', 'Power, roads and buildings are not bundled here. Layout capacity is provisional.'),
     }
-    const b = `${lat - .12},${lon - .16},${lat + .12},${lon + .16}`
-    const near = `${lat - .012},${lon - .016},${lat + .012},${lon + .016}`
-    const query = `[out:json][timeout:15];(node["power"="tower"](${b});node["power"="substation"](${b});way["power"="substation"](${b});way["power"~"^(line|minor_line)$"](${b});nwr["telecom"="data_center"](${b});way["building"="data_center"](${b});way["highway"](${near});way["building"](${near});way["railway"](${near});way["waterway"](${near});nwr["landuse"~"^(farmland|farm|orchard)$"](${near}););out geom;`
-    type Element = { type: string; id: number; lon?: number; lat?: number; tags?: Record<string, string>; geometry?: { lon: number; lat: number }[] }
-    let response: { elements: Element[]; remark?: string } | undefined
-    const errors: string[] = []
-    for (const endpoint of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-      try {
-        const transport = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(18000)]) })
-        if (!transport.ok) throw new Error(`HTTP ${transport.status}`)
-        let value: unknown
-        try { value = JSON.parse(await transport.text()) }
-        catch (error) {
-          if (error instanceof SyntaxError) throw new Error('Overpass server returned a non-JSON error response; public data currently unavailable')
-          throw error
-        }
-        if (!value || typeof value !== 'object' || !('elements' in value) || !Array.isArray(value.elements)) throw new Error('Invalid Overpass elements')
-        if ('remark' in value && value.remark) throw new Error(String(value.remark))
-        response = value as { elements: Element[] }
-        break
-      } catch (error) {
-        errors.push(`${endpoint}: ${String(error)}`)
-        if (signal?.aborted) throw error
-      }
-    }
-    if (!response) throw new Error(errors.join('; '))
-    const features: Assets['features'] = response.elements.flatMap(element => {
+    const response = await fetchOverpass(powerQuery(lon, lat), overpassKey(lon, lat), { signal, siteCache: dataUrl('overpass/') })
+    const features: Assets['features'] = response.elements.flatMap((element: OverpassElement) => {
       const properties = { ...element.tags, id: `${element.type}/${element.id}` }
       if (element.type === 'node' && element.lon !== undefined && element.lat !== undefined) return [{ type: 'Feature', properties, geometry: { type: 'Point', coordinates: [element.lon, element.lat] } }] as Assets['features']
       if (element.geometry && element.geometry.length >= 2) {
@@ -354,7 +331,8 @@ export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, al
       }
       return []
     })
-    return { assets: validateGeoJSON({ type: 'FeatureCollection', features }, 'power'), state: 'live', retrievedAt: new Date().toISOString(), reason: text('実行時OSM（電力は約15km、現況は約1.5km）。ノード・ウェイのみ、網羅性未保証。', 'Live OSM (~15km power / ~1.5km existing features). Nodes/ways only; completeness not guaranteed.') }
+    const copy = response.from === 'network' ? text('', '') : text(`（${response.from === 'stale-cache' ? '公開サーバーに接続できないため、以前に取得した' : ''}${jstDate(response.retrievedAt, 'ja')}取得の保存データ）`, ` (${response.from === 'stale-cache' ? 'public servers unreachable; earlier ' : ''}copy retrieved ${jstDate(response.retrievedAt)})`)
+    return { assets: validateGeoJSON({ type: 'FeatureCollection', features }, 'power'), state: 'live', retrievedAt: response.retrievedAt, reason: text('実行時OSM（電力は約15km、現況は約1.5km）。ノード・ウェイのみ、網羅性未保証。' + copy.ja, 'Live OSM (~15km power / ~1.5km existing features). Nodes/ways only; completeness not guaranteed.' + copy.en) }
   } catch (error) {
     const failure = error instanceof Error ? error.message : String(error)
     return {

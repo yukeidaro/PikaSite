@@ -14,13 +14,16 @@ export default defineConfig(({ mode, command, isPreview }) => {
     .filter(value => value?.trim()).map(value => new URL(value.trim()).origin)
   const assistUrl = env.VITE_DRAFT_ASSIST_URL?.trim()
   if (assistUrl && /^(?:https?:)?\/\//i.test(assistUrl)) origins.push(new URL(assistUrl, 'https://localhost').origin)
+  const overpassUrl = env.VITE_OVERPASS_URL?.trim()
+  if (overpassUrl && /^https:\/\//i.test(overpassUrl)) origins.push(new URL(overpassUrl).origin)
   const nonce = command === 'serve' && !isPreview ? randomBytes(24).toString('base64') : undefined
   const connections = [
     "'self'", ...origins,
     'https://cyberjapandata.gsi.go.jp', 'https://disaportaldata.gsi.go.jp',
     'https://raw.githubusercontent.com/gsi-cyberjapan/gsimaps/gh-pages/js/muni.js',
     'https://msearch.gsi.go.jp', 'https://mreversegeocoder.gsi.go.jp',
-    'https://overpass-api.de', 'https://overpass.kumi.systems',
+    // Public Overpass servers tried in turn by src/overpass.ts.
+    'https://overpass-api.de', 'https://maps.mail.ru', 'https://overpass.kumi.systems', 'https://overpass.private.coffee',
     'https://habs.rad.naro.go.jp', 'https://s3.amazonaws.com', 'http://localhost:8787',
     'http://127.0.0.1:8787', 'ws://localhost:7880',
     'wss://localhost:7880', 'wss://*.livekit.cloud',

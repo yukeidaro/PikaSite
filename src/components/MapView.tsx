@@ -1,4 +1,6 @@
 import { BriefMap, ring } from './BriefMap'
+import { lazyRetry } from '../lazyRetry'
+import { assetLabel } from '../engine/powerLabels'
 import { briefCallouts, voltageLegend, type Section } from './siteBrief'
 import { officialLayers, type OverlayId } from '../officialLayers'
 import { visiblePadding } from './mapFrame'
@@ -9,7 +11,7 @@ import { boundsOverlap, lotCredit, lotSourceUrl } from '../engine/lots'
 import { loadLandUse,loadPlanning,loadFill, loadLotCells } from '../data'
 import { lotCaption } from './LotSource'
 import { candidateLines, straightLabel, routeNote, routeSummary } from '../engine/roadRoute'
-import { lazy, Suspense, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { Suspense, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, Map as GLMap } from 'maplibre-gl'
 import { area, bbox, buffer, centroid, difference, featureCollection, pointOnFeature, polygon } from '@turf/turf'
@@ -20,8 +22,8 @@ import { isExistingDc, parseVoltage } from '../engine/evaluate'
 import { equipmentEnvelopes, separationBands } from '../engine/layout'
 import { SCREENING } from '../config'
 import { DISCIPLINES, ROLE_LABELS, sampleShortName, tr } from '../i18n'
-import { Icon, Tip } from './ui'
-const InquiryMapUpdates = lazy(() => import('./InquiryMapUpdates').then(module => ({ default: module.InquiryMapUpdates })))
+import { Icon, SectionBoundary, Tip } from './ui'
+const InquiryMapUpdates = lazyRetry(() => import('./InquiryMapUpdates').then(module => ({ default: module.InquiryMapUpdates })))
 import type { InquiryMapUpdate } from '../engine/inquiryMap'
 import { disciplineGeometry, disciplineFigures } from './discipline'
 
@@ -754,7 +756,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     } else setData(map, 'water-edge', EMPTY)
     const markers: maplibregl.Marker[] = []
     const endpoints = candidates.map(r => ({ point: r.straight[1], name: r.label?.[props.lang], tap: r.kind === 'tap' }))
-    if (landing && nearest) endpoints.push({ point: nearest.coordinates, name: nearest.name, tap: false })
+    if (landing && nearest) endpoints.push({ point: nearest.coordinates, name: assetLabel(nearest)[props.lang], tap: false })
     if (!brief && overview) for (const endpoint of endpoints) {
       const element = document.createElement('button')
       element.className = 'supply-endpoint'
@@ -984,7 +986,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     {ready && mapRef.current && brief && props.site && <BriefMap map={mapRef.current} site={props.site} items={props.evaluation ? briefCallouts(props.evaluation,props.lang,props.flood) : []} jump={props.jump}/>}
     {mapBusy && !mapFailed && <span role="status" className="map-loading">{text("地図を読み込み中…","Loading map…")[props.lang]}</span>}
     {mapFailed && <div className="map-failed"><Icon name="hazards" size={32} /><p>{tr('mapError', props.lang)}</p></div>}
-    {ready && mapRef.current && props.site && props.inquiryUpdate && showInquiry && <Suspense fallback={null}><InquiryMapUpdates key={`${props.site.id}:${props.inquiryUpdate.callId}`} map={mapRef.current} site={props.site} update={props.inquiryUpdate} lang={props.lang} onHide={() => setHiddenCall(props.inquiryUpdate!.callId)} /></Suspense>}
+    {ready && mapRef.current && props.site && props.inquiryUpdate && showInquiry && <SectionBoundary lang={props.lang}><Suspense fallback={null}><InquiryMapUpdates key={`${props.site.id}:${props.inquiryUpdate.callId}`} map={mapRef.current} site={props.site} update={props.inquiryUpdate} lang={props.lang} onHide={() => setHiddenCall(props.inquiryUpdate!.callId)} /></Suspense></SectionBoundary>}
     {props.mode === 'none' && props.evaluation?.ocean && <div className="discipline-card ocean-card-figures" data-testid="ocean-card"><strong>{props.lang === 'ja' ? '海底データセンター（概念配置）' : 'Underwater DC (concept)'}</strong>{([
       [props.lang === 'ja' ? 'ポッド数' : 'Pods', `${props.evaluation.ocean.pods} ${props.lang === 'ja' ? '基' : ''}`],
       [props.lang === 'ja' ? '1基あたり' : 'Per pod', `${props.evaluation.ocean.podRacks} ${props.lang === 'ja' ? 'ラック' : 'racks'} · ${props.evaluation.ocean.podKw} kW`],

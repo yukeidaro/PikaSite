@@ -80,7 +80,7 @@ export const UI = {
   racks: text('ラック数（面積仮定）', 'Racks (area assumption)'),
   cutFillUnknown: text('切盛土は未算出', 'Cut / fill not computed'),
   accessBand: text('周囲4 mの消防・旋回帯は表示仮定（用地未配分）', '4 m turning / fire-access band: display assumption, space not allocated'),
-  liveOsmLoading: text('公開OSMの電力・現況データ取得中（タイムアウト18秒、代替サーバーへ再試行）…', 'Loading live OSM power / existing features (18s timeout, alternate endpoint retry)…'),
+  liveOsmLoading: text('公開OSMの電力・現況データ取得中（応答がなければ別の公開サーバーへ自動で再試行します）…', 'Loading live OSM power / existing features (retries other public servers automatically if one does not answer)…'),
   coolingUnknown: text('冷却の予備容量・単機停止時の排熱性能は未検証。熱的な容量上限は冷却N+1を保証しません。', 'Cooling redundancy / unit-out heat rejection is unverified. The thermal accommodation cap does not establish cooling N+1.'),
   blockedCapacity: text('配置案での容量 — 足切り条件あり', 'Layout capacity — site blocked'),
   evaluated: text('評価日', 'Evaluation date'),

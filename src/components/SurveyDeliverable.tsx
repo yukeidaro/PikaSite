@@ -2,18 +2,20 @@ import { Feedback } from '../backend/launcher'
 import { recordUsage } from '../backend/client'
 import { centroid } from '@turf/turf'
 import { coordinates, jstDate } from '../format'
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
+import { lazyRetry } from '../lazyRetry'
+import { SectionBoundary } from './ui'
 import { sitePlace } from '../engine/addressLots'
 import { usesPublicData, deliverableRows, downloadCsv, exportSurvey, statuses, surveyFilename, surveyTitle } from '../engine/deliverable'
 import type { Inquiry } from '../engine/inquiries'
 import { text, type Site, type Evaluation, type Assumptions, type InquiryRecord, type InquiryRecords, type Lang } from '../types'
 import './survey.css'
 
-const ScreeningReport = lazy(() => import('./ScreeningReport'))
-const OfficeMailList = lazy(() => import('./OfficeMailList'))
+const ScreeningReport = lazyRetry(() => import('./ScreeningReport'))
+const OfficeMailList = lazyRetry(() => import('./OfficeMailList'))
 export type SurveyTab = 'results' | 'form' | 'screening' | 'mail'
-const SurveyForm = lazy(() => import("./SurveyForm"))
-export type SurveyState = {offline?:boolean;allLoading:boolean;pending:string[];roadLoading:boolean;failed:boolean;retry:()=>void}
+const SurveyForm = lazyRetry(() => import("./SurveyForm"))
+export type SurveyState = {offline?:boolean;allLoading:boolean;pending:string[];roadLoading:boolean;failed:boolean;failedParts?:import('../types').Text[];retry:()=>void}
 export function SurveyDeliverable({ state,onForm,onInquiry,assumptions, standalone, frontage, site, result, records, items, lang, open }: {state:SurveyState; onForm?:(active:SurveyTab)=>void; onInquiry?:(id:string,record:InquiryRecord)=>void; assumptions:Assumptions; standalone?: boolean; frontage?: import('../engine/frontage').Frontage; site: Site; result: Evaluation; records: InquiryRecords; items: Inquiry[]; lang: Lang; open: (id: string) => void}) {
   const rows = deliverableRows(site, result, records, {items, frontage}, lang)
   const [feedback, setFeedback] = useState('')
@@ -24,12 +26,14 @@ export function SurveyDeliverable({ state,onForm,onInquiry,assumptions, standalo
   const counts = (Object.keys(statuses) as (keyof typeof statuses)[]).map(status => ({status, count: rows.filter(r => !pendingRows.includes(r.no) && r.status === status).length}))
   const busy = state.allLoading || state.roadLoading || !!state.pending.length
   const status = busy ? <p role="status" className="survey-status no-print">{t('取得中… 完了後に書き出せます。','Loading… Export is available when retrieval finishes.')}</p>
-    : state.failed || frontage === undefined && !state.offline ? <p role="status" className="survey-status no-print">{t('取得できませんでした','Could not retrieve data')} <button onClick={state.retry}>{t('再試行','Retry')}</button></p> : state.offline && frontage === undefined ? <p className="no-print">{t('前面道路は外部データをオンにして確認してください。','Enable external data to check frontage roads.')}</p> : null
+    : state.failed || frontage === undefined && !state.offline ? <p role="status" className="survey-status no-print">{state.failedParts?.length
+      ? t('一部を取得できませんでした：','Some data could not be retrieved: ')+state.failedParts.map(part=>part[lang]).join(t('、',', '))+t('。ほかの項目はそのまま使えます。','. The other rows are complete.')
+      : frontage === undefined && !state.failed ? t('前面道路のデータを取得できませんでした。ほかの項目はそのまま使えます。','Frontage road data could not be retrieved. The other rows are complete.') : t('取得できませんでした','Could not retrieve data')} <button onClick={state.retry}>{t('再試行','Retry')}</button></p> : state.offline && frontage === undefined ? <p className="no-print">{t('前面道路は外部データをオンにして確認してください。','Enable external data to check frontage roads.')}</p> : null
   const changeForm = (value:SurveyTab) => {setForm(value);onForm?.(value)}
   const tabs = standalone && <nav className="sheet-tabs survey-actions no-print"><button aria-pressed={form==='results'} onClick={()=>changeForm('results')}>{t('調査成果表','Survey results')}</button><button aria-pressed={form==='form'} onClick={()=>changeForm('form')}>{t('用地調査票（提出用）','Land survey sheet (submission)')}</button><button aria-pressed={form==='screening'} onClick={()=>changeForm('screening')}>{t('初期スクリーニング報告書','Initial screening report')}</button><button aria-pressed={form==='mail'} onClick={()=>changeForm('mail')}>{t('窓口への問い合わせメール','Office inquiry emails')}</button></nav>
-  if (form==='screening') return <>{tabs}{status}<Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><ScreeningReport key={site.id} site={site} result={result} rows={rows} lang={lang} busy={busy}/></Suspense></>
-  if (form==='mail') return <>{tabs}{status}<Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><OfficeMailList key={site.id} site={site} result={result} rows={rows} items={items} records={records} lang={lang} onRecord={onInquiry}/></Suspense></>
-  if (form==='form') return <>{tabs}{status}<Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><SurveyForm retry={state.retry} pendingRows={pendingRows} key={site.id} site={site} assumptions={assumptions} result={result} rows={rows} lang={lang}/></Suspense></>
+  if (form==='screening') return <>{tabs}{status}<SectionBoundary lang={lang}><Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><ScreeningReport key={site.id} site={site} result={result} rows={rows} lang={lang} busy={busy}/></Suspense></SectionBoundary></>
+  if (form==='mail') return <>{tabs}{status}<SectionBoundary lang={lang}><Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><OfficeMailList key={site.id} site={site} result={result} rows={rows} items={items} records={records} lang={lang} onRecord={onInquiry}/></Suspense></SectionBoundary></>
+  if (form==='form') return <>{tabs}{status}<SectionBoundary lang={lang}><Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><SurveyForm retry={state.retry} pendingRows={pendingRows} key={site.id} site={site} assumptions={assumptions} result={result} rows={rows} lang={lang}/></Suspense></SectionBoundary></>
   const metadata = [[t('候補地名','Site name'),site.name[lang]],[t('住所・地番','Address and lot'),sitePlace(site,lang)],[t('座標','Coordinates'), coordinates(centroid(site.polygon).geometry.coordinates,lang)],[t('出力日','Export date'),jstDate(new Date().toISOString())]]
   return <article className="report-page survey-sheet">
     {tabs}{status}<header><small>PikaSite · {site.name[lang]}</small><h1>{surveyTitle[lang]}</h1><Feedback table page="deliverable" lang={lang} />

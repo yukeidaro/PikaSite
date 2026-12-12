@@ -5,7 +5,7 @@ import { cloudAccount } from './backend/cloudStore'
 import { Account, AccountHeader } from './backend/account'
 import { useLotEvaluation } from './components/useLotEvaluation'
 import { lotCaption, LotSource } from './components/LotSource'
-import { lazy, Suspense, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Suspense, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { area, centroid } from '@turf/turf'
 import type { Position } from 'geojson'
 import { DEFAULTS, HAZARD_CATALOG } from './config'
@@ -34,11 +34,12 @@ import type { DrawMode, Layers, MapHandle } from './components/MapView'
 import { PikaAvatar } from './components/PikaAvatar'
 import { EvaluationPanel } from './components/EvaluationPanel'
 import { LoginRequired } from './components/LoginRequired'
-import { CoordinateField, Icon, Modal, RecoveryBoundary, Tip } from './components/ui'
+import { CoordinateField, Icon, Modal, RecoveryBoundary, SectionBoundary, Tip } from './components/ui'
+import { lazyRetry } from './lazyRetry'
 import type { LotSeed } from './components/LotLookup'
 import type { RegistryLot } from './engine/lotSearch'
-const LotLookup = lazy(()=>import('./components/LotLookup'))
-const LayoutEditor = lazy(() => import('./components/LayoutEditor').then(module => ({ default: module.LayoutEditor })))
+const LotLookup = lazyRetry(()=>import('./components/LotLookup'))
+const LayoutEditor = lazyRetry(() => import('./components/LayoutEditor').then(module => ({ default: module.LayoutEditor })))
 import { useMunicipalData } from './components/useMunicipalData'
 import { useVoiceAvailability } from './components/useVoiceAvailability'
 import { AgentHome } from './components/AgentHome'
@@ -47,17 +48,17 @@ import { generateInquiries } from './engine/inquiries'
 import { PROGRESS_TITLE, withHistory } from './engine/officeProgress'
 import { latestMapCall, type InquiryMapUpdate } from './engine/inquiryMap'
 import { inquiryIds, inquiryProgress } from './engine/inquiryState'
-const Inquiries = lazy(() => import('./components/Inquiries').then(module => ({ default: module.Inquiries })))
-const AnswerLog = lazy(() => import('./components/Inquiries').then(module => ({ default: module.AnswerLog })))
-const FacilityEditor = lazy(() => import('./components/FacilityEditor').then(module => ({ default: module.FacilityEditor })))
+const Inquiries = lazyRetry(() => import('./components/Inquiries').then(module => ({ default: module.Inquiries })))
+const AnswerLog = lazyRetry(() => import('./components/Inquiries').then(module => ({ default: module.AnswerLog })))
+const FacilityEditor = lazyRetry(() => import('./components/FacilityEditor').then(module => ({ default: module.FacilityEditor })))
 
-const AssumptionsEditor = lazy(() => import('./components/Assumptions').then(module => ({ default: module.AssumptionsEditor })))
-const OfficeProgress = lazy(() => import('./components/OfficeProgress').then(module => ({ default: module.OfficeProgress })))
-const Comparison = lazy(() => import('./components/Comparison').then(module => ({ default: module.Comparison })))
-const Survey = lazy(() => import('./components/SurveyDeliverable').then(m => ({ default: m.SurveyDeliverable })))
-const Report = lazy(() => import('./components/Report').then(module => ({ default: module.Report })))
-const SeabedView = lazy(() => import('./components/SeabedView').then(module => ({ default: module.SeabedView })))
-const MapView = lazy(() => import('./components/MapView').then(module => ({ default: module.MapView })))
+const AssumptionsEditor = lazyRetry(() => import('./components/Assumptions').then(module => ({ default: module.AssumptionsEditor })))
+const OfficeProgress = lazyRetry(() => import('./components/OfficeProgress').then(module => ({ default: module.OfficeProgress })))
+const Comparison = lazyRetry(() => import('./components/Comparison').then(module => ({ default: module.Comparison })))
+const Survey = lazyRetry(() => import('./components/SurveyDeliverable').then(m => ({ default: m.SurveyDeliverable })))
+const Report = lazyRetry(() => import('./components/Report').then(module => ({ default: module.Report })))
+const SeabedView = lazyRetry(() => import('./components/SeabedView').then(module => ({ default: module.SeabedView })))
+const MapView = lazyRetry(() => import('./components/MapView').then(module => ({ default: module.MapView })))
 
 export default function App() {
   const account = useContext(Account)
@@ -467,9 +468,9 @@ export default function App() {
     } else if (action.type === 'add' && removedHalls.current.length) removedHalls.current.pop()
     setLayout(previous => ({ ...previous, features: changed.features, edited: true }))
   }
-  const layoutTools = result ? <Suspense fallback={<p>{tr('loadingView', lang)}</p>}><LayoutEditor result={result} lang={lang} layout={layout} editing={editingLayout} setEditing={setEditingLayout} reason={layoutReason} onAction={layoutAction} onOption={option => {
+  const layoutTools = result ? <SectionBoundary lang={lang}><Suspense fallback={<p>{tr('loadingView', lang)}</p>}><LayoutEditor result={result} lang={lang} layout={layout} editing={editingLayout} setEditing={setEditingLayout} reason={layoutReason} onAction={layoutAction} onOption={option => {
     setLayout({ option, rotation: 0, edited: true }); setLayoutReason(null); removedHalls.current = []
-  }} onReset={() => { setLayout({ option: 'A', rotation: 0, edited: false }); setLayoutReason(null); removedHalls.current = [] }} /></Suspense> : null
+  }} onReset={() => { setLayout({ option: 'A', rotation: 0, edited: false }); setLayoutReason(null); removedHalls.current = [] }} /></Suspense></SectionBoundary> : null
   const makeCustom = (polygon: Site['polygon']): Site => {
     setIntake(null)
     const number = String(sequence.current++).padStart(2, '0')
@@ -662,6 +663,16 @@ export default function App() {
     allLoading:loading, roadLoading, offline:!external,
     pending:[...(!ocean && result && landUse.state==="loading"?["landUse"]:[]),...(!ocean && planning.state==="loading"?["planning"]:[]),...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
     failed:(!ocean && planning.state==="failed") || (fill?.state === "failed" || !ocean && landUse.state === "failed") || evaluationFailed || municipal.error,
+    // Name what failed, so a partial sheet reads as partial instead of as a failed sheet.
+    failedParts:[
+      ...(result?.powerFailed || evaluationError ? [text('電力設備（OpenStreetMap）','Power assets (OpenStreetMap)')] : []),
+      ...(evidence?.power.gsiFailed ? [text('送電線（国土地理院）','Transmission lines (GSI)')] : []),
+      ...(!ocean && planning.state==="failed" || evidence?.zoning.reason ? [text('用途地域・都市計画','Zoning and city planning')] : []),
+      ...(fill?.state === "failed" || !ocean && landUse.state === "failed" ? [text('土地利用・盛土規制','Land use and embankment zones')] : []),
+      ...(evidence && Object.values(evidence.hazards).some(h=>h.state === 'error') ? [text('ハザード','Hazards')] : []),
+      ...(roadExtras?.parcel === parcel && roadExtras?.failed ? [text('道路沿いの接続ルート','Road connection route')] : []),
+      ...(municipal.error ? [text('窓口一覧','Office list')] : []),
+    ],
     retry: () => {
       if (planning.state==="failed" || (fill?.state === "failed" || !ocean && landUse.state === "failed")) setFillRetry(n=>n+1)
       if (site && evaluationFailed) { map.current?.retryTiles(); void runEvaluation(site) }
@@ -777,12 +788,12 @@ export default function App() {
             if(parsedSearch){setLotSeed({...parsedSearch,center,municipalityCode:address.properties.addressCode,start});setMode('none')}else setMode('rectangle')}
           return <div key={i}><button onClick={()=>pick()}><Icon name="pin" size={14}/>{address.properties.title}</button>{parsedSearch && <button onClick={()=>pick(true)}>{lotSearchPlaceLabel(address.properties.title,parsedSearch.addressText,parsedSearch.lotText)} · {text('地番で区画を探す','Find parcels by lot number')[lang]}</button>}</div>
         })}</div>}
-        {lotSeed && external && !agent && <Suspense fallback={null}><LotLookup key={JSON.stringify(lotSeed)} seed={lotSeed} clicked={clickedLot} lang={lang} onClose={closeLookup} onMap={setLotResults} selected={selectedLots} setSelected={setSelectedLots} onFocus={setAddressFocus} onApply={(shape,details)=>{
+        {lotSeed && external && !agent && <SectionBoundary lang={lang}><Suspense fallback={null}><LotLookup key={JSON.stringify(lotSeed)} seed={lotSeed} clicked={clickedLot} lang={lang} onClose={closeLookup} onMap={setLotResults} selected={selectedLots} setSelected={setSelectedLots} onFocus={setAddressFocus} onApply={(shape,details)=>{
           const next={...makeCustom(shape),...details}
           closeLookup();setIntake(null);setBoundaryEdited(false);setBlockMessage(null);setEditingLayout(false);invalidate(next);map.current?.focus(next);void runEvaluation(next)
-        }}/></Suspense>}
+        }}/></Suspense></SectionBoundary>}
         </div>
-        <Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
+        <SectionBoundary lang={lang}><Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
         {!agent && <MapView registryResults={lotResults} selectedLots={selectedLots} onRegistryClick={(props,center)=>{
           void import('./engine/lotSearch').then(({lotKey})=>{
             const key=lotKey(props)
@@ -790,7 +801,7 @@ export default function App() {
             setClickedLot({p:props,center});setMode('none');if(!lotSeed)setLotSeed({addressText:[props.市区町村名,props.大字名,props.丁目名,props.小字名].filter(Boolean).join(''),lotText:props.地番,center})
           })
         }} addressFocus={intake || lotSeed ? addressFocus : undefined} onJapan={japan} onBrief={()=>setBasemap('pale')} jump={section=>jumpSection({section})} displayTools={<>{secondaryTools}{japanTool}{site && <button className="map-tool file-tool" aria-label={exportLabel} title={exportLabel} onClick={downloadKml}><Icon name="export" /><span>{exportLabel}</span></button>} </>} layoutTools={layoutTools} overlays={overlays} overlayOpacity={overlayOpacity} fillPrefecture={pp} fillRetry={fillRetry} lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={site} vertices={vertices} mode={mode} power={power} evaluation={result} lang={lang} layers={layers} basemap={basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
-        </Suspense>
+        </Suspense></SectionBoundary>
         <div className="parcel-tools" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setParcelToolsOpen(false) }}>
 
           <button ref={parcelToolsToggle} className={`map-tool parcel-tools-toggle ${mode !== 'none' ? 'active' : ''}`} aria-expanded={parcelToolsOpen} aria-controls="parcel-tools-options" onClick={() => setParcelToolsOpen(open => !open)}><Icon name="draw" size={17} />{tr(mode === 'block' ? 'pickBlock' : mode === 'polygon' ? 'draw' : mode === 'rectangle' ? 'rectangle' : mode === 'edit' ? 'edit' : 'parcelTools', lang)}<Icon name="chevron" size={14} /></button>
@@ -838,12 +849,12 @@ export default function App() {
           setLayers(previous => ({ ...previous, lots: true }))
           map.current?.focus(site)
           document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()
-        }} evaluationPending={!!evidence?.pending?.length} powerError={evaluationError} sectionRequest={sectionRequest} jump={section=>jumpSection({section})} dirty={dirty} isSaved={!!savedEntry} onInquiryView={setInquiriesOpen} requestedInquiry={reportInquiry} onAddress={(key,value) => setSite(current => current && ({ ...current, [key]: value, ...(key === "addressText" && {addressFromFile:false}) }))} records={inquiryRecords} items={inquiryItems} external={external} needsLotCounts={ids.includes('lots') && !inquiryRecords.lots?.lots} pending={pending} inquiryProgress={progress} inquiries={target => site && result && <Suspense fallback={<p>{tr('loadingView', lang)}</p>}><Inquiries onMapUpdate={setLiveMapUpdate} target={target} key={site.id} site={site} result={result} assumptions={assumptions} records={inquiryRecords} saved={saved} lang={lang} data={municipal.data} sourceError={municipal.error} voiceService={voice.service} probeVoice={voice.probe} onSupplyDate={supplyDate => setAssumptions(current => ({ ...current, supplyDate }))} onChange={updateInquiry} onProgress={() => setModal('progress')} /></Suspense>} layoutTools={site?.ocean ? undefined : <><Suspense fallback={<p>{tr('loadingView', lang)}</p>}><FacilityEditor values={assumptions} onChange={changeFacility} lang={lang} result={result} /></Suspense><button className="button secondary" popoverTarget="brief-layout">{tr('editLayout',lang)}</button></>} site={site} result={result} assumptions={assumptions} lang={lang} loading={loading} stages={stages} boundaryEdited={boundaryEdited} drawing={mode !== 'none'} capturing={capturing} onRename={name => site && setSite({ ...site, name: text(name, name) })} onEvaluate={() => site && void runEvaluation(site)} onSample={() => chooseSample(SAMPLES[0])} onSave={save} onSurvey={openSurvey} onReport={() => void openReport()} onDraft={() => void openReport('draft')} onFlood={() => { setDrawerOpen(true); setLeftTab('layers'); setLayers(previous => ({ ...previous, flood: true })); map.current?.focus() }} onAssumptions={() => setModal('assumptions')} />}
+        }} evaluationPending={!!evidence?.pending?.length} powerError={evaluationError} sectionRequest={sectionRequest} jump={section=>jumpSection({section})} dirty={dirty} isSaved={!!savedEntry} onInquiryView={setInquiriesOpen} requestedInquiry={reportInquiry} onAddress={(key,value) => setSite(current => current && ({ ...current, [key]: value, ...(key === "addressText" && {addressFromFile:false}) }))} records={inquiryRecords} items={inquiryItems} external={external} needsLotCounts={ids.includes('lots') && !inquiryRecords.lots?.lots} pending={pending} inquiryProgress={progress} inquiries={target => site && result && <SectionBoundary lang={lang}><Suspense fallback={<p>{tr('loadingView', lang)}</p>}><Inquiries onMapUpdate={setLiveMapUpdate} target={target} key={site.id} site={site} result={result} assumptions={assumptions} records={inquiryRecords} saved={saved} lang={lang} data={municipal.data} sourceError={municipal.error} voiceService={voice.service} probeVoice={voice.probe} onSupplyDate={supplyDate => setAssumptions(current => ({ ...current, supplyDate }))} onChange={updateInquiry} onProgress={() => setModal('progress')} /></Suspense></SectionBoundary>} layoutTools={site?.ocean ? undefined : <><SectionBoundary lang={lang}><Suspense fallback={<p>{tr('loadingView', lang)}</p>}><FacilityEditor values={assumptions} onChange={changeFacility} lang={lang} result={result} /></Suspense></SectionBoundary><button className="button secondary" popoverTarget="brief-layout">{tr('editLayout',lang)}</button></>} site={site} result={result} assumptions={assumptions} lang={lang} loading={loading} stages={stages} boundaryEdited={boundaryEdited} drawing={mode !== 'none'} capturing={capturing} onRename={name => site && setSite({ ...site, name: text(name, name) })} onEvaluate={() => site && void runEvaluation(site)} onSample={() => chooseSample(SAMPLES[0])} onSave={save} onSurvey={openSurvey} onReport={() => void openReport()} onDraft={() => void openReport('draft')} onFlood={() => { setDrawerOpen(true); setLeftTab('layers'); setLayers(previous => ({ ...previous, flood: true })); map.current?.focus() }} onAssumptions={() => setModal('assumptions')} />}
     </div>
     <Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
-    {modal === 'assumptions' && <AssumptionsEditor values={assumptions} result={result} onChange={setAssumptions} onClose={() => setModal(null)} lang={lang} />}
+    {modal === 'assumptions' && <SectionBoundary lang={lang} modalTitle={tr('assumptions', lang)} onClose={() => setModal(null)}><Suspense fallback={null}><AssumptionsEditor values={assumptions} result={result} onChange={setAssumptions} onClose={() => setModal(null)} lang={lang} /></Suspense></SectionBoundary>}
     {modal === 'compare' && <RecoveryBoundary lang={lang} onClose={() => setModal(null)}><Comparison saved={saved} onOpen={openSaved} onRemove={id => { if (site?.id === id) setWorkingReplies({site, inquiries: inquiryRecords}); persist(saved.filter(s => s.site.id !== id)) }} onClose={() => setModal(null)} lang={lang} /></RecoveryBoundary>}
-    {modal === 'seabed' && site && result && <Modal title={lang === 'ja' ? `海底3Dビュー · ${site.name.ja}` : `Seabed 3D · ${site.name.en}`} lang={lang} className="seabed-dialog" onClose={() => setModal(null)}><Suspense fallback={<div className="seabed-status">…</div>}><SeabedView site={site} evaluation={result} lang={lang} /></Suspense></Modal>}
+    {modal === 'seabed' && site && result && <Modal title={lang === 'ja' ? `海底3Dビュー · ${site.name.ja}` : `Seabed 3D · ${site.name.en}`} lang={lang} className="seabed-dialog" onClose={() => setModal(null)}><SectionBoundary lang={lang}><Suspense fallback={<div className="seabed-status">…</div>}><SeabedView site={site} evaluation={result} lang={lang} /></Suspense></SectionBoundary></Modal>}
     {choices && <Modal title={text(`区画を選択（${choices.entries.length}件）`, `Choose a parcel (${choices.entries.length})`)[lang]} onClose={() => setChoices(null)} lang={lang}>
       <div className="dialog-content parcel-choices">
       {choices.entries.map((entry, i) => <button key={i} disabled={entry.hectares < .1 || entry.hectares > 100} onClick={() => selectImport(entry.shape, entry.name || choices.filename, choices.filename, choices.entries.length, i)}>{entry.name || choices.filename} · {i + 1} · {entry.hectares.toFixed(2)} ha {(entry.hectares < .1 || entry.hectares > 100) && text('単独は0.1〜100 ha', 'Single site must be 0.1–100 ha')[lang]}</button>)}
@@ -852,10 +863,10 @@ export default function App() {
       </div>
     </Modal>}
     {modal === 'survey' && site && result && <Modal title={(sheetView==='mail' ? text('窓口への問い合わせメール','Office inquiry emails') : sheetView==='screening' ? text('初期スクリーニング報告書','Initial screening report') : sheetView==='form' ? text('用地調査票','Land survey sheet') : text('調査成果表（15項目）','Survey deliverable (15 items)'))[lang]} className="report-dialog" lang={lang} onClose={() => setModal(null)}>
-      <div className="report-document"><Survey state={surveyState} onForm={setSheetView} onInquiry={updateInquiry} assumptions={assumptions} standalone frontage={frontage} site={site} result={result} items={inquiryItems} records={inquiryRecords} lang={lang} open={jumpToInquiry} /></div>
+      <div className="report-document"><SectionBoundary lang={lang}><Suspense fallback={<p className="dialog-content" role="status">{tr('loadingView', lang)}</p>}><Survey state={surveyState} onForm={setSheetView} onInquiry={updateInquiry} assumptions={assumptions} standalone frontage={frontage} site={site} result={result} items={inquiryItems} records={inquiryRecords} lang={lang} open={jumpToInquiry} /></Suspense></SectionBoundary></div>
     </Modal>}
-    {modal === 'report' && site && result && <Report key={site.id} updateInquiry={updateInquiry} surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} />}
-    {modal === 'answers' && <AnswerLog saved={saved} lang={lang} onClose={() => setModal(null)} />}
+    {modal === 'report' && site && result && <SectionBoundary lang={lang} modalTitle={tr('report', lang)} onClose={() => setModal(null)}><Report key={site.id} updateInquiry={updateInquiry} surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} /></SectionBoundary>}
+    {modal === 'answers' && <SectionBoundary lang={lang} modalTitle={text('回答の記録', 'Recorded replies')[lang]} onClose={() => setModal(null)}><Suspense fallback={null}><AnswerLog saved={saved} lang={lang} onClose={() => setModal(null)} /></Suspense></SectionBoundary>}
     {modal === 'progress' && !account && backendConfigured() && <LoginRequired lang={lang} onClose={() => setModal(null)} />}
     {modal === 'progress' && (account || !backendConfigured()) && <RecoveryBoundary lang={lang} onClose={() => setModal(null)}><OfficeProgress lang={lang} data={municipal.data} unsavedId={site && !savedEntry ? site.id : undefined} currentId={site?.id} current={site && result ? { busy: loading || !!evidence?.pending?.length, unsaved: !savedEntry || dirty, onSave: save, onRecord: updateInquiry } : undefined} onClose={() => setModal(null)}
       sites={site && result ? [...saved.filter(s => s.site.id !== site.id), { site, assumptions, evaluation: result, layout, inquiries: inquiryRecords, savedAt: savedEntry?.savedAt ?? new Date().toISOString() }] : saved}

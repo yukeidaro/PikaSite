@@ -1,4 +1,5 @@
 import { area, booleanContains, buffer, centroid, distance, polygon } from '@turf/turf'
+import { assetLabel } from './powerLabels'
 import type { Feature, Polygon } from 'geojson'
 import { GSI_DEM_DOC, scoringWeights, ZONING_CATALOG } from '../config'
 import type { Assumptions, Category, CategoryKey, Evaluation, Evidence, Finding, LayoutProperties, Metric, Nearest, Text, Verdict } from '../types'
@@ -150,7 +151,7 @@ export function evaluateOcean(site: Feature<Polygon>, a: Assumptions, evidence: 
     power: [
       m('substation', text('陸上変電所まで', 'Onshore substation'), text(km(nearestSupply), km(nearestSupply)),
         !nearestSupply ? 'unknown' : nearestSupply.km <= 5 ? 'pass' : nearestSupply.km <= a.maxPowerKm ? 'caution' : 'fail',
-        text(`最寄り：${nearestSupply?.name || '名称なし'}（OSM）。空き容量・受電時期は電力会社への相談で確認します。`, `Nearest: ${nearestSupply?.name || 'unnamed'} (OSM). Capacity and timing need utility consultation.`),
+        text(`最寄り：${assetLabel(nearestSupply,'substation').ja}（OSM）。空き容量・受電時期は電力会社への相談で確認します。`, `Nearest: ${assetLabel(nearestSupply,'substation').en} (OSM). Capacity and timing need utility consultation.`),
         text('OpenStreetMap 電力設備', 'OpenStreetMap power'), OSM, text('区画重心からの直線距離', 'Straight line from centroid'), 'measured'),
       m('landing', text('陸揚げ候補（最寄りの道路）', 'Landing point (nearest road)'), text(km(landing), km(landing)),
         !landing ? 'unknown' : landing.km <= 2 ? 'pass' : landing.km <= 5 ? 'caution' : 'fail',

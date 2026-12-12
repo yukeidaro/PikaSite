@@ -40,3 +40,26 @@ test('without an account, Progress asks to sign in instead of opening', async ({
   await page.getByRole('button', { name: 'Return to demo' }).click()
   await expect(page.getByTestId('open-progress-nav')).toBeVisible()
 })
+
+test('the sign-in notice for Progress never blocks the rest of the page', async ({ page }) => {
+  // Live 2026-12-12: the notice stayed over the page and swallowed later clicks on the header tabs.
+  test.skip(!backendUrl(), 'this build has no login')
+  await page.goto('/?workspace=map')
+  await (await sites(page)).getByTestId('sample-inzai-upland').click()
+  await page.getByTestId('open-progress-nav').click()
+  const notice = page.getByTestId('progress-login-required')
+  await expect(notice).toBeVisible()
+  // One click on another header tab both dismisses the notice and does what it says.
+  const layers = page.getByTestId('open-layers')
+  await layers.click({ timeout: 3000 })
+  await expect(notice).toBeHidden()
+  await expect(layers).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(layers).toHaveAttribute('aria-expanded', 'false')
+  // Escape dismisses the notice too.
+  await page.getByTestId('open-progress-nav').click()
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('New users are registered')
+  await page.keyboard.press('Escape')
+  await expect(notice).toBeHidden()
+})
