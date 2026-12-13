@@ -1,17 +1,18 @@
 import { projectRead, projectWrite } from '../backend/cloudStore'
 import { AccountHeader } from '../backend/account'
 import { Feedback } from '../backend/launcher'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, emptyBrief, readResearch } from '../agent'
 import type { Brief, MapAction, Message, Reply, ResearchTask } from '../agent'
 import { readLanguage, writeLanguage } from '../storage'
 import { text, type Lang } from '../types'
-import { Icon, Modal } from './ui'
+import { Icon, Modal, SectionBoundary } from './ui'
+import { lazyRetry } from '../lazyRetry'
 import { PikaAvatar } from './PikaAvatar'
 import '../conversation.css'
 
-const ResearchMap = lazy(() => import('./ResearchMap'))
+const ResearchMap = lazyRetry(() => import('./ResearchMap'))
 const SESSION = 'pikasite:conversation:v1'
 type Session = { messages: Message[]; brief: Brief; focus: MapAction | null; ready: boolean; gaps: string[]; tasks: ResearchTask[] }
 const fresh = (): Session => ({ messages: [], brief: { ...emptyBrief }, focus: null, ready: false, gaps: [], tasks: [] })
@@ -119,7 +120,7 @@ export default function Conversation() {
     {hasMap && <div className="mobile-view-switch" role="group" aria-label={t.map}><button aria-pressed={mobileView === 'conversation'} onClick={() => setMobileView('conversation')}>{t.conversationView}</button><button aria-pressed={mobileView === 'map'} onClick={() => setMobileView('map')}>{t.mapView}</button></div>}
     <div className={`conversation-workspace mobile-${mobileView}`}>
       {hasMap && <section className="research-map-panel" aria-label={t.map}>
-        <Suspense fallback={<div className="research-map-loading" role="status">{lang === 'ja' ? '地図を読み込み中…' : 'Loading map…'}</div>}><ResearchMap focus={session.focus!} lang={lang} /></Suspense>
+        <SectionBoundary lang={lang}><Suspense fallback={<div className="research-map-loading" role="status">{lang === 'ja' ? '地図を読み込み中…' : 'Loading map…'}</div>}><ResearchMap focus={session.focus!} lang={lang} /></Suspense></SectionBoundary>
         <div className="research-map-heading"><Icon name="pin" size={17} /><div><strong>{session.focus!.label || session.brief.location}</strong><span>{t.mapNote}</span></div></div>
         <a className="open-parcel-workspace" href={workspace}>{t.openMap}<Icon name="arrow" size={16} /></a>
       </section>}

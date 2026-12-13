@@ -231,6 +231,8 @@ h1, h2, h3, p { margin: 0 }
 .draft-input-editor { border: 1px solid var(--line); padding: 12px; margin: 12px 0; border-radius: var(--radius-sm) }
 .draft-input-editor summary, .local-data-controls summary { cursor: pointer }
 .no-layout { color: #475569; font-size: 12px; line-height: 1.5 }
+.app-notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1000; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; width: max-content; max-width: min(680px, calc(100vw - 24px)); padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; box-shadow: 0 10px 30px #0f172a33; font-size: 14px; line-height: 1.6 }
+.app-notice.feedback-failed { bottom: auto; top: 76px }
 .workspace-recovery { display: grid; justify-content: center; gap: 20px; padding: 80px 30px }
 .vertex-marker { width: 25px; height: 25px; border: 2px solid var(--accent-ink); border-radius: 50%; background: white; box-shadow: var(--shadow-sm); color: var(--accent-ink); font-family: inherit; font-variant-numeric: tabular-nums; font-size: var(--workspace-small,11px); font-weight: 700; padding: 0 }
 .distance-label { background: #ffffff; border: 1px solid #cbd5e1; color: #475569; padding: 6px 9px; border-radius: var(--radius-sm); font-family: inherit; font-variant-numeric: tabular-nums; font-size: var(--workspace-small,11px); box-shadow: var(--shadow-sm); white-space: nowrap; pointer-events: none }
