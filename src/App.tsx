@@ -1,3 +1,4 @@
+import { acceptsSavedConversation } from './engine/agentRun'
 import { loadOverlaySelection, officialLayers, overlayGroups, type OverlayId } from './officialLayers'
 import { Feedback, FeedbackView } from './backend/launcher'
 import { backendConfigured, recordEvent, recordUsage } from './backend/client'
@@ -133,7 +134,7 @@ export default function App() {
     const refresh = (event:Event) => {
       const key=(event as CustomEvent<string>).detail
       if (key.startsWith('site:')) setSaved(readSaved().sites)
-      if (key==='pika:agent-conversation') setAgentVersion(n=>n+1)
+      if (key==='pika:agent-conversation' && acceptsSavedConversation()) setAgentVersion(n=>n+1)
     }
     window.addEventListener('pika:projects',refresh)
     return () => window.removeEventListener('pika:projects',refresh)

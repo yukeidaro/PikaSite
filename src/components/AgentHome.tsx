@@ -1,4 +1,5 @@
 import { projectRead, projectWrite } from '../backend/cloudStore'
+import { setAgentRunning } from '../engine/agentRun'
 import { assetLabel } from '../engine/powerLabels'
 import { useMunicipalData } from './useMunicipalData'
 import { generateInquiries, municipalOfficeIds, officialOfficeName } from '../engine/inquiries'
@@ -270,7 +271,12 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
   const [error, setError] = useState(interrupted && !restored.result || (restored?.error ?? false))
   const [clock, setClock] = useState(restored?.clock ?? 0)
   const snapshotClock = useEffectEvent(() => clock)
+  // Only a tab the user has acted in saves the conversation. A tab that merely shows a restored one would
+  // otherwise save another tab's running request back as "interrupted" and stop it there.
+  const own = useRef(false)
+  useEffect(() => { setAgentRunning(phase === 'running'); return () => setAgentRunning(false) }, [phase])
   useEffect(() => {
+    if (!own.current) return
     try { projectWrite('pika:agent-conversation', phase === 'idle' ? null : JSON.stringify({phase, request, steps, states, metas, items, plan, findings, answer, aiNote, unlisted, result, error, clock:snapshotClock()}),sessionStorage) }
     catch { /* Storage may be unavailable. The conversation remains on screen. */ }
   }, [phase, request, steps, states, metas, items, plan, findings, answer, aiNote, unlisted, result, error])
@@ -292,6 +298,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
   const start = async (prompt: string) => {
     const trimmed = prompt.trim()
     if (!trimmed) return
+    own.current = true
     setInput('')
     let parsed = parseRequest(trimmed)
     // An unlisted region, or a named address that no sample covers: say so instead of evaluating another parcel.
@@ -376,7 +383,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
     let failed = false
     const engine = runEngine(sample, assumptions, parsed.siteKind, stage => stages.add(stage), signal)
       .then(({ evidence, evaluation }) => { outcome = { evaluation, evidence:{power:{region:evidence.power.region}}, sample, assumptions }; stages.add('eval') })
-      .catch(() => { failed = true })
+      .catch(error => { failed = true; if (!signal.aborted) console.error('[pikasite] home evaluation failed', error) })
     const found: Record<number, ItemFinding | null> = {}
     const search = (item: ResearchItem, index: number) => replay ? wait(500 + index * 350).then(() => replay.findings[index] ?? null) : researchItem(trimmed, planned!, item, signal)
     const searches = ai ? list.map((item, index) => search(item, index).then(finding => {
@@ -457,7 +464,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
     if (!live()) return
     setPhase('done'); setClock(performance.now() - started.current)
   }
-  const reset = () => { setUnlisted([]); activeRun.current?.abort(); run.current++; setPhase('idle'); setRequest(null); setResult(null); setSteps([]); setStates({}); setAnswer(null); setPlan(null) }
+  const reset = () => { own.current = true; setUnlisted([]); activeRun.current?.abort(); run.current++; setPhase('idle'); setRequest(null); setResult(null); setSteps([]); setStates({}); setAnswer(null); setPlan(null) }
 
   const evaluation = result?.evaluation
   const ocean = evaluation?.ocean

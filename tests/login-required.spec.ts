@@ -137,3 +137,22 @@ test('a browser driven by automation notes nothing', async ({ page }) => {
   await expect(page.getByTestId('office-progress')).toBeVisible()
   expect(seen).toEqual([])
 })
+
+test('a request running in one tab is not stopped by another open tab of the same account', async ({ page, context }) => {
+  // The conversation is saved per account, so a second tab sees every step the first one saves.
+  const other = await context.newPage()
+  await other.route('https://pikasite-voice.fly.dev/**', route => route.fulfill({ json: { ok: false }, headers: { 'Access-Control-Allow-Origin': '*' } }))
+  await other.addInitScript(() => { localStorage.setItem('sitecheck:external-services:v1', 'false'); localStorage.setItem('sitecheck:language:v1', 'en') })
+  await signIn(other)
+  await signIn(page)
+  await other.goto('/#agent')
+  await expect(other.getByTestId('agent-home')).toBeVisible()
+  await page.goto('/#agent')
+  await page.getByTestId('agent-prompt').fill('A 2 MW data center in Inzai')
+  await page.getByTestId('agent-prompt').press('Enter')
+  await expect(page.getByTestId('agent-open-site')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('agent-home').getByRole('alert')).toHaveCount(0)
+  // The other tab never showed the unfinished run as failed, and shows the finished one.
+  await expect(other.getByTestId('agent-open-site')).toBeVisible()
+  await expect(other.getByTestId('agent-home').getByRole('alert')).toHaveCount(0)
+})
