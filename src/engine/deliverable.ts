@@ -8,6 +8,7 @@ import { HAZARD_CATALOG, ZONING_CATALOG } from '../config'
 import { hasRecordedAnswer } from './inquiryAnswers'
 import { surveyOffices } from './phoneInquiry'
 import type { Inquiry } from './inquiries'
+import { earthworkLevelText } from './earthwork'
 
 export const surveyTitle = text('調査成果表（15項目）', 'Survey deliverable (15 items)')
 export const statuses = {
@@ -141,7 +142,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     const item = surveyOffices[id]
     if (id === 'fill' && e.fill) {
       const published = 'shares' in e.fill
-      row(id,item.office[lang],fillValue(e.fill,lang),published ? 'estimate' : 'ask',undefined,fillBasis[lang],t('国土数値情報 盛土規制区域データ','MLIT embankment regulation zones'),[fillSource])
+      row(id,item.office[lang],fillValue(e.fill,lang)+(e.earthwork ? t(' · 造成の規模（概算）：',' · Grading scale (rough): ')+earthworkLevelText[e.earthwork.level][lang] : ''),published ? 'estimate' : 'ask',undefined,fillBasis[lang],t('国土数値情報 盛土規制区域データ','MLIT embankment regulation zones'),[fillSource])
       if ('shares' in e.fill && e.fill.metres === undefined && ['1','2','outside'].includes(e.fill.state)) rows[5].applies = e.fill.state !== 'outside'
       if (rows[5].applies !== undefined) rows[5].status = 'confirmed'
       // No published zones for this municipality: nothing was read from the dataset, so cite nothing.

@@ -1,6 +1,7 @@
 import { lotText, lotNote } from './lots'
 import { SCREENING } from '../config'
 import { text, type Assumptions, type Evaluation, type Evidence, type HazardKey, type Lang } from '../types'
+import { earthworkLevelText } from './earthwork'
 
 export const lotsLabel = text('筆数・地権者', 'Lots and landowners')
 export const registryCheck = text('法務局の登記所備付地図で筆界を確認し、登記情報提供サービス（有料）で所有者を確認。', 'Check lot boundaries on the Legal Affairs Bureau registry map and obtain ownership from the paid registry information service.')
@@ -31,7 +32,7 @@ export function checklist(r: Evaluation, e: Evidence | null, a: Assumptions, lan
   add('敷地内の道路・建物（OSM）', 'Mapped roads / buildings inside parcel', roads || buildings ? 'yes' : r.existing?.state === 'known' && !e?.power.roadsUnknown ? 'noneFound' : 'unknown', r.existing?.state === 'known' ? `OSM · ${roads} / ${buildings} ${text('件検出。現地確認','mapped. Verify on site.')[lang]}` : text('現況データ未取得。航空写真・現地確認。','Existing features unavailable. Check imagery and inspect on site.')[lang])
   add('農地', 'Farmland', r.farmland?.state === 'detected' ? 'yes' : 'unknown', `${r.farmland?.areaM2 ? `OSM ${Math.round(r.farmland.areaM2)} m² · ` : ''}${text('農業委員会で確認','Confirm with agricultural committee')[lang]}`)
   const terrain = e?.terrain
-  add('高低差・造成', 'Large relief / earthwork', r.earthworkLikely ? 'yes' : terrain && terrain.count === terrain.requested && terrain.relief !== null && terrain.maxSlope !== null ? 'no' : 'unknown', `GSI DEM · ${terrain?.relief?.toFixed(1) ?? '—'} m / ${terrain?.maxSlope?.toFixed(1) ?? '—'}° · ${text('造成計画確認','Check grading plan')[lang]}`)
+  add('高低差・造成', 'Large relief / earthwork', r.earthworkLikely ? 'yes' : terrain && terrain.count === terrain.requested && terrain.relief !== null && terrain.maxSlope !== null ? 'no' : 'unknown', `${r.earthwork ? earthworkLevelText[r.earthwork.level][lang] + ' · ' : ''}GSI DEM · ${terrain?.relief?.toFixed(1) ?? '—'} m / ${terrain?.maxSlope?.toFixed(1) ?? '—'}° · ${text('造成計画確認','Check grading plan')[lang]}`)
   add(lotsLabel.ja, lotsLabel.en, 'unknown', `${lotText(r.siteLots)[lang]} · ${lotNote[lang]}`)
   return rows
 }

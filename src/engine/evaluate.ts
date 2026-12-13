@@ -13,6 +13,7 @@ import { orientedBounds } from './geometry'
 import { zoneNames,planningBasis,planningSource,planningValue } from './planningData'
 import { zoningProperties } from '../validation'
 import { checkExistingFeatures, FEATURE_LIMITATION } from './features'
+import { earthworkLevelText, earthworkSummary, estimateEarthwork, roughM3 } from './earthwork'
 
 export const routeScoring = text('接続距離は道路沿いの最短候補を使用。未算定なら敷地境界から最寄り変電所までの直線距離を使用。5 km以内で受電電圧の目安に合えば良好。', 'Score the shortest available road route. If none is available, use the straight distance from the parcel boundary to the nearest substation. Pass within 5 km when the voltage matches the receiving guide.')
 export function parseVoltages(value: unknown): number[] {
@@ -136,6 +137,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     { available: existing.available, gridSide: nearestAsset(origin, substations)?.coordinates }, layout)
   const landUnverified = evidence.terrain.count === 0 || evidence.terrain.meanSlope === null || evidence.terrain.count < evidence.terrain.requested / 2
   const platformAdverse = (evidence.terrain.maxSlope ?? 0) > SCREENING.terrainCautionSlope || (evidence.terrain.relief ?? 0) > SCREENING.terrainCautionReliefM
+  const earthwork = estimateEarthwork(evidence.terrain, areaM2)
   if (landUnverified || platformAdverse) fit.platformWarning = text(
     '平坦で整備済みの開発基盤を仮定した平面試算です。造成・擁壁・切盛土・進入勾配の成立性は未検証で、必要面積も平面上のみです。',
     'Flat, serviced development platform assumed. Grading, retaining structures, cut/fill and access gradients are unverified; required area is plan-area only.',
@@ -167,8 +169,8 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const evidenceWarnings: Finding[] = []
   if (fit.itMw <= 0) evidenceWarnings.push({ ...(fit.reason ?? text('配置探索で設備一式を確認できません。物理的・法的な開発不可の証明ではありません。', 'The concept search found no full-plant layout, not proof of physical or legal impossibility.')), summary: text('概念配置が成立せず、開発可否は未確認。配置探索は物理的・法的な不可の証明ではありません。', 'Concept packing found no viable campus; feasibility remains unresolved, not proven impossible.'), code: 'no-fit', category: 'site' })
   if (platformAdverse) evidenceWarnings.push({ ...text(
-    `敷地に${SCREENING.terrainCautionSlope}°を超える傾斜、または${SCREENING.terrainCautionReliefM} mを超える高低差があります。造成の計画が未確認のため「条件つき」です。土を切る量・盛る量は計算していません。`,
-    `Max slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m: The grading plan is unconfirmed, so the assessment is conditional. Cut and fill volumes have not been calculated.`,
+    `敷地に${SCREENING.terrainCautionSlope}°を超える傾斜、または${SCREENING.terrainCautionReliefM} mを超える高低差があります。造成の計画が未確認のため「条件つき」です。${earthwork ? earthworkSummary(earthwork).ja : '土を切る量・盛る量は計算していません。'}`,
+    `Max slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m: The grading plan is unconfirmed, so the assessment is conditional. ${earthwork ? earthworkSummary(earthwork).en : 'Cut and fill volumes have not been calculated.'}`,
   ), summary: text(`造成計画未確認：傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM} m。`, `Grading unresolved: slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m.`), code: 'grading-unverified', category: 'site', metricId: 'terrain' })
   if (landUnverified) evidenceWarnings.push({ ...text(
     (evidence.terrain.noData ?? 0) > 0 ? '公式DEMにno-dataがあります（水域または未収録）。陸地・海岸線は未確認。平坦地を仮定して試算し、造成可能性は不明です。' : 'DEM取得失敗・標高根拠不足。地形は不明です。平坦地を仮定して試算します（物理的な開発不可の判定ではありません）。',
@@ -354,7 +356,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
       terrain.maxSlope === null || terrain.relief === null ? 'unknown' : terrain.maxSlope > SCREENING.terrainFailSlope || terrain.relief > SCREENING.terrainFailReliefM ? 'fail' : platformAdverse ? 'caution' : 'pass',
       text(`${terrain.mean === null ? '標高タイル未取得・欠測により有効な標高サンプルがありません。' : ''}平均傾斜 ${terrain.meanSlope === null ? '不明' : `${fmt(terrain.meanSlope)}°`}、高低差 ${terrain.relief === null ? '不明' : `${fmt(terrain.relief)} m`}。有効${terrain.count}/${terrain.requested}点。測量ではありません。`,
         `${terrain.mean === null ? 'No valid elevation samples: DEM tiles unavailable or contain no-data. ' : ''}Mean slope ${terrain.meanSlope === null ? 'unknown' : `${fmt(terrain.meanSlope)}°`}; relief ${terrain.relief === null ? 'unknown' : `${fmt(terrain.relief)} m`}. ${terrain.count}/${terrain.requested} valid points. Not a survey.`),
-      text(`GSI dem_png z14。格子のRGB符号付24bit×0.01 m。傾斜=atan(hypot(dz/dx,dz/dy))、高低差=max−min。傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM} mは要確認・条件つき、>${SCREENING.terrainFailSlope}°または>${SCREENING.terrainFailReliefM} mは懸念として得点制限。造成量は不明。`, `GSI dem_png z14, grid RGB signed 24-bit × 0.01 m. Slope = atan(hypot(dz/dx,dz/dy)); relief = max−min. Slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m: Review / Conditional; >${SCREENING.terrainFailSlope}° or >${SCREENING.terrainFailReliefM} m: Concern / score cap. Grading quantities unknown.`),
+      text(`GSI dem_png z14。格子のRGB符号付24bit×0.01 m。傾斜=atan(hypot(dz/dx,dz/dy))、高低差=max−min。傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM} mは要確認・条件つき、>${SCREENING.terrainFailSlope}°または>${SCREENING.terrainFailReliefM} mは懸念として得点制限。造成量は概算のみ。`, `GSI dem_png z14, grid RGB signed 24-bit × 0.01 m. Slope = atan(hypot(dz/dx,dz/dy)); relief = max−min. Slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m: Review / Conditional; >${SCREENING.terrainFailSlope}° or >${SCREENING.terrainFailReliefM} m: Concern / score cap. Grading quantities are rough estimates only.`),
       { source: text('国土地理院 標高タイル', 'GSI elevation tiles'), sourceUrl: GSI_DEM_DOC, retrievedAt: terrain.retrievedAt, confidence: terrain.count ? 'estimated' : 'unknown', decisive: true }),
   ])
   if (zoning.residential) knockouts.push({ ...text(`公的${vintage}年データ：住居専用系が既知区域の${fmt(zoning.residentialKnownFraction * 100, 2)}%、既知区域は敷地の${fmt(zoning.knownFraction * 100, 2)}%。${ZONING_POLICY.ja}`, `Official ${vintage} zoning: exclusive residential ${fmt(zoning.residentialKnownFraction * 100, 2)}% of known zoning; known coverage ${fmt(zoning.knownFraction * 100, 2)}%. ${ZONING_POLICY.en}`),
@@ -424,11 +426,11 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     farmlandM2 > 0 ? 'caution' : 'unknown',
     text('農業委員会で現況・登記・農地法の許可/届出を確認。OSMの未収録は農地なしの証明ではありません。', 'Confirm current / registered status and Agricultural Land Act permit / notification with the agricultural committee. Missing OSM tags do not prove absence.'),
     text('OSM landuse=farmland/farm/orchardと敷地の正の交差。法的農地台帳ではない。採点対象外。', 'Positive parcel overlap with OSM landuse=farmland/farm/orchard. Not a legal farmland register; unscored.'), { scored: false }))
-  categories.find(c => c.id === 'site')!.metrics.push(metric('earthwork', text('造成許可の可能性', 'Earthwork permit likelihood'),
-    landUnverified ? text('標高データ不足', 'No usable terrain data') : platformAdverse ? text(mountainous ? '山地・急傾斜：造成許可の可能性あり' : '造成許可の可能性あり：窓口確認', mountainous ? 'Mountainous / steep terrain: earthwork permit may apply' : 'Earthwork permit may apply: confirm with office') : text('地形の閾値未満。許可要否は未確認', 'Below terrain screening threshold; permit applicability unconfirmed'),
-    platformAdverse ? 'caution' : 'unknown',
-    text('盛土規制法の適用は造成計画・区域で確認。DEM高低差を切土/盛土の高さとみなしません。', 'Confirm embankment-law applicability from works plan and regulated area. DEM relief is not cut / fill height.'),
-    text(`スクリーニング仮定：傾斜>${SCREENING.terrainCautionSlope}°または高低差>${SCREENING.terrainCautionReliefM} m。法定閾値ではない。採点対象外。`, `Screening assumption: slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m, not a statutory threshold; unscored.`),
+  categories.find(c => c.id === 'site')!.metrics.push(metric('earthwork', text('造成の規模・許可', 'Grading scale / permit'),
+    landUnverified ? text('標高データ不足', 'No usable terrain data') : earthwork ? text(`${earthworkLevelText[earthwork.level].ja} · 切土・盛土 各約${roughM3(earthwork.cutM3)} m³`, `${earthworkLevelText[earthwork.level].en} · ~${roughM3(earthwork.cutM3).replace('100未満', '<100')} m³ each cut / fill`) : platformAdverse ? text(mountainous ? '山地・急傾斜：造成許可の可能性あり' : '造成許可の可能性あり：窓口確認', mountainous ? 'Mountainous / steep terrain: earthwork permit may apply' : 'Earthwork permit may apply: confirm with office') : text('地形の閾値未満。許可要否は未確認', 'Below terrain screening threshold; permit applicability unconfirmed'),
+    platformAdverse || earthwork && earthwork.level !== 'minor' ? 'caution' : earthwork ? 'pass' : 'unknown',
+    text(`${earthwork && !landUnverified ? earthworkSummary(earthwork).ja : ''}盛土規制法の適用は造成計画・区域で確認。測量ではなく、造成済みの平地・擁壁・建物は反映されないことがあります。`, `${earthwork && !landUnverified ? earthworkSummary(earthwork).en + ' ' : ''}Confirm embankment-law applicability from works plan and regulated area. Not a survey; existing platforms, retaining walls and buildings may not show.`),
+    text(`敷地全体を平均標高（切土と盛土が釣り合う高さ）で平らにした概算。仮しきい値：最大の切土・盛土${SCREENING.earthworkMinorM} m以下=軽微、${SCREENING.earthworkLargeM} m超または傾斜${SCREENING.terrainFailSlope}°以上が${SCREENING.earthworkSteepShare * 100}%以上=大規模。法定値ではない。採点対象外。`, `Parcel levelled at its mean DEM height (cut = fill). Provisional: max cut / fill ≤${SCREENING.earthworkMinorM} m minor; >${SCREENING.earthworkLargeM} m or ≥${SCREENING.earthworkSteepShare * 100}% of slopes ≥${SCREENING.terrainFailSlope}° large. Not statutory; unscored.`),
     { source: text('GSI地形 / スクリーニング仮定', 'GSI terrain / screening assumptions'), sourceUrl: GSI_DEM_DOC, retrievedAt: terrain.retrievedAt, scored: false }))
   categories.find(c => c.id === 'regulation')!.metrics.push(metric('lots', lotsLabel, UNKNOWN, 'unknown',
     lotNote, registryCheck,
@@ -447,7 +449,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const verdict: Verdict = knockouts.length || score < 50 ? 'fail' : score >= 70 && adverseCount < 3 && !categories.some(c => c.verdict === 'fail') && completeness >= 50 && !insufficientHazards && !gridUnconfirmed && !landUnverified && !platformAdverse && !inundationConstraint && !residentialReview && fit.itMw > 0 && !evidence.pending?.length ? 'pass' : 'caution'
   const nearestTower = nearestAsset(site, all.filter(f => f.properties.power === 'tower' && f.geometry.type === 'Point'))
   return { planning:evidence.planning,zoningNames:zoning.codes.length?zoning.names:undefined, powerFailed: !!power.failure, gsiRetrievedAt:power.gsiRetrievedAt, gsiLineKm: power.gsiLineKm, gsiFailed: power.gsiFailed, towerFromBoundary:true, nearestTower, zoningLimits: { coverage: zoning.coverage, far: zoning.far }, farmlandChecked: power.state !== 'unavailable' && !power.featuresUnknown,
-    candidates, gridEstimate: connection, residentialOverlap: zoning.codes.some(code => code <= 7 || code === 13), score, verdict, completeness, hazardCompleteness, evidenceWarnings, knockouts, categories, fit, nearest66, nearest154, nearestLine, nearestSupply, nearestDc, nearestRoad: power.roadsUnknown ? null : nearestRoad, existing, areaM2, evaluatedAt: evidence.sampledAt, farmland, earthworkLikely: platformAdverse, mountainous }
+    candidates, gridEstimate: connection, residentialOverlap: zoning.codes.some(code => code <= 7 || code === 13), score, verdict, completeness, hazardCompleteness, evidenceWarnings, knockouts, categories, fit, nearest66, nearest154, nearestLine, nearestSupply, nearestDc, nearestRoad: power.roadsUnknown ? null : nearestRoad, existing, areaM2, evaluatedAt: evidence.sampledAt, farmland, earthworkLikely: platformAdverse || !!earthwork && earthwork.level !== 'minor', earthwork, mountainous }
 }
 
 export const SCORING_EXPLANATION = text(

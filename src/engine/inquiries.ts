@@ -14,6 +14,7 @@ import { area, centroid } from '@turf/turf'
 import { inquiryFlags, isInzai, municipality, utility, utilityRegion } from './inquiryState'
 import type { VoiceRequest } from './voiceCalls'
 import { hasRecordedAnswer } from './inquiryAnswers'
+import { earthworkSummary, roughM3 } from './earthwork'
 export { inquiryProgress, isInzai, municipality, utility, utilityRegion } from './inquiryState'
 
 export const INQUIRY_UI = {
@@ -92,7 +93,7 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
       text('相談から許可までの順序と時期を教えてください。', 'What steps and timing should we plan for?')],
     text('都市計画法', 'City Planning Act'), 'development-O01', ['development-R02', 'development-R03', 'development-R07'])
   if (flags.earthwork) add('earthwork', text('造成・盛土/切土', 'Earthwork / cut and fill'), text('盛土・造成許可担当', 'Earthwork permit office'),
-    text(`造成の一次確認（傾斜>${SCREENING.terrainCautionSlope}°・高低差>${SCREENING.terrainCautionReliefM}mは法定値ではない）。切土${a.cutHeightM ?? '未入力'}m / 盛土${a.fillHeightM ?? '未入力'}m。DEM高低差は造成高さではありません。`, `Preliminary earthwork screen (slope >${SCREENING.terrainCautionSlope}° / relief >${SCREENING.terrainCautionReliefM}m are not statutory thresholds). Cut ${a.cutHeightM ?? 'not entered'}m / fill ${a.fillHeightM ?? 'not entered'}m. DEM relief is not cut / fill height.`),
+    text(`造成の一次確認（傾斜>${SCREENING.terrainCautionSlope}°・高低差>${SCREENING.terrainCautionReliefM}mは法定値ではない）。切土${a.cutHeightM ?? '未入力'}m / 盛土${a.fillHeightM ?? '未入力'}m。${result.earthwork ? earthworkSummary(result.earthwork).ja : ''}DEM高低差は造成高さではありません。`, `Preliminary earthwork screen (slope >${SCREENING.terrainCautionSlope}° / relief >${SCREENING.terrainCautionReliefM}m are not statutory thresholds). Cut ${a.cutHeightM ?? 'not entered'}m / fill ${a.fillHeightM ?? 'not entered'}m. ${result.earthwork ? earthworkSummary(result.earthwork).en + ' ' : ''}DEM relief is not cut / fill height.`),
     [text('規制区域に入るか、造成断面・崖の高さ・工事区域面積による許可の要否、開発許可によるみなし許可、相談先を教えてください。', 'Confirm regulated area, permits by section / cliff height / works area, deemed permit under development approval and responsible office.')],
     text('宅地造成及び特定盛土等規制法', 'Act on Regulation of Residential Land Development and Specific Embankments'), null, ['development-R21', 'development-R22', 'development-R23', 'development-R24'])
   add('ordinance', text('独自条例の確認', 'Local ordinance check'), text('都市計画担当', 'city planning section'),
@@ -123,7 +124,10 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
       ? text(city.ja+' '+entry.office.ja.slice(4), city.en+' '+entry.office.en.replace(/^Municipal /i,''))
       : entry.office
     const inside = id === 'fill' && (result.fill?.state === '1' || result.fill?.state === '2') ? fillKinds[result.fill.state] : undefined
-    const questions = inside ? [text('計画している工事には許可や届出が必要ですか。対象となる面積や盛土・切土の高さを教えてください。','Does the planned work require a permit or notification? What area and cut or fill height thresholds apply?')] : entry.questions
+    const ew = result.earthwork
+    // Give the office our rough scale, so the answer can say whether a permit applies.
+    const scale = ew ? text(`標高データからの概算では、敷地全体を平らにすると最大で切土約${ew.maxCutM.toFixed(1)}m・盛土約${ew.maxFillM.toFixed(1)}m、土量は各約${roughM3(ew.cutM3)}m³になります。`, `A rough estimate from elevation data: levelling the whole parcel means up to about ${ew.maxCutM.toFixed(1)} m cut and ${ew.maxFillM.toFixed(1)} m fill, about ${roughM3(ew.cutM3).replace('100未満', '<100')} m³ each. `) : text('', '')
+    const questions = inside ? [text(scale.ja + '計画している工事には許可や届出が必要ですか。対象となる面積や盛土・切土の高さを教えてください。',scale.en + 'Does the planned work require a permit or notification? What area and cut or fill height thresholds apply?')] : entry.questions
     items.push({ id, ...entry, questions, office, why: inside ? text('公開地図では'+inside.ja+'の内側です。','The public map places the parcel inside the '+inside.en+'.') : text('公開資料だけでは敷地への適用を確認できません。','The public records do not establish whether this applies to the parcel.'), documents: [drawing], law: entry.topic, rules: [] })
   }
   if (local) {

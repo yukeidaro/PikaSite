@@ -175,6 +175,7 @@ export type Evaluation = {
   residentialOverlap?: boolean
   farmland?: { state: 'detected' | 'unknown'; areaM2: number }
   earthworkLikely?: boolean
+  earthwork?: import('./engine/earthwork').Earthwork | null
   mountainous?: boolean
   score: number
   verdict: Verdict

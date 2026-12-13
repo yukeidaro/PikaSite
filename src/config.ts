@@ -35,6 +35,11 @@ export const SCREENING = {
   terrainFailSlope: 15,
   terrainCautionReliefM: 5,
   terrainFailReliefM: 15,
+  // Grading scale (provisional, to be agreed with practitioners; not statutory): largest cut or fill height of a flat pad,
+  // and the share of the parcel at or above terrainFailSlope.
+  earthworkMinorM: 1,
+  earthworkLargeM: 5,
+  earthworkSteepShare: .1,
   evaluationBudgetMs: 7500,
   hallMinFootprintM2: 400,
   hallCoreM2PerFloor: 80,
