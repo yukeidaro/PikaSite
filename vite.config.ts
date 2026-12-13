@@ -45,6 +45,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
       __APP_VERSION__: JSON.stringify(version),
     },
     html: { cspNonce: nonce },
+    // Sign-in and database rows only: see src/backend/unusedSupabase.ts.
+    resolve: { alias: Object.fromEntries(['realtime', 'storage'].map(name => [`@supabase/${name}-js`, resolve(import.meta.dirname, 'src/backend/unusedSupabase.ts')])) },
     plugins: [react(), {
       name: 'workspace-csp',
       transformIndexHtml: html => html.replace('__PIKA_CSP__', policy),
