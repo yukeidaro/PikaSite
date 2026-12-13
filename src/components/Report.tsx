@@ -49,7 +49,7 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
   const [lookup, setLookup] = useState(0)
   const [copiedDraft, setCopiedDraft] = useState<string | null>(null)
   const [copyError, setCopyError] = useState(false)
-  const decision = projectDecision(result, assumptions, inquiries.utility, lang)
+  const decision = projectDecision(result, assumptions, inquiries, lang)
   const fit = result.fit
   const facts = draftFacts(site, result, assumptions, lang, address, addressState === 'ok')
   const generated = draftBody(facts, lang)
@@ -101,7 +101,7 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
         <p className="report-kicker">{tr('reportTitle', lang)}</p><h1>{site.name[lang]}</h1><p className="report-location">{sitePlace(site,lang)} · {coordinates(centroid(site.polygon).geometry.coordinates, lang)} · {(result.areaM2 / 10000).toFixed(2)} ha</p>
         <div className="report-summary"><div><span className={`badge ${decision.verdict}`}>{decision.label}</span><strong className="report-score mono">{result.score}<small>/100</small></strong></div><div><span>{tr(result.knockouts.length ? 'blockedCapacity' : 'capacity', lang)}</span><strong className="mono">{fit.itMw.toFixed(1)} MW</strong></div><div><span>{tr('receiving', lang)}</span><strong className="mono">{fit.mva.toFixed(1)} MVA</strong></div><div><span>{tr('completeness', lang)}</span><strong className="mono">{result.completeness}%</strong></div></div>
         {capacityNote(result, lang) && <p>{capacityNote(result, lang)}</p>}
-        <FiveQuestions required={decision.required} result={result} items={items} records={inquiries} lang={lang} />
+        <FiveQuestions required={decision.required} wanted={assumptions.supplyDate} result={result} items={items} records={inquiries} lang={lang} />
         <h2>{tr('unknowns', lang)}</h2><ul>{unknownMetrics.map(m => <li key={m.id}>{m.label[lang]}</li>)}</ul>
         <p className="report-small">{FACILITY_LABELS[assumptions.facilityType][lang]} · {inquiryProgress(items, inquiries, lang)}{fit.moduleCount !== undefined && ` · ${fit.moduleCount} ${lang === 'ja' ? '台' : 'modules'}`}</p>
         {hasRecordedUtilityValues(inquiries.utility) && <p className="report-small">{inquiries.utility.beforeBoundary ? BEFORE_BOUNDARY[lang] : text('電力会社回答', 'Utility reply')[lang]}: {inquiries.utility.capacityKva || '—'} kVA · {inquiries.utility.energizationDate || '—'} · {inquiries.utility.contributionYen || '—'} JPY</p>}
@@ -168,7 +168,7 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
             <p>{STATUS_LABELS[record?.status ?? 'not-asked'][lang]} · {record?.date || '—'} · {record?.who || '—'}{outcomeText(item.id, record)}</p>
             {(record?.nextAction || record?.dueDate) && <p>{lang === 'ja' ? '次にやること' : 'Next action'}: {record.nextAction || '—'}{record.dueDate && ` · ${lang === 'ja' ? '期日' : 'Due'} ${record.dueDate}`}</p>}
             <InquiryAnswerEvidence record={record} lang={lang} report />
-            {hasRecordedAnswer(record) && <><p>{record?.answer || '—'}</p>{record?.gap && <p>{record.gap}</p>}</>}
+            {hasRecordedAnswer(record) && <>{(record?.answer || !record?.replies?.length) && <p>{record?.answer || '—'}</p>}{record?.gap && <p>{record.gap}</p>}</>}
           </section>
         })}
         <RegulatorySources data={municipal} lang={lang} expanded={printInquiries} />

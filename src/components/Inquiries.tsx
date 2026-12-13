@@ -9,7 +9,7 @@ import { type Inquiry, officeKey, answerLog, emptyRecord, generateInquiries, INQ
 import { InquiryContact } from './InquiryContact'
 import { InquiryAnswerEvidence } from './InquiryAnswerEvidence'
 import { stakeholderPacket } from '../engine/stakeholderPacket'
-import { COMPARISONS, hasRecordedAnswer, hasRecordedUtilityValues, isComparison, PUBLIC_PREDICTIONS, updateReply } from '../engine/inquiryAnswers'
+import { COMPARISONS, hasRecordedAnswer, hasRecordedUtilityValues, isComparison, PUBLIC_PREDICTIONS, remaining, replyTo, updateReply, withReply } from '../engine/inquiryAnswers'
 import { printedContact, OfficeContact, RegulatorySources, SiteRuleChecks } from './InquirySources'
 import { Modal } from './ui'
 import { jstDate } from '../format'
@@ -59,8 +59,8 @@ export function Inquiries({ target, site, result, assumptions, records, saved, l
     {items.map((item, index) => {
       const selection = selectedRows(item.id, records[item.id])
       const record = { ...(records[item.id] ?? emptyRecord()), appliesTo: selection }
-      const script = inquiryDraft(item, site, result, assumptions, lang, true)
-      const email = inquiryDraft(item, site, result, assumptions, lang)
+      const script = inquiryDraft(remaining(item, record), site, result, assumptions, lang, true)
+      const email = inquiryDraft(remaining(item, record), site, result, assumptions, lang)
       const update = (patch: Partial<InquiryRecord>) => onChange(item.id, { ...record, ...patch })
       const state = progress.find(entry => entry.item.id === item.id)
       const prefecture = hasPrefectureRow(item.id) ? record.prefecture : undefined
@@ -111,10 +111,6 @@ function ReplyDialog({item,initial,lang,onSave,onClose}: {
   return <Modal title={item.office[lang]+' · '+text('回答・進捗を記録','Record reply / progress')[lang]} lang={lang} onClose={onClose}>
     <form className="dialog-content inquiry-card reply-editor" onSubmit={e => {
       e.preventDefault()
-      if (record.status === 'answered' && !record.comparison) {
-        setFeedback(text('公開データとの比較を選んでください。', 'Choose a comparison with public data.')[lang])
-        return
-      }
       if (record.status === 'answered' && !hasRecordedAnswer(record)) {
         setFeedback(text('回答内容または電力会社の回答値を入力してください。', 'Enter the reply or a value supplied by the utility.')[lang])
         return
@@ -124,7 +120,8 @@ function ReplyDialog({item,initial,lang,onSave,onClose}: {
     }}>
         <div className="inquiry-fields">
           <label>{text('状況', 'Status')[lang]}<select data-testid={`inquiry-status-${item.id}`} value={record.status} onChange={event => updateAnswer({ status: event.target.value as InquiryRecord['status'], date: record.date || jstDate(new Date().toISOString()) })}>{Object.entries(STATUS_LABELS).map(([key, label]) => <option key={key} value={key}>{label[lang]}</option>)}</select></label>
-          <label>{text('回答/照会日', 'Answer / inquiry date')[lang]}<input type="date" value={record.date} onChange={event => update({ date: event.target.value })} /></label>
+          <label>{(record.status === 'answered' ? text('回答日', 'Answer date') : text('照会日', 'Inquiry date'))[lang]}<input type="date" value={record.date} onChange={event => update({ date: event.target.value })} /></label>
+          {record.status === 'answered' && <label>{text('照会日', 'Inquiry date')[lang]}<input data-testid={`inquiry-asked-${item.id}`} type="date" value={record.askedDate ?? ''} onChange={event => update({ askedDate: event.target.value || undefined })} /></label>}
           <label>{text('結果', 'Result')[lang]}<select data-testid={`inquiry-outcome-${item.id}`} value={record.outcome ?? ''} onChange={event => {
             const outcome = isOutcome(event.target.value) ? event.target.value : undefined
             updateAnswer(outcome ? { outcome, status: 'answered' } : { outcome })
@@ -135,11 +132,15 @@ function ReplyDialog({item,initial,lang,onSave,onClose}: {
           <label>{text('期日', 'Due date')[lang]}<input data-testid={`inquiry-due-${item.id}`} type="date" value={record.dueDate ?? ''} onChange={event => update({ dueDate: event.target.value })} /></label>
         </div>
         <label>{text('回答記録', 'Recorded answer')[lang]}<textarea data-testid={`inquiry-answer-${item.id}`} rows={3} value={record.answer} onChange={event => updateAnswer({ answer: event.target.value })} /></label>
-        <label>{text('公開データとの比較（必須）', 'Comparison with public data (required for replies)')[lang]}<select aria-required={record.status === 'answered'} value={record.comparison ?? ''} onChange={event => {
+        {item.questions.length > 1 && <fieldset>
+          <legend>{text('質問ごとの回答（空欄の質問は、再照会の対象として残ります）', 'Reply per question (questions left blank stay open for a follow-up)')[lang]}</legend>
+          {item.questions.map((question, index) => <label key={question.ja}>{question[lang]}<input data-testid={`inquiry-reply-${item.id}-${index}`} value={replyTo(record, question.ja)} onChange={event => updateAnswer({ replies: withReply(record, question.ja, event.target.value) })} /></label>)}
+        </fieldset>}
+        <label>{text('公開データとの比較（任意）', 'Comparison with public data (optional)')[lang]}<select value={record.comparison ?? ''} onChange={event => {
           const choice = event.target.value
-          if (isComparison(choice)) updateAnswer({ comparison: choice })
+          updateAnswer({ comparison: isComparison(choice) ? choice : undefined })
         }}>
-          <option value="" disabled>{text('回答を記録するには比較タグを選択', 'Choose a comparison tag to record the answer')[lang]}</option>
+          <option value="">{text('未選択', 'Not chosen')[lang]}</option>
           {Object.entries(COMPARISONS).map(([key, label]) => <option key={key} value={key}>{label[lang]}</option>)}
         </select></label>
         <label>{text('理由・根拠','Reason given')[lang]}<textarea rows={2} value={record.reason ?? ''} onChange={event => update({ reason: event.target.value })} /><small>{text('類似案件で回答を再利用するため、窓口がその結論に至った理由を記録してください。','Record why the office reached its conclusion so colleagues can reuse the answer in similar cases.')[lang]}</small></label>

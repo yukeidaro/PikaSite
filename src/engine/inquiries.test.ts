@@ -4,8 +4,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LoadedFormDraft } from '../components/UtilityFormDraft'
 import { Report } from '../components/Report'
-import { boundaryRecords } from './inquiryAnswers'
-import { capacityNote, demand, projectDecision, shortSupply, targetMiss } from './project'
+import { boundaryRecords, openQuestions, remaining } from './inquiryAnswers'
+import { capacityNote, demand, projectDecision, shortSupply, targetMiss, lateSupply } from './project'
 import { fiveQuestions } from './diligence'
 import { exportRows, fallbackNotice, formDraft, type Forms } from './utilitySheet'
 import { inquiryIds, utilityRegion } from './inquiryState'
@@ -91,7 +91,7 @@ describe('site-specific inquiry work list', () => {
     evaluation.fit.targetFits = true
     expect(targetMiss(evaluation,DEFAULTS.targetMw,'en')).toBe('')
     const answer = { ...emptyRecord(), status: 'answered' as const, capacityKva: '100' }
-    const decision = projectDecision(evaluation, DEFAULTS, answer, 'en')
+    const decision = projectDecision(evaluation, DEFAULTS, { utility: answer }, 'en')
     expect(decision.verdict).toBe('fail')
     expect(decision.label).toContain('Power short')
     expect(evaluation.verdict).toBe('pass')
@@ -111,6 +111,41 @@ describe('site-specific inquiry work list', () => {
     expect(rows[4].detail).toContain(reply.answer)
     expect(questions({ fiber: { ...emptyRecord(), status: 'answered' } })[4].status).toBe('unknown')
     expect(questions({ utility: { ...reply, contributionYen: '0' } })[0].status).toBe('partial')
+  })
+  it('does not call a site promising when power comes late or an office has refused', () => {
+    const evaluation = result()
+    const wanted = { ...DEFAULTS, supplyDate: '2029-04-01' }
+    const kva = String(demand(evaluation.fit, wanted).kva + 1000)
+    const utility = { ...emptyRecord(), status: 'answered' as const, capacityKva: kva, energizationDate: '2031-04-01' }
+    const late = projectDecision(evaluation, wanted, { utility }, 'ja')
+    expect(late.verdict).toBe('caution')
+    expect(late.label).toBe('受電が希望より約24か月遅い · 回答 2031-04-01 / 希望 2029-04-01')
+    expect(projectDecision(evaluation, wanted, { utility: { ...utility, energizationDate: '2029-03-31' } }, 'ja').verdict).toBe('pass')
+    // No date asked for, or a reply from before the boundary changed: nothing to compare.
+    expect(projectDecision(evaluation, DEFAULTS, { utility }, 'ja').verdict).toBe('pass')
+    expect(lateSupply({ ...utility, beforeBoundary: true }, '2029-04-01')).toBeNull()
+    const refused = projectDecision(evaluation, wanted, { utility, planning: { ...emptyRecord(), status: 'answered', answer: '建築できません', outcome: 'ng' } }, 'ja')
+    expect(refused.verdict).toBe('fail')
+    expect(refused.label).toContain('窓口が不可と回答（1件）')
+    // The prefecture's refusal counts even while the municipality has not answered.
+    expect(projectDecision(evaluation, wanted, { development: { ...emptyRecord(), prefecture: { outcome: 'ng', date: '', who: '', note: '' } } }, 'en').label).toBe('Refused by an office (1)')
+
+    const items = generateInquiries(site, evaluation, wanted)
+    const questions = (records = {}) => fiveQuestions(evaluation, items, records, 'ja', demand(evaluation.fit, wanted).kva, wanted.supplyDate)
+    expect(questions({ utility })[0]).toMatchObject({ status: 'late', detail: late.label })
+    const reply = { ...emptyRecord(), status: 'answered' as const, answer: '回答' }
+    const fiber = items.find(i => i.id === 'fiber')!
+    expect(questions({ fiber: { ...reply, outcome: 'conditional' } })[4].status).toBe('conditional')
+    expect(questions({ fiber: { ...reply, outcome: 'ng' } })[4].status).toBe('refused')
+    // One of several questions answered: the topic is only partly known and the rest stay open.
+    expect(fiber.questions.length).toBeGreaterThan(1)
+    const partly = { ...emptyRecord(), status: 'answered' as const, replies: [{ q: fiber.questions[0].ja, a: '引き込み可能' }] }
+    expect(questions({ fiber: partly })[4]).toMatchObject({ status: 'partial', open: [fiber] })
+    expect(questions({ fiber: partly })[4].detail).toContain('引き込み可能')
+    expect(openQuestions(fiber.questions, partly)).toEqual(fiber.questions.slice(1))
+    expect(remaining(fiber, partly).questions).toEqual(fiber.questions.slice(1))
+    expect(remaining(fiber, reply)).toBe(fiber)
+    expect(remaining(fiber, { ...partly, status: 'asked' })).toBe(fiber)
   })
   it('keeps each form in printed order and only fills supported fields', () => {
     const evaluation = result()
@@ -279,6 +314,14 @@ describe('site-specific inquiry work list', () => {
     const classified = updateReply(draft, { comparison: 'differs' }, date)
     expect(classified.status).toBe('asked')
     const recorded = updateReply(classified,{status:'answered'},date)
+    // Asked on the 1st, answered on the 14th: both days are kept unless the user sets the answer date.
+    const sent = { ...emptyRecord(), status: 'asked' as const, date: '2026-12-01' }
+    expect(updateReply(sent, { status: 'answered', date: sent.date }, '2026-12-14')).toMatchObject({ askedDate: '2026-12-01', date: '2026-12-14' })
+    expect(updateReply(sent, { status: 'answered', date: '2026-12-10' }, '2026-12-14')).toMatchObject({ askedDate: '2026-12-01', date: '2026-12-10' })
+    const partly = updateReply(sent, { status: 'answered', replies: [{ q: 'A', a: 'yes' }] }, '2026-12-14')
+    expect(updateReply(partly, { reason: 'x' }, '2026-12-20').date).toBe('2026-12-14')
+    // More of the reply after a follow-up closes the follow-up and dates the reply.
+    expect(updateReply({ ...partly, reAskedAt: '2026-12-15T00:00:00Z' }, { replies: [{ q: 'A', a: 'yes' }, { q: 'B', a: 'no' }] }, '2026-12-20')).toMatchObject({ reAskedAt: undefined, date: '2026-12-20', askedDate: '2026-12-01' })
     expect(updateReply(recorded,{status:'asked'},date).status).toBe('asked')
     expect(recorded).toMatchObject({ status: 'answered', comparison: 'differs', date })
     expect(hasRecordedAnswer(recorded)).toBe(true)

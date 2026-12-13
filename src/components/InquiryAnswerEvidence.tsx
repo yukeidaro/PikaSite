@@ -1,4 +1,4 @@
-import { BEFORE_BOUNDARY, AGENT_REVIEW, COMPARISONS, hasAgentAnswers, hasRecordedAnswer, RECORDED_ANSWER } from '../engine/inquiryAnswers'
+import { BEFORE_BOUNDARY, AGENT_REVIEW, COMPARISONS, hasRecordedAnswer, RECORDED_ANSWER } from '../engine/inquiryAnswers'
 import type { InquiryCall, InquiryRecord, Lang } from '../types'
 import { text } from '../types'
 import { InquiryUpdateVisual } from './InquiryUpdateVisual'
@@ -25,15 +25,14 @@ function CallEvidence({ call, lang, report }: { call: InquiryCall; lang: Lang; r
 
 export function InquiryAnswerEvidence({ record, lang, report = false }: { record?: InquiryRecord; lang: Lang; report?: boolean }) {
   if (!record) return null
-  const agent = hasAgentAnswers(record)
   const answered = hasRecordedAnswer(record)
   const calls = [...(record.agentCalls ?? [])].reverse()
   return <div className="inquiry-answer-evidence">
     {answered && <p><strong className="inquiry-answer-badge">{(record.beforeBoundary ? BEFORE_BOUNDARY : RECORDED_ANSWER)[lang]}</strong>
       {record.comparison && <> · {COMPARISONS[record.comparison][lang]}</>}
-      {!agent && !record.comparison && <> · {text('過去の記録：比較タグなし', 'Legacy reply: no comparison tag')[lang]}</>}
-      {agent && <> · {text('デモ参加者の回答（実際の窓口回答ではありません）', 'Demo participant answer (not a real office reply)')[lang]}</>}
     </p>}
+    {answered && record.askedDate && <p>{text('照会日', 'Asked')[lang]} {record.askedDate} → {text('回答日', 'Answered')[lang]} {record.date}</p>}
+    {answered && record.replies?.map(reply => <p key={reply.q}><strong>{reply.q}</strong> → {reply.a}</p>)}
     {answered && record.reason && <p><strong>{text('理由・根拠', 'Reason given')[lang]}</strong> · {record.reason}</p>}
     {calls[0] && <CallEvidence call={calls[0]} lang={lang} report={report} />}
     {calls.length > 1 && <details className="inquiry-update-history" open={report}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRequest, requestedPlace } from './AgentHome'
+import { parseRequest, requestedPlace, sampleFor } from './AgentHome'
 
 describe('agent request parsing', () => {
   it('reads capacity and region from English requests', () => {
@@ -37,5 +37,23 @@ describe('sea and offshore requests', () => {
     expect(parseRequest('北海道に5MWのデータセンターを建てたい')).toMatchObject({ siteKind: 'land', region: 'ishikari' })
     expect(parseRequest('海外の候補と比べたい')).toMatchObject({ siteKind: 'land' })
     expect(parseRequest('海沿いの土地に建てたい')).toMatchObject({ siteKind: 'land' })
+  })
+
+  it('opens the sample a request names, and no sample for an address that none covers', () => {
+    const asked = '千葉県印西市鹿黒南でIT 10MW、2029年4月受電希望'
+    expect(parseRequest(asked)).toMatchObject({ mw: 10, region: 'inzai', supplyDate: '2029-04-01' })
+    expect(parseRequest('印西で10MW、2030年12月15日に受電したい').supplyDate).toBe('2030-12-15')
+    expect(parseRequest('印西で10MW').supplyDate).toBe('')
+    expect(sampleFor(asked, 'inzai')).toEqual({ sample: expect.objectContaining({ id: 'inzai-kaguro' }) })
+    expect(sampleFor('白井市で10MWのデータセンター', 'inzai').sample?.id).toBe('shiroi')
+    expect(sampleFor('Kaguro Minami, Inzai 10 MW', 'inzai').sample?.id).toBe('inzai-kaguro')
+    // A region, a municipality alone or a general word still opens the region's first sample.
+    for (const prompt of ['印西で10MW', '千葉県印西市に10MWのデータセンターを建てたい', '印西市の候補地を探して', '印西市周辺で30MW', '印西市10MW', 'A 30 MW site in Inzai'])
+      expect(sampleFor(prompt, 'inzai'), prompt).toEqual({ sample: expect.objectContaining({ id: 'inzai-upland' }) })
+    // A town or lot that no sample covers is handed to the address search, never swapped for another parcel.
+    expect(sampleFor('千葉県印西市大森2364-2に20MW', 'inzai')).toEqual({ address: '千葉県印西市大森2364-2' })
+    expect(sampleFor('印西市牧の原で30MWを検討', 'inzai')).toEqual({ address: '印西市牧の原' })
+    expect(sampleFor('北海道石狩市新港南1丁目に5MW', 'ishikari')).toEqual({ address: '北海道石狩市新港南1丁目' })
+    expect(sampleFor('北海道に5MWのデータセンターを建てたい', 'ishikari').sample?.id).toBe('ishikari')
   })
 })

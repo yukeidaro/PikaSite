@@ -25,7 +25,7 @@ test('an office result, next action and due date show on the card, the cross-sit
   await page.getByTestId('inquiry-outcome-planning').selectOption('ok')
   await expect(page.getByTestId('inquiry-status-planning')).toHaveValue('answered')
   await page.getByTestId('inquiry-answer-planning').fill('Synthetic test reply: office use is allowed.')
-  await page.getByLabel('Comparison with public data (required for replies)').selectOption('new_info')
+  await page.getByLabel('Comparison with public data (optional)').selectOption('new_info')
   await page.getByTestId('inquiry-next-planning').fill('Book the prior consultation')
   await page.getByTestId('inquiry-due-planning').fill('2020-01-15')
   // The prefecture is recorded on its own line and can disagree with the city.
@@ -119,7 +119,7 @@ test('switching sites keeps other sites read-only and the attention filter selec
   await page.getByTestId('record-reply-planning').click()
   await page.getByTestId('inquiry-outcome-planning').selectOption('ok')
   await page.getByTestId('inquiry-answer-planning').fill('Reply for river site')
-  await page.getByLabel('Comparison with public data (required for replies)').selectOption('new_info')
+  await page.getByLabel('Comparison with public data (optional)').selectOption('new_info')
   await page.getByTestId('inquiry-next-planning').fill('Follow up')
   await page.getByTestId('inquiry-due-planning').fill('2020-01-15')
   await page.getByRole('button', { name: 'Save reply' }).click()

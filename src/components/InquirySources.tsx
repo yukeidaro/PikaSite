@@ -23,7 +23,7 @@ export function RegulatorySources({ data, lang, expanded = false }: { data: Muni
   const sources = [...new Map(data.rules.flatMap(rule => rule.sources).map(source => [source.url, source])).values()]
   return <details className="regulatory-sources" open={expanded}><summary>{INQUIRY_UI.sources[lang]}</summary>
     <p>{text('提示引用のみ。取得日は調査記録によるもので、取得証跡・現行版・個別適用は未照合です。', 'Supplied excerpts only. Retrieval dates are from the research; acquisition evidence, current versions and site applicability were not independently established.')[lang]}</p>
-    {reviews.map(([name, url]) => <p key={name}><a href={url} target="_blank" rel="noreferrer">{name}</a> · {text('独立モデル検証、信頼度55–60/100', 'Independent model verification, confidence 55–60/100')[lang]}</p>)}
+    {reviews.map(([name, url]) => <p key={name}><a href={url} target="_blank" rel="noreferrer">{name}</a> · {text('引用の検証記録', 'Verification record for the excerpts')[lang]}</p>)}
     {sources.map(source => <p key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a> · {source.retrievedAt}</p>)}
   </details>
 }

@@ -132,14 +132,14 @@ export function LiveInquiryCall({ session, script, questions, lang, onFinish, on
       <InquiryUpdateVisual rows={updates} lang={lang} state={status !== 'ended' ? 'listening' : saved ? 'saved' : 'unsaved'} />
     </details>
     {result?.status === 'ended' && <>
-      <p className="notice info">{AGENT_REVIEW[lang]} · {text('デモの回答は実際の窓口回答ではありません。', 'Demo answers are not replies from a real office.')[lang]}</p>
+      <p className="notice info">{AGENT_REVIEW[lang]}</p>
       {missed && <p role="status" className="notice warning">{tr('missedOffice', lang)}</p>}
       {!missed && unanswered.length === questions.length && <p>{text('回答は記録されませんでした。', 'No answers were recorded.')[lang]}</p>}
       {unanswered.length > 0 && unanswered.length < questions.length && <p>{text(`未回答の質問：${unanswered.length}件`, `Unanswered questions: ${unanswered.length}`)[lang]}</p>}
       {!missed && result.summary && <p><strong>{text('通話要約：', 'Call summary: ')[lang]}</strong>{result.summary}</p>}
       {!missed && !!result.next_steps.length && <ul>{result.next_steps.map((step, index) => <li key={index}>{step}</li>)}</ul>}
       {!saved && <p role="alert">{text('通話を保存できませんでした。', 'Could not save this call.')[lang]} <button className="button secondary" onClick={() => setSaved(onFinish(result))}>{text('再試行', 'Retry')[lang]}</button></p>}
-      <button className={`button ${saved && answered.size ? 'primary' : 'secondary'}`} onClick={onClose}>{(saved && answered.size ? text('更新した候補地の情報を見る', 'View updated site information') : text('閉じる', 'Close call panel'))[lang]}{saved && answered.size > 0 && <Icon name="arrow" size={15} />}</button>
+      <button className={`button ${saved && answered.size ? 'primary' : 'secondary'}`} onClick={onClose}>{(saved && answered.size ? text('通話記録を見る', 'View the call record') : text('閉じる', 'Close call panel'))[lang]}{saved && answered.size > 0 && <Icon name="arrow" size={15} />}</button>
     </>}
   </div>
 }

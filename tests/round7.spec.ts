@@ -37,7 +37,7 @@ test('Inzai inquiries, genuine drafts and saved replies persist; modular type ch
   await fire.getByRole('button', { name: 'Record reply' }).click()
   await page.getByTestId('inquiry-status-fire').selectOption('answered')
   await page.getByTestId('inquiry-answer-fire').fill('Demo record — confirm final battery specifications; not an official reply.')
-  await fire.getByLabel('Comparison with public data (required for replies)').selectOption('new_info')
+  await fire.getByLabel('Comparison with public data (optional)').selectOption('new_info')
   await fire.getByRole('button', { name: 'Save reply' }).click()
   await fire.getByText('Email text (copy to use, never sent automatically)', { exact: true }).click()
   await expect(page.getByTestId('inquiry-progress')).toContainText('1 of')

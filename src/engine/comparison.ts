@@ -17,7 +17,7 @@ export function comparisonCells(s:SavedSite,lang:Lang,showUtility:boolean):Cell[
   const t = (ja:string,en:string) => text(ja,en)[lang]
   const {assumptions:a,evaluation:e} = s
   const reply = s.inquiries?.utility
-  const decision = projectDecision(e,a,reply,lang)
+  const decision = projectDecision(e,a,s.inquiries,lang)
   const target = a.targetStated ? targetMiss(e,a.targetMw,lang) || t('はい','Yes') : t('未入力','Not stated')
   const module = a.modules.find(m=>m.id === a.moduleId)
   const scenario = a.facilityType === 'container' ? `${e.fit.moduleCount ?? 0} × ${module?.itKw ?? '—'} kW` : `${a.floors}F · ${a.rackKw} kW/rack`

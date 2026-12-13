@@ -1,7 +1,7 @@
 import type { InquiryEvent, InquiryOutcome, InquiryRecord, InquiryRecords, Lang, LevelReply, MunicipalData, SavedSite, Text } from '../types'
 import { text } from '../types'
 import { emptyRecord, generateInquiries, STATUS_LABELS, type Inquiry } from './inquiries'
-import { hasRecordedAnswer } from './inquiryAnswers'
+import { hasPrefectureRow, hasRecordedAnswer, officeOutcome, openQuestions, overallOutcome, prefectureOutcome } from './inquiryAnswers'
 import { spreadsheet } from './deliverable'
 import { sitePlace } from './addressLots'
 import type { ThreadStatus } from './googleMail'
@@ -17,19 +17,9 @@ const OUTCOMES: InquiryOutcome[] = ['ok', 'conditional', 'ng']
 export const isOutcome = (value: unknown): value is InquiryOutcome => OUTCOMES.includes(value as InquiryOutcome)
 
 /** Topics where a prefectural office can rule separately from the municipality. */
-const PREFECTURE_TOPICS = ['planning', 'building', 'development', 'earthwork', 'fill', 'forest', 'farmland', 'river', 'heritage', 'ordinance']
-export const hasPrefectureRow = (id: string) => PREFECTURE_TOPICS.includes(id)
+export { hasPrefectureRow, officeOutcome, prefectureOutcome, overallOutcome }
 export const emptyLevel = (): LevelReply => ({ date: '', who: '', note: '' })
-
 const answered = (record?: InquiryRecord) => !!record && hasRecordedAnswer(record) && !record.beforeBoundary
-/** The office's own conclusion counts only while its reply still applies to the current boundary. */
-export const officeOutcome = (record?: InquiryRecord) => answered(record) ? record?.outcome : undefined
-export const prefectureOutcome = (id: string, record?: InquiryRecord) => hasPrefectureRow(id) && !record?.beforeBoundary ? record?.prefecture?.outcome : undefined
-/** One refusal stops the topic, whichever office gave it. */
-export function overallOutcome(id: string, record?: InquiryRecord): InquiryOutcome | undefined {
-  const found = [officeOutcome(record), prefectureOutcome(id, record)]
-  return (['ng', 'conditional', 'ok'] as const).find(outcome => found.includes(outcome))
-}
 /** A passed date matters while something is still to be done: no reply yet, or a next step written down. */
 export function isOverdue(record: InquiryRecord | undefined, today: string) {
   return !!record?.dueDate && record.dueDate < today && (!answered(record) || !!record.nextAction?.trim())
@@ -137,15 +127,20 @@ export function progressCsv(rows: SiteProgress[], lang: Lang) {
 
 // One site at a glance: what the user has to do, what is waiting on an office, and what has happened lately.
 export type SiteStatus = { todo: ProgressItem[]; waiting: ProgressItem[]; notAsked: ProgressItem[]; recent: { item: Inquiry; event: InquiryEvent }[]; counts: ProgressCounts; calls: number; emails: number }
-const mailNeedsAttention = (record: InquiryRecord) => record.status === 'asked' && (!!record.mailReply || !!record.mailBounced)
+/** A question is out with the office: the first one, or a follow-up for what it left unanswered. */
+const awaiting = (record: InquiryRecord) => record.status === 'asked' || !!record.reAskedAt
+const mailNeedsAttention = (record: InquiryRecord) => awaiting(record) && (!!record.mailReply || !!record.mailBounced)
 const mailReason = (record: InquiryRecord, lang: Lang) => record.mailBounced
   ? text('メールが届かなかった可能性があります。宛先を確認する', 'The email may not have been delivered. Check the address')[lang]
   : text('返信メールが届いています。内容を読んで回答を記録する', 'A reply email has arrived. Read it and record the reply')[lang]
-const rank = (entry: ProgressItem) => entry.overdue ? 0 : mailNeedsAttention(entry.record) ? 1 : entry.outcome === 'ng' ? 2 : entry.record.beforeBoundary ? 3 : 4
+/** Questions still to ask again; none while a follow-up is out. */
+const unanswered = (entry: ProgressItem) => entry.record.reAskedAt ? 0 : openQuestions(entry.item.questions, entry.record).length
+const rank = (entry: ProgressItem) => entry.overdue ? 0 : mailNeedsAttention(entry.record) ? 1 : entry.outcome === 'ng' ? 2 : unanswered(entry) ? 3 : entry.record.beforeBoundary ? 4 : 5
 export function siteStatus(progress: ProgressItem[]): SiteStatus {
-  const todo = progress.filter(entry => entry.overdue || mailNeedsAttention(entry.record) || entry.outcome === 'ng' || !!entry.record.beforeBoundary || !!entry.record.nextAction?.trim())
+  const todo = progress.filter(entry => entry.overdue || mailNeedsAttention(entry.record) || entry.outcome === 'ng' || unanswered(entry) > 0 || !!entry.record.beforeBoundary || !!entry.record.nextAction?.trim())
     .sort((a, b) => rank(a) - rank(b) || (a.record.dueDate || '9999').localeCompare(b.record.dueDate || '9999'))
-  const waiting = progress.filter(entry => entry.record.status === 'asked').sort((a, b) => (a.record.date || '9999').localeCompare(b.record.date || '9999'))
+  // A reply or a bounce is the user's move now, so that office is no longer waiting.
+  const waiting = progress.filter(entry => awaiting(entry.record) && !mailNeedsAttention(entry.record)).sort((a, b) => (a.record.date || '9999').localeCompare(b.record.date || '9999'))
   const notAsked = progress.filter(entry => entry.record.status === 'not-asked' && !todo.includes(entry))
   const events = progress.flatMap(entry => (entry.record.history ?? []).map(event => ({ item: entry.item, event })))
   return {
@@ -164,5 +159,6 @@ export function todoReason(entry: ProgressItem, lang: Lang): string {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   if (mailNeedsAttention(entry.record)) return mailReason(entry.record, lang)
   return entry.record.nextAction?.trim() || (entry.outcome === 'ng' ? t('不可の回答。進め方を決める', 'Refused. Decide how to proceed')
+    : unanswered(entry) ? t(`未回答の質問が${unanswered(entry)}件。残りを再照会する`, `${unanswered(entry)} question(s) unanswered. Ask again for the rest`)
     : entry.record.beforeBoundary ? t('境界を変えたので、回答がまだ当てはまるか確認する', 'The boundary changed. Confirm the reply still applies') : t('期日を過ぎています', 'Past its due date'))
 }

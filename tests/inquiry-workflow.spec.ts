@@ -22,7 +22,7 @@ async function openInquiries(page: Page) {
   return fire
 }
 
-test('confirmed demo call polls a live transcript and saves tagged inquiry answers', async ({ page }) => {
+test('confirmed demo call polls a live transcript and is kept as a call record, not as an office reply', async ({ page }) => {
   const requests: VoiceRequest[] = []
   let health = 0, polls = 0, hangups = 0, answerAvailable = false
   const reply = { question_id: 'fire-1', answer: 'Demo participant requested a site outline.', matches_prediction: 'differs', note: 'Test fixture, not an office reply.' }
@@ -78,7 +78,7 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   await page.screenshot({ path: 'test-results/map-call-before.png' })
   answerAvailable = true
   await expect(dialog.getByTestId('inquiry-update')).toContainText('1 Changed')
-  await expect(dialog.getByTestId('inquiry-update')).not.toContainText('Saved to this site')
+  await expect(dialog.getByTestId('inquiry-update')).not.toContainText('Saved as a call record')
   await expect(mapUpdate).toContainText(reply.answer)
   await expect(mapUpdate).not.toHaveClass(/is-saved/)
   await expect(page.locator('.inquiry-parcel-glow')).toHaveAttribute('d', /^M/)
@@ -93,8 +93,8 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   await dialog.getByRole('button', { name: 'Hang up' }).click()
   await expect(dialog).toContainText('Mock call summary.')
   const visual = dialog.getByTestId('inquiry-update')
-  await expect(visual).toContainText('Site information updated')
-  await expect(visual).toContainText('Saved to this site')
+  await expect(visual).toContainText('Demo call recorded')
+  await expect(visual).toContainText('Saved as a call record')
   await expect(visual).toContainText('1 Changed')
   await expect(visual).toContainText('2 still open')
   await expect(visual.getByTestId('information-update-fire-1').locator('.inquiry-update-before')).toContainText(requests[0].questions[0].prediction!)
@@ -119,13 +119,14 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   await page.screenshot({ path: 'test-results/map-call-mobile.png' })
   await page.setViewportSize(viewport)
   expect(hangups).toBe(1)
-  await dialog.getByRole('button', { name: 'View updated site information' }).click()
-  await expect(fire.locator('.reply-status')).toHaveText('Answered')
+  await dialog.getByRole('button', { name: 'View the call record' }).click()
+  // A demo call never answers the inquiry.
+  await expect(fire.locator('.reply-status')).toHaveText('Not asked')
   await expect(mapUpdate).toHaveAttribute('data-state', 'saved')
   await expect(fire.getByTestId('inquiry-update')).toContainText('2 still open')
   await expect(fire.getByTestId('information-update-fire-1').locator('.inquiry-update-before')).toContainText(requests[0].questions[0].prediction!)
   await expect(fire).toContainText('Demo participant requested a site outline')
-  await expect(fire.getByText('Confirmed by recorded answer', { exact: true })).toBeVisible()
+  await expect(fire.getByText('Confirmed by recorded answer', { exact: true })).toHaveCount(0)
   await expect(fire).toContainText('not a real office reply')
   // Replies now update the working site; explicit Save candidate owns shortlist failure/retry.
   await page.evaluate(() => {
@@ -142,7 +143,7 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   await save.click()
   await expect(page.getByRole('status').filter({ hasText: 'Could not save.' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('sitecheck:shortlist:v1'))).toBeNull()
-  await expect(fire.locator('.reply-status')).toHaveText('Answered')
+  await expect(fire.locator('.reply-status')).toHaveText('Not asked')
   await save.click()
   await expect(page.getByRole('status').filter({ hasText: 'Candidate saved to shortlist' })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Could not save.' })).toHaveCount(0)
@@ -150,7 +151,7 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   await page.getByTestId('open-sites').click()
   await page.locator('.saved-list button').first().click()
   await page.getByTestId('open-inquiries').click()
-  await expect(fire.locator('.reply-status')).toHaveText('Answered')
+  await expect(fire.locator('.reply-status')).toHaveText('Not asked')
   await expect(mapUpdate).toHaveAttribute('data-state', 'saved')
   await expect(fire.getByTestId('inquiry-update')).toContainText('2 still open')
   await expect(fire.getByTestId('information-update-fire-1').locator('.inquiry-update-before')).toContainText(requests[0].questions[0].prediction!)
@@ -180,7 +181,7 @@ test('confirmed demo call polls a live transcript and saves tagged inquiry answe
   expect(stored).toContain('"comparison":"differs"')
   expect(stored).not.toContain('officeJoinUrl')
   await page.getByRole('button', { name: 'Switch to Japanese' }).click()
-  await expect(fire.getByTestId('inquiry-update')).toContainText('候補地の情報を更新しました')
+  await expect(fire.getByTestId('inquiry-update')).toContainText('デモ通話を記録しました')
   await expect(fire.getByTestId('inquiry-update')).toContainText('2 未確認')
 })
 
@@ -212,9 +213,11 @@ test('unavailable voice never dials the office; packets print to one A4 page and
   const completed = 'Practitioner demo entry: ask about review of the battery grouping.'
   await fire.getByTestId('inquiry-answer-fire').fill(completed)
   await expect(fire.getByText('Confirmed by recorded answer', { exact: true })).toHaveCount(0)
+  // The comparison with public data is optional: a reply saves without it.
   await fire.getByRole('button', { name: 'Save reply' }).click()
-  await expect(fire.getByRole('alert')).toContainText('Choose a comparison')
-  await fire.getByLabel('Comparison with public data (required for replies)').selectOption('new_info')
+  await expect(fire.locator('.reply-status')).toHaveText('Answered')
+  await fire.getByRole('button', { name: 'Record reply' }).click()
+  await fire.getByLabel('Comparison with public data (optional)').selectOption('new_info')
   await fire.getByRole('button', { name: 'Save reply' }).click()
   await expect(fire.locator('.reply-status')).toHaveText('Answered')
   await expect(fire.getByText('Confirmed by recorded answer', { exact: true })).toBeVisible()

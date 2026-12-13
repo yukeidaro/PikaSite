@@ -105,8 +105,8 @@ export function InquiryContact({ item, record, voiceService, request, script, pa
       const code = codeField.current?.value
       if (voiceService.accessCodeRequired && code !== undefined) sessionStorage.setItem(codeStorageKey(voiceService), code)
       const invitation = await startVoiceCall(voiceService, request, code)
+      // A demo call reaches no office, so the inquiry's status and date stay as they are.
       setSession({ invitation, request, script: callScript })
-      if (record.status !== 'answered') markAsked()
     } catch (error) {
       setFailed(error instanceof IncorrectAccessCode ? 'code' : 'service')
     } finally {

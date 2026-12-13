@@ -125,3 +125,29 @@ test('a screened candidate can be saved and reopened after refreshing the map ha
   await page.reload()
   await expect(page.getByTestId('agent-prompt')).toBeVisible()
 })
+
+test('a named town opens its own sample with the requested date, and an address no sample covers goes to the address search', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('sitecheck:language:v1', 'ja'); localStorage.setItem('sitecheck:external-services:v1', 'false') })
+  await page.goto('/#agent')
+  // An address outside the samples is never answered with another parcel.
+  await page.getByTestId('agent-prompt').fill('千葉県印西市大森2364-2に20MW、2030年10月受電希望')
+  await page.getByTestId('agent-prompt').press('Enter')
+  await expect(page.locator('.agent-say').last()).toContainText('「千葉県印西市大森2364-2」は収録済みのサンプル区画にありません')
+  await expect(page.getByTestId('agent-open-site')).toHaveCount(0)
+  await page.getByTestId('agent-find-address').click()
+  await expect(page.getByTestId('agent-prompt')).toHaveCount(0)
+  await expect(page.locator('.address-search input')).toHaveValue('千葉県印西市大森2364-2')
+  await expect(page.getByTestId('evaluation-result')).toHaveCount(0)
+
+  await page.goto('/#agent')
+  await page.reload()
+  await page.getByTestId('agent-prompt').fill('千葉県印西市鹿黒南でIT 10MW、2029年4月受電希望')
+  await page.getByTestId('agent-prompt').press('Enter')
+  await expect(page.getByTestId('agent-open-site')).toBeVisible({ timeout: 30_000 })
+  await page.getByTestId('agent-open-site').click()
+  await expect(page.getByTestId('evaluation-result')).toBeVisible()
+  await expect(page.locator('body')).toContainText('鹿黒南')
+  // The requested date travels with the request into the site's plan.
+  await page.locator('.panel-actions').getByRole('button', { name: '検討書を開く', exact: true }).click()
+  await expect(page.locator('.report-plan')).toContainText('2029-04-01')
+})

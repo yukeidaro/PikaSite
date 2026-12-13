@@ -5,7 +5,7 @@ import { jstDate } from '../format'
 import { gsiLineLabel, gsiFailure, gsiEmpty, gsiBasis } from '../engine/powerLabels'
 import { text, type Evaluation, type Nearest, type InquiryRecords, type Lang, type Metric, type Site } from '../types'
 import { HAZARD_CATALOG, ZONING_CATALOG } from '../config'
-import { hasRecordedAnswer } from './inquiryAnswers'
+import { hasRecordedAnswer, answerText } from './inquiryAnswers'
 import { surveyOffices } from './phoneInquiry'
 import type { Inquiry } from './inquiries'
 import { earthworkLevelText } from './earthwork'
@@ -219,7 +219,8 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   const reply = (id: string) => {
     const r = records[id]
     if (!r || r.status !== 'answered' || r.beforeBoundary || !hasRecordedAnswer(r)) return ''
-    if (r.answer.trim()) return r.answer.trim()
+    const said = answerText(r)
+    if (said) return said
     if (id === 'utility' && (r.capacityKva || r.energizationDate || r.contributionYen)) {
       return [r.capacityKva && r.capacityKva+' kVA',r.energizationDate,r.contributionYen && r.contributionYen+' JPY'].filter(Boolean).join(' / ')
     }

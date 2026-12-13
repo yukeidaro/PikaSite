@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { emptyRecord } from './inquiries'
-import { hasRecordedUtilityValues, isCallRecord } from './inquiryAnswers'
+import { hasRecordedUtilityValues, isCallRecord, hasRecordedAnswer } from './inquiryAnswers'
 import { voiceAvailable, voiceCandidates, startVoiceCall, readVoiceCall, recordVoiceResult, type VoiceQuestion, type VoiceResult } from './voiceCalls'
 
 const questions: VoiceQuestion[] = [
@@ -23,13 +23,12 @@ const ended: VoiceResult = {
 }
 
 describe('voice call result mapping', () => {
-  it('persists each known, nonempty answer with its comparison and retains the transcript and summary once', () => {
+  it('keeps a demo call as a call record only: the inquiry is not answered and the recorded reply is untouched', () => {
     const record = recordVoiceResult(emptyRecord(), 'demo-call', questions, ended, '2026-12-05T16:00:00Z')
     expect(record).toMatchObject({
-      status: 'answered', date: '2026-12-06',
-      answer: 'Which office handles intake?\nGeneral intake.\n\nWhich documents are needed?\nA site outline.',
+      status: 'not-asked', date: '', answer: '',
       agentCalls: [{
-        id: 'demo-call', summary: ended.summary, transcript: ended.transcript, nextSteps: ended.next_steps,
+        id: 'demo-call', date: '2026-12-06', summary: ended.summary, transcript: ended.transcript, nextSteps: ended.next_steps,
         answers: [
           { questionId: 'routing', answer: 'General intake.', comparison: 'differs' },
           { questionId: 'documents', answer: 'A site outline.', comparison: 'new_info' },
@@ -40,6 +39,9 @@ describe('voice call result mapping', () => {
     expect(record.agentCalls?.[0].questions).toEqual(questions)
     expect(isCallRecord(record.agentCalls?.[0])).toBe(true)
     expect(recordVoiceResult(record, 'demo-call', questions, ended, '2026-12-05T16:00:00Z')).toBe(record)
+    // Even on an inquiry marked answered, what a demo participant said is not the office's reply.
+    expect(hasRecordedAnswer({ ...record, status: 'answered' })).toBe(false)
+    expect(hasRecordedAnswer({ ...record, status: 'answered', answer: 'Reply from the office.' })).toBe(true)
   })
 
   it('keeps the original before-call context after reload and accepts older records without it', () => {
@@ -59,15 +61,16 @@ describe('voice call result mapping', () => {
     const blank = emptyRecord()
     expect(recordVoiceResult(blank, 'demo-call', questions, { ...ended, status: 'in_progress' }, '2026-12-05T16:00:00Z')).toBe(blank)
     const record = recordVoiceResult(blank, 'demo-call', questions, { ...ended, answers: [], error: 'Demo disconnected' }, '2026-12-05T16:00:00Z')
-    expect(record).toMatchObject({ status: 'asked', answer: '', agentCalls: [{ answers: [], error: 'Demo disconnected' }] })
+    expect(record).toMatchObject({ status: 'not-asked', answer: '', agentCalls: [{ answers: [], error: 'Demo disconnected' }] })
   })
 
   it('does not promote previously drafted utility values to an office reply when a demo call ends', () => {
     const draft = { ...emptyRecord(), capacityKva: '500' }
     const record = recordVoiceResult(draft, 'demo-call', questions, ended, '2026-12-05T16:00:00Z')
-    expect(record.status).toBe('answered')
+    expect(record.status).toBe('not-asked')
     expect(hasRecordedUtilityValues(record)).toBe(false)
-    expect(hasRecordedUtilityValues({ ...record, comparison: 'new_info' })).toBe(true)
+    const asked = recordVoiceResult({ ...draft, status: 'asked', date: '2026-12-01' }, 'demo-call', questions, ended, '2026-12-05T16:00:00Z')
+    expect(asked).toMatchObject({ status: 'asked', date: '2026-12-01', answer: '' })
   })
 })
 

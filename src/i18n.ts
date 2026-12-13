@@ -208,7 +208,7 @@ export const UI = {
   results: text('評価', 'Evidence'),
   layout: text('配置案', 'Layout plan'),
   summary: text('一次評価', 'INITIAL SCREENING'),
-  score: text('評価スコア', 'Screening score'),
+  score: text('公開データの参考スコア', 'Public-data reference score'),
   referenceScore: text('参考スコア', 'Reference score'),
   completeness: text('情報のそろい具合', 'Information completeness'),
   completenessHelp: text('各項目の根拠割合の平均。災害は取得済み画素÷全画素、用途地域は敷地の交差面積割合。他項目は不明0・取得済み1。災害各層の欠損は平均とは別に判定します。未検証・古い場合もあります。', 'Mean metric evidence share: hazards use known / total pixels; zoning uses intersecting parcel area. Other metrics use unknown 0 / obtained 1. Each hazard layer has its own coverage gate, independent of this average. Evidence may be unverified or historic.'),

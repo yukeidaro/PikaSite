@@ -101,6 +101,24 @@ describe('office check progress', () => {
     const items = itemProgress(generateInquiries(entry.site, entry.evaluation, entry.assumptions), entry.inquiries, TODAY)
     expect(countProgress(items)).toMatchObject({ total: items.length, notAsked: items.length, answered: 0 })
   })
+  it('puts an office in one place: a reply to read is the user\'s move, a follow-up out is a wait', () => {
+    const base = candidate('replies', {})
+    const fiber = generateInquiries(base.site, base.evaluation, base.assumptions).find(i => i.id === 'fiber')!
+    const status = (record: InquiryRecord) => siteStatus(itemProgress([fiber], { fiber: record }, TODAY))
+    const asked = { ...emptyRecord(), status: 'asked' as const, date: '2026-12-02', mailThreadId: 't' }
+    const replied = status({ ...asked, mailReply: { at: '2026-12-10T00:00:00Z', from: 'office@example.invalid', snippet: '' } })
+    expect([replied.todo.length, replied.waiting.length]).toEqual([1, 0])
+    expect(todoReason(replied.todo[0], 'ja')).toContain('返信メールが届いています')
+    // One of the questions answered: the rest is work to do until a follow-up goes out, then a wait again.
+    const partly = { ...asked, status: 'answered' as const, replies: [{ q: fiber.questions[0].ja, a: '可能' }] }
+    const open = status(partly)
+    expect([open.todo.length, open.waiting.length]).toEqual([1, 0])
+    expect(todoReason(open.todo[0], 'ja')).toBe(`未回答の質問が${fiber.questions.length - 1}件。残りを再照会する`)
+    const followed = status({ ...partly, reAskedAt: '2026-12-11T00:00:00Z' })
+    expect([followed.todo.length, followed.waiting.length]).toEqual([0, 1])
+    const again = status({ ...partly, reAskedAt: '2026-12-11T00:00:00Z', mailReply: { at: '2026-12-12T00:00:00Z', from: 'office@example.invalid', snippet: '' } })
+    expect([again.todo.length, again.waiting.length]).toEqual([1, 0])
+  })
   it('splits one site into what the user does, what waits on an office, and recent activity', () => {
     const entry = candidate('status', {
       development: answered({ outcome: 'ng', history: [{ at: '2026-12-11T02:00:00.000Z', kind: 'reply', text: 'office:ng' }] }),

@@ -68,7 +68,7 @@ test('worst-metric caps separate the real Inzai scores in evidence, saved compar
   await english(page)
   await (await sites(page)).getByRole('button', { name: 'Compare sites (2)', exact: true }).click()
   const comparison = page.locator('.comparison-table')
-  const scoreRow = comparison.locator('tbody tr').filter({ hasText: 'Screening score' })
+  const scoreRow = comparison.locator('tbody tr').filter({ hasText: 'Public-data reference score' })
   await expect(scoreRow.locator('.comparison-score')).toHaveText(scores.map(score => `${score}/100`))
   const hazards = comparison.locator('tbody tr').filter({ hasText: 'Hazard exposure' })
   await expect(hazards.locator('td').nth(0)).toContainText('25 / 25')

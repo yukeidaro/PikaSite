@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest'
-import {mergeEntry,cleanSurvey} from './cloudStore'
+import {allowed,mergeEntry,cleanSurvey} from './cloudStore'
 import {firstUsage,recordUsage} from './client'
 import {planLabel} from './model'
 const row=(value:string|null,day:number,dirty=false)=>({key:'site:test',payload:{value},updated_at:new Date(day*86400000).toISOString(),dirty})
@@ -15,6 +15,10 @@ it('rebases a pending edit or deletion and acknowledges an identical upload',()=
     expect(merged!.updated_at > row('remote',2).updated_at).toBe(true)
     expect(mergeEntry(merged,row(value,3))).toEqual(row(value,3))
   }
+})
+it('keeps office email text and sent marks in the account, and the sender details in the browser',()=>{
+  for (const key of ['site:a','pika:draft:a','pika:working:a','pika:survey:a','pika:mail:a','pika:mail-sent:a','pika:survey-author']) expect(allowed(key)).toBe(true)
+  for (const key of ['pika:mail:sender','sitecheck:language:v1','other']) expect(allowed(key)).toBe(false)
 })
 it('removes the legacy registered owner cell',()=>{
   expect(JSON.parse(cleanSurvey('{"cells":{"property.4":"private","property.1":"field"}}'))).toEqual({cells:{'property.1':'field'}})

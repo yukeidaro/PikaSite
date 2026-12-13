@@ -26,13 +26,14 @@ function OfficeDetail({ entry, lang, onInquiry }: { entry: ProgressItem; lang: L
   const prefecture = prefectureOutcome(item.id, record) || record.prefecture?.note || record.prefecture?.who ? record.prefecture : undefined
   const rows: [string, ReactNode][] = [
     [t('窓口', 'Office'), item.office[lang]],
-    [t('状況', 'Status'), <>{contactState(entry, lang)}{record.date && ` · ${record.date}`}{record.beforeBoundary && ` · ${t('境界変更前の回答', 'answered before the boundary change')}`}</>],
+    [t('状況', 'Status'), <>{contactState(entry, lang)}{record.date && ` · ${record.askedDate && record.status === 'answered' ? `${t('照会', 'asked')} ${record.askedDate} → ${t('回答', 'answered')} ` : ''}${record.date}`}{record.reAskedAt && ` · ${t('未回答分を再照会', 'asked again for the rest')} ${jstDate(record.reAskedAt)}`}{record.beforeBoundary && ` · ${t('境界変更前の回答', 'answered before the boundary change')}`}</>],
     [t('結果', 'Result'), officeOutcome(record) ? <OutcomeChip outcome={officeOutcome(record)} lang={lang} /> : t('未記入', 'Not recorded')],
     ...(prefecture ? [[t('県の窓口', 'Prefecture office'), <><OutcomeChip outcome={prefecture.outcome} lang={lang} />{[prefecture.date, prefecture.who, prefecture.note].filter(Boolean).join(' · ')}</>] as [string, ReactNode]] : []),
     ...(record.who ? [[t('確認先', 'Contact'), record.who] as [string, ReactNode]] : []),
     ...(record.sentRecipient ? [[t('送信した宛先', 'Sent to'), record.sentRecipient] as [string, ReactNode]] : []),
     ...(record.mailReply ? [[t('返信メール', 'Reply email'), <>{jstTime(record.mailReply.at, lang)} · {record.mailReply.from}<br />{record.mailReply.snippet}<br />{record.mailFrom && record.mailThreadId && <a href={`https://mail.google.com/mail/?authuser=${encodeURIComponent(record.mailFrom)}#all/${encodeURIComponent(record.mailThreadId)}`} target="_blank" rel="noreferrer">{t('Gmailで開く', 'Open in Gmail')} ↗</a>}<p>{t('このメールは窓口の回答として記録されていません。内容を読み、回答を記録してください。', 'This email has not been recorded as the office’s answer. Read it and record the reply.')}</p></>] as [string, ReactNode]] : []),
     ...(record.answer.trim() ? [[t('回答', 'Reply'), <span className="status-answer">{record.answer}</span>] as [string, ReactNode]] : []),
+    ...(record.status === 'answered' && record.replies?.length ? [[t('質問ごとの回答', 'Answers by question'), <span className="status-answer">{record.replies.map(reply => <span key={reply.q}>{reply.q} → {reply.a}<br /></span>)}</span>] as [string, ReactNode]] : []),
     ...(item.id === 'utility' && hasRecordedUtilityValues(record) ? [[t('電力会社の回答値', 'Utility values'), `${record.capacityKva || '—'} kVA / ${record.energizationDate || '—'} / ${record.contributionYen || '—'} JPY`] as [string, ReactNode]] : []),
     ...(record.reason ? [[t('理由・根拠', 'Reason given'), record.reason] as [string, ReactNode]] : []),
     ...(record.gap ? [[t('公開データとの差', 'Gap from public data'), record.gap] as [string, ReactNode]] : []),

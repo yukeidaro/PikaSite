@@ -42,8 +42,11 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
   const base = useMemo(() => officeMails(site, result, rows, items, records, sender, lang), [site, result, rows, items, records, sender, lang])
   const mails = base.map(m => ({ ...m, to: edits[m.id]?.to ?? m.to, subject: edits[m.id]?.subject ?? m.subject, body: edits[m.id]?.body ?? m.body, include: edits[m.id]?.include ?? m.needed, edited: edits[m.id]?.body !== undefined }))
   // A send recorded on the office (here or from its inquiry card) counts too, so a reload never offers it again.
-  const outcome = (id: string): Result | undefined => results[id]?.sent || !records[id]?.mailMessageId ? results[id] : { ...results[id], sent: true, messageId: records[id]!.mailMessageId }
-  const chosen = mails.filter(m => m.include && !outcome(m.id)?.sent)
+  const outcome = (m: { id: string; inquiryId: string }): Result | undefined => {
+    const sent = m.id === m.inquiryId ? records[m.id]?.mailMessageId : undefined
+    return results[m.id]?.sent || !sent ? results[m.id] : { ...results[m.id], sent: true, messageId: sent }
+  }
+  const chosen = mails.filter(m => m.include && !outcome(m)?.sent)
   const sendable = chosen.filter(m => validRecipients(m.to))
   const latest = useRef(edits)
   latest.current = edits
@@ -114,9 +117,11 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
         const done = await sendDraft(session, draft.draftId)
         sent++
         keep(mail.id, () => ({ ...draft, messageId: done.messageId, sent: true }))
-        const record = records[mail.id] ?? emptyRecord()
+        const record = records[mail.inquiryId] ?? emptyRecord()
+        const now = new Date().toISOString()
         const answered = record.status === 'answered'
-        onRecord?.(mail.id, addEvent({ ...record, status: answered ? 'answered' : 'asked', date: answered ? record.date : jstDate(new Date().toISOString()), sentRecipient: mail.to, mailThreadId: done.threadId, mailMessageId: done.messageId, mailFrom: session.email, mailReply: undefined, mailBounced: undefined, mailCheckedAt: undefined, appliesTo: mail.rows.map(r => r.no) }, 'email', mail.to, new Date().toISOString()))
+        // A follow-up leaves the recorded reply and the rows it answered as they are, and notes that the office was asked again.
+        onRecord?.(mail.inquiryId, addEvent({ ...record, ...(answered ? { reAskedAt: now } : { status: 'asked', date: jstDate(now), appliesTo: mail.rows.map(r => r.no) }), sentRecipient: mail.to, mailThreadId: done.threadId, mailMessageId: done.messageId, mailFrom: session.email, mailReply: undefined, mailBounced: undefined, mailCheckedAt: undefined }, 'email', mail.to, now))
       } catch (error) {
         keep(mail.id, r => ({ ...r, error: explain(error) }))
         if (error instanceof GoogleMailError && error.kind === 'expired') { setGoogleSession(null); break }
@@ -154,7 +159,7 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
 
     {!mails.length && <p>{t('窓口に確認するメールはありません（すべて回答済み）。', 'No office emails needed (all answered).')}</p>}
     {mails.map(m => {
-      const r = outcome(m.id)
+      const r = outcome(m)
       const recipientOk = !m.to || validRecipients(m.to)
       return <section key={m.id} className={'office-mail-item' + (m.include ? '' : ' off')}>
         <header>

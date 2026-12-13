@@ -114,7 +114,7 @@ export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerErr
     setLastRequest(requestedInquiry)
     if (requestedInquiry) openInquiry(requestedInquiry.id)
   }
-  const decision = result && projectDecision(result, assumptions, records.utility, lang)
+  const decision = result && projectDecision(result, assumptions, records, lang)
   const cards = {
     short: [[decision?.short, text('電力会社に再照会', 'Ask the utility again')[lang]].filter(Boolean).join(' · '), 'openReplies', 'power', () => openInquiry('utility')],
     lots: [lang === 'ja' ? '筆数・地権者を登記で確認' : 'Check lots and landowners in the registry', 'registryCheck', 'regulation', () => openInquiry('lots')],
@@ -170,6 +170,8 @@ export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerErr
           </div></BriefSection>
         </div>
       <div className="panel-action-region"><div className="panel-scroll">
+        {/* What decides the site comes first: the five questions, then the next step, then the reference score details. */}
+        <BriefSection id="questions" initial heading={text('まず答える5つの問い','Five questions to answer first')[lang]}><FiveQuestions required={decision.required} wanted={assumptions.supplyDate} result={result} items={items} records={records} lang={lang} compact /></BriefSection>
         <BriefSection id="actions" className="next-actions" initial heading={tr('nextActions', lang)}>
           <ol>{nextActions(result, pending, needsLotCounts, !!decision.short).map((action, index) => {
             if (action === 'parcel') return <li key={action}>
@@ -205,7 +207,6 @@ export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerErr
             <div className="hazard-completeness"><span>{tr('hazardCompleteness', lang)}</span><strong className="mono" data-testid="hazard-coverage">{result.hazardCompleteness}%</strong></div>
             {result.knockouts.length > 0 && <details className="method-details"><summary>{tr('critical', lang)}<Icon name="chevron" size={14} /></summary>{result.knockouts.map((reason, i) => <p className="blocker-detail" key={i}>{reason[lang]}</p>)}</details>}
           </BriefSection>
-          <BriefSection id="questions" heading={text('まず答える5つの問い','Five questions to answer first')[lang]}><FiveQuestions required={decision.required} result={result} items={items} records={records} lang={lang} compact /></BriefSection>
           <h2>{text('項目別スコア（6項目）','Scores by category (6 categories)')[lang]}</h2>
           {result.categories.map(category => <BriefSection id={category.id} className="category-card" key={category.id} heading={<span className="category-heading"><Icon name={category.id} size={17} /><b>{(category.label ?? CATEGORY_LABELS[category.id])[lang]}</b><small>{tiles.find(f=>f.section===category.id)?.value ?? category.metrics[0]?.value[lang]}</small><span className="category-score mono" title={String(category.score)}>{Math.round(category.score)}<small>/{category.weight}{text('点',' pts')[lang]}</small></span></span>}>
             {result.evidenceWarnings.filter(warning => category.id === warning.category).map((warning, i) => <p className="evidence-warning" key={i}>{warning[lang]}</p>)}

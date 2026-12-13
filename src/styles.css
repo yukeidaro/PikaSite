@@ -1003,6 +1003,9 @@ select { padding: 9px 28px 9px 9px; border: 1px solid #cbd5e1; border-radius: va
 .five-questions p { margin: 3px 0; overflow-wrap: anywhere }
 .five-questions small, .fiber-reply { display: block }
 .diligence-chip { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: .8em }
+.chip-short, .chip-late, .chip-refused { border-color: #fecaca; background: #fee2e2; color: #b91c1c }
+.chip-conditional, .chip-partial { border-color: #fde68a; background: #fffbeb; color: #92400e }
+.chip-known { border-color: #a7f3d0; background: #d1fae5; color: #047857 }
 @container map (max-width: 600px) {
   .file-tool span { display: none }
   .file-tool { justify-content: center; width: 44px }

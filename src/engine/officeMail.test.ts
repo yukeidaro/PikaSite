@@ -43,7 +43,7 @@ describe('validRecipients', () => {
 
 import { officeMails } from './officeMail'
 import type { SurveyRow } from './deliverable'
-import type { Inquiry } from './inquiries'
+import { emptyRecord, type Inquiry } from './inquiries'
 import type { Evaluation, Site } from '../types'
 
 describe('officeMails', () => {
@@ -68,8 +68,22 @@ describe('officeMails', () => {
     expect(mails[0].body).not.toMatch(/0[12] 項目/)
     expect(mails[0].body).toContain('約2,346 ㎡')
   })
-  it('leaves out an office whose inquiry is already answered', () => {
-    const mails = officeMails(site, result, [row(7, 'heritage', 'ask')], [item('heritage', '架空町 教育委員会')], { heritage: { status: 'answered' } as never }, sender, 'ja')
+  it('leaves out an office once every row it answers is answered', () => {
+    const mails = officeMails(site, result, [row(7, 'heritage', 'answered')], [item('heritage', '架空町 教育委員会')], { heritage: { ...emptyRecord(), status: 'answered', answer: '包蔵地の外です。' } }, sender, 'ja')
     expect(mails).toEqual([])
+  })
+  it('asks a partly answered office again, for the open rows and unanswered questions only', () => {
+    const planning = { ...item('planning', '架空町 都市計画担当'), questions: [{ ja: '用途地域は何ですか。', en: 'Zone?' }, { ja: '開発許可は必要ですか。', en: 'Permit?' }] }
+    const record = { ...emptyRecord(), status: 'answered' as const, replies: [{ q: '用途地域は何ですか。', a: '市街化調整区域' }] }
+    const [mail] = officeMails(site, result, [row(1, 'planning', 'answered'), row(2, 'planning', 'ask')], [planning], { planning: record }, sender, 'ja')
+    expect(mail.rows.map(r => r.no)).toEqual([2])
+    expect(mail.body).toContain('先日はご回答をいただき、ありがとうございました。')
+    expect(mail.body).toContain('1. 開発許可は必要ですか。')
+    expect(mail.body).not.toContain('用途地域は何ですか。')
+    // Every row answered, one question still open: the office is still asked for that question.
+    const [rest] = officeMails(site, result, [row(1, 'planning', 'answered')], [planning], { planning: record }, sender, 'ja')
+    expect(rest.rows).toEqual([])
+    expect(rest.body).not.toContain('対象項目：')
+    expect(rest.body).toContain('1. 開発許可は必要ですか。')
   })
 })

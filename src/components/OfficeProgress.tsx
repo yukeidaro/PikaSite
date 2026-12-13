@@ -56,7 +56,7 @@ export function OfficeProgress({ sites, unsavedId, currentId, current, lang, dat
         </div>
         {candidate && <div className="progress-detail">
           <header><div><h3>{candidate.site.name[lang]}</h3><small>{sitePlace(candidate.site, lang)}</small></div><button className="button secondary small-button" onClick={() => onOpen(candidate)}>{t('この候補地を開く', 'Open this site')}<Icon name="arrow" size={14} /></button></header>
-          <SiteStatus key={candidate.site.id} result={candidate.evaluation} items={generateInquiries(candidate.site, candidate.evaluation, candidate.assumptions, data)} records={candidate.inquiries ?? {}} lang={lang} decision={projectDecision(candidate.evaluation, candidate.assumptions, candidate.inquiries?.utility, lang).label} busy={active?.busy ?? false} unsaved={active?.unsaved ?? false} onSave={active?.onSave} onRecord={active?.onRecord} onInquiry={id => onOpen(candidate, id)} onEvidence={() => onOpen(candidate)} />
+          <SiteStatus key={candidate.site.id} result={candidate.evaluation} items={generateInquiries(candidate.site, candidate.evaluation, candidate.assumptions, data)} records={candidate.inquiries ?? {}} lang={lang} decision={projectDecision(candidate.evaluation, candidate.assumptions, candidate.inquiries, lang).label} busy={active?.busy ?? false} unsaved={active?.unsaved ?? false} onSave={active?.onSave} onRecord={active?.onRecord} onInquiry={id => onOpen(candidate, id)} onEvidence={() => onOpen(candidate)} />
         </div>}
       </div>
     </div>

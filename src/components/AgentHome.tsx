@@ -35,7 +35,7 @@ const officeRoles: [string,RegExp][] = [
 
 type Phase = 'idle' | 'running' | 'done' | 'error'
 type SiteKind = 'land' | 'ocean'
-type Request = { prompt: string; mw: number; mwStated: boolean; region: string; matched: boolean; facilityType: Assumptions['facilityType']; siteKind: SiteKind; note: string | null }
+type Request = { prompt: string; mw: number; mwStated: boolean; /** The energization date the request names, as YYYY-MM-DD, else empty. */ supplyDate: string; region: string; matched: boolean; facilityType: Assumptions['facilityType']; siteKind: SiteKind; note: string | null }
 type AgentKey = 'grid' | 'hazard' | 'land' | 'outreach'
 /** One line of the run card. `item` points into the research items. */
 type Step = { id: string; agent: AgentKey | null; running: string; done: string; item?: number }
@@ -110,6 +110,31 @@ export function requestedPlace(prompt: string) {
     || prompt
 }
 
+const cityOf = (sample: Sample) => sample.locationJa.replace(/^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/, '').split(/[\s\u3000]/)[0].replace('付近', '')
+/** The names a request can use for a sample: its municipality, its town or landmark, and its English place name. */
+const placeWords = (sample: Sample) => [cityOf(sample), sample.locationJa.split(/[\s\u3000]+/).slice(1).join('').replace(/付近|沖合.*$/, ''), sample.locationEn.split(',')[0]].filter(word => word.length > 1)
+
+/**
+ * The bundled sample a land request means, or the address it names when no sample covers that address.
+ * A town or lot the user names is never answered with a different parcel: 「印西市鹿黒南」 gets the Kaguro Minami
+ * sample, 「印西市大森2364-2」 gets no sample and goes to the address search.
+ */
+export function sampleFor(prompt: string, region: string): { sample?: Sample; address?: string } {
+  const pool = SAMPLES.filter(sample => sample.region === region && sample.kind !== 'ocean')
+  const lower = prompt.toLowerCase()
+  // The more of its names a request uses, by length, the better the match: 鹿黒南 beats the municipality alone.
+  const score = (sample: Sample) => placeWords(sample).filter(word => lower.includes(word.toLowerCase())).join('').length
+  const city = pool.map(cityOf).find(name => prompt.includes(name))
+  if (city) {
+    const from = prompt.match(new RegExp(`(?:東京都|北海道|(?:京都|大阪)府|[^\\s\u3000、。]{2,3}県)?${city}`))![0]
+    // What follows the municipality up to a particle, unless it is a general word such as 周辺 or の候補地.
+    const named = (prompt.split(city)[1].match(/^[^\s\u3000、。,.でにをへとやかもはがの0-9０-９A-Za-z][^\s\u3000、。,.でにをへ]+/)?.[0] ?? '')
+      .replace(/の(?:土地|候補地|データセンター|敷地|用地).*$/, '').replace(/^(?:周辺|付近|近辺|近く|郊外|近郊|辺り|市内|町内|エリア).*$/, '')
+    if (named && !pool.some(sample => placeWords(sample).some(word => named.includes(word) || word.includes(named)))) return { address: from + named }
+  }
+  return { sample: [...pool].sort((a, b) => score(b) - score(a))[0] }
+}
+
 export function parseRequest(prompt: string): Request {
   const number = (pattern: RegExp) => { const m = prompt.replace(/,/g, '').match(pattern); return m ? Number(m[1]) : null }
   const mw = number(/(\d+(?:\.\d+)?)\s*(?:mw|メガ|メガワット)/i)
@@ -117,6 +142,7 @@ export function parseRequest(prompt: string): Request {
     ?? ((v => v === null ? null : v * 10)(number(/(\d+(?:\.\d+)?)\s*万\s*kw/i)))
     ?? ((v => v === null ? null : v / 100)(number(/(\d+(?:\.\d+)?)\s*万\s*w/i)))
     ?? ((v => v === null ? null : v / 1000)(number(/(\d+(?:\.\d+)?)\s*kw/i)))
+  const date = prompt.match(/(20\d\d)\s*年\s*(1[0-2]|0?[1-9])\s*月(?:\s*(3[01]|[12]\d|0?[1-9])\s*日)?/)
   const ocean = OCEAN_WORDS.test(prompt) && !!OCEAN_SAMPLE
   const hit = REGION_WORDS.find(([, pattern]) => pattern.test(prompt))
   // A named coast must match the bundled sea area. Only a place-free sea request can use the generic demo.
@@ -124,6 +150,7 @@ export function parseRequest(prompt: string): Request {
   const region = ocean ? hit?.[0] === 'kitakyushu' || seaOnly ? 'kitakyushu' : '' : hit?.[0] ?? ''
   return {
     prompt, mw: mw && mw > 0 ? Math.min(500, Math.round(mw * 10) / 10) : DEFAULTS.targetMw, mwStated: !!mw && mw > 0,
+    supplyDate: date ? `${date[1]}-${date[2].padStart(2, '0')}-${(date[3] ?? '1').padStart(2, '0')}` : '',
     region, matched: !!region,
     facilityType: /container|modular|コンテナ|モジュール/i.test(prompt) ? 'container' : /small|小規模/i.test(prompt) ? 'small' : 'campus',
     siteKind: ocean ? 'ocean' : 'land', note: null,
@@ -220,7 +247,7 @@ type ConversationSnapshot = {
   clock: number
 }
 
-export function AgentHome({ lang, onOpenSite, onSkip }: { lang: Lang; onOpenSite: (sample: Sample, assumptions: Assumptions) => void; onSkip: () => void }) {
+export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang; onOpenSite: (sample: Sample, assumptions: Assumptions) => void; onSkip: () => void; onAddress: (address: string, target: Pick<Assumptions, 'targetMw' | 'targetStated' | 'supplyDate'>) => void }) {
   const [restored] = useState<Partial<ConversationSnapshot> | null>(() => {
     try { return JSON.parse(projectRead('pika:agent-conversation',sessionStorage) || 'null') }
     catch { return null }
@@ -267,7 +294,8 @@ export function AgentHome({ lang, onOpenSite, onSkip }: { lang: Lang; onOpenSite
     if (!trimmed) return
     setInput('')
     let parsed = parseRequest(trimmed)
-    if (!parsed.matched) { setUnlisted(previous => [...previous, trimmed]); return }
+    // An unlisted region, or a named address that no sample covers: say so instead of evaluating another parcel.
+    if (!parsed.matched || parsed.siteKind === 'land' && sampleFor(trimmed, parsed.region).address) { setUnlisted(previous => [...previous, trimmed]); return }
     setUnlisted([])
     activeRun.current?.abort()
     const id = ++run.current
@@ -285,7 +313,7 @@ export function AgentHome({ lang, onOpenSite, onSkip }: { lang: Lang; onOpenSite
     const replay = await exampleFor(trimmed,signal)
     if (!live()) return
     const status = replay ? null : await agentApiStatus(signal)
-    if (status && !status.enabled && status.reason === 'missing_key' && live()) setAiNote(ja ? 'AIは未接続です。~/.config/pikasite/openai.env に OPENAI_API_KEY を書いてサーバーを再起動すると、AIが質問ごとに調べて答えます。' : 'The AI is not connected. Put OPENAI_API_KEY in ~/.config/pikasite/openai.env and restart the server to have the AI research and answer each question.')
+    if (status && !status.enabled && status.reason === 'missing_key' && live()) setAiNote(ja ? 'AIによる質問ごとの調査は、いま使えません。収録済みの公開データと決まった手順で回答します。' : 'Per-question AI research is unavailable right now. Answers use the bundled public data and fixed steps.')
     const begin = performance.now()
     let planned: ResearchPlan | null = replay?.plan ?? null
     if (replay && live()) setAiNote(ja ? `保存済みのAI調査結果（${replay.recordedAt.slice(0, 10)} 取得）を表示しています。最新の情報で調べ直すには、質問を少し変えて送ってください。` : `Showing a saved AI research run (recorded ${replay.recordedAt.slice(0, 10)}). To research again with the latest information, change the question a little.`)
@@ -319,9 +347,9 @@ export function AgentHome({ lang, onOpenSite, onSkip }: { lang: Lang; onOpenSite
     mark('read', 'done')
 
     // 2. Pick the site and lay out the run card.
-    const sample = parsed.siteKind === 'ocean' ? OCEAN_SAMPLE! : SAMPLES.find(s => s.region === parsed.region && s.kind !== 'ocean')
+    const sample = parsed.siteKind === 'ocean' ? OCEAN_SAMPLE! : sampleFor(trimmed, parsed.region).sample
     if (!sample) { setUnlisted(previous => [...previous, trimmed]); setInput(''); setPhase('idle'); return }
-    const assumptions = { ...DEFAULTS, targetMw: parsed.mw, targetStated: parsed.mwStated, facilityType: parsed.facilityType, minAreaHa: FACILITY_MIN_HA[parsed.facilityType] }
+    const assumptions = { ...DEFAULTS, targetMw: parsed.mw, targetStated: parsed.mwStated, supplyDate: parsed.supplyDate, facilityType: parsed.facilityType, minAreaHa: FACILITY_MIN_HA[parsed.facilityType] }
     const ai = !!planned
     const all: Step[] = [
       read,
@@ -459,8 +487,12 @@ export function AgentHome({ lang, onOpenSite, onSkip }: { lang: Lang; onOpenSite
 
   useEffect(() => { const query = darkQuery(); if (!query) return; const follow = () => setTheme(query.matches ? 'dark' : 'light'); query.addEventListener('change', follow); return () => query.removeEventListener('change', follow) }, [])
   const replies = unlisted.map((prompt, index) => {
+    const asked = parseRequest(prompt)
+    const address = asked.matched ? sampleFor(prompt, asked.region).address : undefined
     const place = requestedPlace(prompt)
-    return <div key={index}><p className="agent-bubble">{prompt}</p><p className="agent-say">{text(`${place}はまだ収録していません。地図で区画を描くか、ファイルを読み込むと評価できます。`, `${place} is outside the sample areas. Draw or import a parcel on the map to evaluate it.`)[lang]}</p><button className="agent-primary" onClick={onSkip}>{text('地図を開く','Open map')[lang]}</button></div>
+    return <div key={index}><p className="agent-bubble">{prompt}</p>{address
+      ? <><p className="agent-say">{text(`「${address}」は収録済みのサンプル区画にありません。別の区画を代わりに評価することはしません。地図でこの住所を探して区画を指定すると、その土地を評価できます。`, `"${address}" is not one of the sample parcels, and PikaSite will not evaluate a different parcel in its place. Find the address on the map and mark the parcel to evaluate that land.`)[lang]}</p><button className="agent-primary" data-testid="agent-find-address" onClick={() => onAddress(address, { targetMw: asked.mw, targetStated: asked.mwStated, supplyDate: asked.supplyDate })}>{text('地図でこの住所を探す', 'Find this address on the map')[lang]}</button></>
+      : <><p className="agent-say">{text(`${place}はまだ収録していません。地図で区画を描くか、ファイルを読み込むと評価できます。`, `${place} is outside the sample areas. Draw or import a parcel on the map to evaluate it.`)[lang]}</p><button className="agent-primary" onClick={onSkip}>{text('地図を開く','Open map')[lang]}</button></>}</div>
   })
   return <div className={`agent-home agent-${phase} theme-${theme}`} data-testid="agent-home">
     <Feedback page="map" lang={lang} siteName={result?.sample[lang]} position={result?.sample.center} />

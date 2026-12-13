@@ -43,8 +43,13 @@ export function clearProjects() {
   if (user) for (const e of entries()) projectWrite(e.key,null,localStorage)
 }
 const shortlist = 'sitecheck:shortlist:v1'
-function allowed(key:string) {
-  return ['site:', 'pika:draft:', 'pika:working:', 'pika:survey:'].some(p=>key.startsWith(p)) || ['pika:survey-author','pika:agent-conversation','pikasite:conversation:v1'].includes(key)
+/**
+ * The keys kept in the account. Every key saved with projectWrite must be listed: one that was missing
+ * was uploaded once, never read back, and then refused as a duplicate on each later save.
+ * The email sender's own name and phone stay in this browser.
+ */
+export function allowed(key:string) {
+  return key !== 'pika:mail:sender' && (['site:', 'pika:draft:', 'pika:working:', 'pika:survey:', 'pika:mail:', 'pika:mail-sent:'].some(p=>key.startsWith(p)) || ['pika:survey-author','pika:agent-conversation','pikasite:conversation:v1'].includes(key))
 }
 export function cleanSurvey(raw:string) {
   const form = JSON.parse(raw)
@@ -105,7 +110,7 @@ export function startCloud(id:string,status:(state:SaveState)=>void, refresh:(ke
       if (!active) return
 
       let retry=false
-      for (const key of new Set([...remote.keys(),...entries().map(e=>e.key)])) {
+      for (const key of new Set([...remote.keys(),...entries().map(e=>e.key).filter(allowed)])) {
         if (!active) return
         const local=entry(key), server=remote.get(key)
         const merged=mergeEntry(local,server)!
