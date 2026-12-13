@@ -5,7 +5,7 @@ import type { SurveyRow } from '../engine/deliverable'
 import { emptyRecord, type Inquiry } from '../engine/inquiries'
 import { mailto } from '../engine/inquiryEmail'
 import { officeMails, validRecipients, type OfficeMail, type Sender } from '../engine/officeMail'
-import { createDraft, updateDraft, draftLink, googleClientId, GoogleMailError, sendDraft, sentLink, signIn } from '../engine/googleMail'
+import { saveDraft, draftLink, googleClientId, GoogleMailError, sendDraft, sentLink, signIn } from '../engine/googleMail'
 import { googleMailErrorText } from '../engine/googleMailErrorText'
 import { setGoogleSession, useGoogleSession } from '../engine/googleSession'
 import { jstDate } from '../format'
@@ -14,6 +14,11 @@ import { Modal } from './ui'
 
 type Edit = { to?: string; subject?: string; body?: string; include?: boolean }
 type Result = { draftId?: string; messageId?: string; sent?: boolean; error?: string }
+/** What survives a reload: the Gmail draft and whether it was sent. Errors stay in this view. */
+const stored = (all: Record<string, Result>) => {
+  const kept = Object.entries(all).flatMap(([id, r]) => r.draftId || r.sent ? [[id, { draftId: r.draftId, messageId: r.messageId, sent: r.sent }] as const] : [])
+  return kept.length ? JSON.stringify(Object.fromEntries(kept)) : null
+}
 const SENDER_KEY = 'pika:mail:sender'
 // Keep line breaks; drop other control characters (they could break mail headers).
 const clean = (value: string) => [...value].filter(c => c === '\n' || !/\p{Cc}/u.test(c)).join('')
@@ -28,17 +33,29 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
   const [edits, setEdits] = useState<Record<string, Edit>>(() => readJson(() => projectRead(key, localStorage), {}))
   const session = useGoogleSession()
   const [signing, setSigning] = useState<AbortController | null>(null)
-  const [results, setResults] = useState<Record<string, Result>>({})
+  const resultsKey = 'pika:mail-sent:' + site.id
+  const [results, setResults] = useState<Record<string, Result>>(() => readJson(() => projectRead(resultsKey, localStorage), {}))
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [message, setMessage] = useState('')
   const configured = !!googleClientId()
   const base = useMemo(() => officeMails(site, result, rows, items, records, sender, lang), [site, result, rows, items, records, sender, lang])
   const mails = base.map(m => ({ ...m, to: edits[m.id]?.to ?? m.to, subject: edits[m.id]?.subject ?? m.subject, body: edits[m.id]?.body ?? m.body, include: edits[m.id]?.include ?? m.needed, edited: edits[m.id]?.body !== undefined }))
-  const chosen = mails.filter(m => m.include && !results[m.id]?.sent)
+  // A send recorded on the office (here or from its inquiry card) counts too, so a reload never offers it again.
+  const outcome = (id: string): Result | undefined => results[id]?.sent || !records[id]?.mailMessageId ? results[id] : { ...results[id], sent: true, messageId: records[id]!.mailMessageId }
+  const chosen = mails.filter(m => m.include && !outcome(m.id)?.sent)
   const sendable = chosen.filter(m => validRecipients(m.to))
   const latest = useRef(edits)
   latest.current = edits
+  const latestResults = useRef(results)
+  latestResults.current = results
+
+  function keep(id: string, change: (previous: Result | undefined) => Result) {
+    const next = { ...latestResults.current, [id]: change(latestResults.current[id]) }
+    latestResults.current = next
+    setResults(next)
+    try { projectWrite(resultsKey, stored(next), localStorage) } catch { /* kept in this view */ }
+  }
 
   function edit(id: string, change: Edit) {
     const next = { ...latest.current, [id]: { ...latest.current[id], ...change } }
@@ -72,11 +89,12 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
     let made = 0
     for (const mail of list) {
       try {
-        const draft = await createDraft(session, mail)
+        // Saving again refreshes the same draft instead of leaving a second copy in Drafts.
+        const draft = await saveDraft(session, latestResults.current[mail.id]?.draftId, mail)
         made++
-        setResults(r => ({ ...r, [mail.id]: draft }))
+        keep(mail.id, () => draft)
       } catch (error) {
-        setResults(r => ({ ...r, [mail.id]: { ...r[mail.id], error: explain(error) } }))
+        keep(mail.id, r => ({ ...r, error: explain(error) }))
         if (error instanceof GoogleMailError && error.kind === 'expired') { setGoogleSession(null); break }
       }
     }
@@ -92,16 +110,15 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
     for (const mail of sendable) {
       try {
         // Send exactly what is on screen now: refresh the draft made earlier (no duplicate left in Drafts), or make one.
-        const earlier = results[mail.id]?.draftId
-        const draft = earlier ? await updateDraft(session, earlier, mail) : await createDraft(session, mail)
+        const draft = await saveDraft(session, latestResults.current[mail.id]?.draftId, mail)
         const done = await sendDraft(session, draft.draftId)
         sent++
-        setResults(r => ({ ...r, [mail.id]: { ...draft, messageId: done.messageId, sent: true } }))
+        keep(mail.id, () => ({ ...draft, messageId: done.messageId, sent: true }))
         const record = records[mail.id] ?? emptyRecord()
         const answered = record.status === 'answered'
         onRecord?.(mail.id, addEvent({ ...record, status: answered ? 'answered' : 'asked', date: answered ? record.date : jstDate(new Date().toISOString()), sentRecipient: mail.to, mailThreadId: done.threadId, mailMessageId: done.messageId, mailFrom: session.email, mailReply: undefined, mailBounced: undefined, mailCheckedAt: undefined, appliesTo: mail.rows.map(r => r.no) }, 'email', mail.to, new Date().toISOString()))
       } catch (error) {
-        setResults(r => ({ ...r, [mail.id]: { ...r[mail.id], error: explain(error) } }))
+        keep(mail.id, r => ({ ...r, error: explain(error) }))
         if (error instanceof GoogleMailError && error.kind === 'expired') { setGoogleSession(null); break }
       }
     }
@@ -137,14 +154,14 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
 
     {!mails.length && <p>{t('窓口に確認するメールはありません（すべて回答済み）。', 'No office emails needed (all answered).')}</p>}
     {mails.map(m => {
-      const r = results[m.id]
+      const r = outcome(m.id)
       const recipientOk = !m.to || validRecipients(m.to)
       return <section key={m.id} className={'office-mail-item' + (m.include ? '' : ' off')}>
         <header>
           <label className="office-mail-include"><input type="checkbox" checked={m.include} disabled={!!r?.sent} onChange={e => edit(m.id, { include: e.target.checked })} /> <b>{m.office}</b></label>
           <span className="survey-chip" data-status={m.needed ? 'ask' : 'estimate'}>{statusLabel(m)}</span>
           {r?.sent ? <span className="office-mail-done">{t('送信済み', 'Sent')}{session && r.messageId && <> · <a href={sentLink(session.email, r.messageId)} target="_blank" rel="noreferrer">{t('Gmailで見る', 'View in Gmail')} ↗</a></>}</span>
-            : r?.draftId && session ? <span className="office-mail-done">{t('下書きあり', 'Draft saved')} · <a href={draftLink(session.email, r.messageId!)} target="_blank" rel="noreferrer">{t('Gmailで開く', 'Open in Gmail')} ↗</a></span> : null}
+            : r?.draftId ? <span className="office-mail-done">{t('下書きあり', 'Draft saved')}{session && r.messageId && <> · <a href={draftLink(session.email, r.messageId)} target="_blank" rel="noreferrer">{t('Gmailで開く', 'Open in Gmail')} ↗</a></>}</span> : null}
           {r?.error && <span role="alert" className="office-mail-error">{r.error}</span>}
         </header>
         <p className="office-mail-rows">{m.rows.map(row => <span key={row.no}>{String(row.no).padStart(2, '0')} {row.label}</span>)}</p>

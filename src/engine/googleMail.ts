@@ -75,11 +75,16 @@ export async function createDraft(session: GoogleSession, mail: { to: string; su
   return { draftId: draft.id, messageId: draft.message.id }
 }
 
-/** Replace a draft's content in place, so sending never leaves an older copy behind in Drafts. */
+/** Replace a draft's content in place, so sending never leaves an older copy behind in Drafts. Null when the draft is gone (sent or deleted in Gmail). */
 export async function updateDraft(session: GoogleSession, draftId: string, mail: { to: string; subject: string; body: string }) {
   if (Date.now() > session.expiresAt) throw new GoogleMailError('expired')
-  const draft = await gmail<Draft>(session.token, '/drafts/' + encodeURIComponent(draftId), { message: { raw: gmailRaw(mail) } }, 'PUT')
-  return { draftId: draft.id, messageId: draft.message.id }
+  const draft = await gmail<Draft>(session.token, '/drafts/' + encodeURIComponent(draftId), { message: { raw: gmailRaw(mail) } }, 'PUT', true)
+  return draft && { draftId: draft.id, messageId: draft.message.id }
+}
+
+/** The draft made earlier for this email, refreshed with what is on screen; a new one when there is none or it is gone. */
+export async function saveDraft(session: GoogleSession, earlier: string | undefined, mail: { to: string; subject: string; body: string }) {
+  return (earlier && await updateDraft(session, earlier, mail)) || createDraft(session, mail)
 }
 
 export async function sendDraft(session: GoogleSession, draftId: string) {
