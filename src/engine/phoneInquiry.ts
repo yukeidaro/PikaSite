@@ -2,7 +2,7 @@ import { sitePlace } from './addressLots'
 import { text, type Lang, type Site, type Text } from '../types'
 
 export const fiberQuestions = [
-  text('ここで10Gか100Gの光回線を使えますか。', 'Can this site get 10G or 100G fiber?'),
+  text('この場所で10Gまたは100Gの光回線を利用できますか。', 'Can this site get 10G or 100G fiber?'),
   text('別々の経路を2本引けますか。', 'Can you provide two separate routes?'),
   text('引き込みにかかる期間と費用の目安はどれくらいですか。', 'How long would installation take and roughly what would it cost?'),
 ]

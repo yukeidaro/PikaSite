@@ -66,34 +66,34 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
   if (flags.fire) {
     add('fire', text('消防一次確認・設備配置', 'Fire preliminary check / equipment siting'), text('消防本部 予防課', 'Fire HQ / prevention division'),
       text(`蓄電池${a.batteryKwh === undefined ? '容量未入力' : `${a.batteryKwh} kWh`}、発電機${result.fit.generators}台の概念計画。設備単位・種別は窓口確認。`, `Concept battery ${a.batteryKwh === undefined ? 'capacity not entered' : `${a.batteryKwh} kWh`}; ${result.fit.generators} generators. Confirm equipment grouping and type with the office.`),
-      [text('蓄電池のkWh判定単位・出火/延焼防止証明・届出と屋外離隔の適用/例外は？', 'What battery kWh grouping, fire / propagation certification, notifications and outdoor separation / exceptions apply?'),
-        text(`蓄電池：建物${a.batteryBuildingM}m / 境界${a.batteryBoundaryM}m、燃料：建物${a.fuelBuildingM}m / 境界${a.fuelBoundaryM}mの仮定でよいか？発電機・変電設備の届出、空地・保安距離の測定点も確認したい。`, `Are assumed battery-to-building / boundary ${a.batteryBuildingM} / ${a.batteryBoundaryM}m and fuel ${a.fuelBuildingM} / ${a.fuelBoundaryM}m sufficient? Confirm generator/transformer notifications and measurement points for open space and safety distances.`)],
+      [text('蓄電池のkWhの判定単位、出火・延焼防止の証明、届出、屋外離隔の適用と例外を教えてください。', 'What battery kWh grouping, fire / propagation certification, notifications and outdoor separation / exceptions apply?'),
+        text(`蓄電池は建物から${a.batteryBuildingM}m・境界から${a.batteryBoundaryM}m、燃料は建物から${a.fuelBuildingM}m・境界から${a.fuelBoundaryM}mと仮定しています。この離隔で足りますか。発電機・変電設備の届出と、空地・保安距離の測定点も教えてください。`, `Are assumed battery-to-building / boundary ${a.batteryBuildingM} / ${a.batteryBoundaryM}m and fuel ${a.fuelBuildingM} / ${a.fuelBoundaryM}m sufficient? Confirm generator/transformer notifications and measurement points for open space and safety distances.`)],
       text('消防法・火災予防条例', 'Fire Service Act and local fire prevention ordinance'), municipalOfficeIds.fire, ['fire-2', 'fire-3', 'fire-5', 'fire-14'])
     add('fuel', text('危険物・燃料', 'Hazardous materials / fuel'), text('消防本部 危険物担当', 'Fire HQ / hazardous materials'),
       text(`燃料${a.fuelLitres ? a.fuelLitres + 'L' : '未定'}、蓄電池${a.batteryKwh ? a.batteryKwh + 'kWh' : '未定'}。品名・電解液・合算範囲は不明。`, `Fuel ${a.fuelLitres ?? 'not entered'}L, battery ${a.batteryKwh ?? 'not entered'}kWh. Fuel classification, electrolyte and aggregation scope unknown.`),
-      [text('主・デイタンク・配管・電解液の合算範囲、指定数量、許可/少量届出、タンク区分、境界距離を確認したい。', 'Confirm aggregation of main / day tanks, piping and electrolyte, designated quantity, permits / small-quantity notification, tank classification and boundary distance.')],
+      [text('主タンク・デイタンク・配管・電解液の合算範囲、指定数量、許可または少量届出の要否、タンク区分、境界距離を教えてください。', 'Confirm aggregation of main / day tanks, piping and electrolyte, designated quantity, permits / small-quantity notification, tank classification and boundary distance.')],
       text('消防法・火災予防条例', 'Fire Service Act and local fire prevention ordinance'), 'fire-1', ['fire-15', 'fire-16', 'fire-17'])
   }
   if (flags.water) add('water', text('冷却水・給水', 'Cooling water / water supply'), text('水道担当', 'Water utility'),
     requested.itMw <= 0 ? undecidedScale : text(`${requested.itMw.toFixed(2)}MWの水冷計画。要求水量・近傍本管の引込可否・水圧は未確認。`, `Water-cooled ${requested.itMw.toFixed(2)}MW concept. Required water volume, nearby main connection and pressure unconfirmed.`),
-    [text('地番に対応する水道事業者、本管位置・口径・引込可否、ピーク水量・圧力、冷却塔の協議と費用を確認したい。', 'Confirm the provider for this lot, main location / diameter / tap feasibility, peak volume / pressure, cooling tower consultation and charges.')],
+    [text('地番に対応する水道事業者、本管の位置・口径・引込可否、ピーク水量・圧力、冷却塔の協議と費用を教えてください。', 'Confirm the provider for this lot, main location / diameter / tap feasibility, peak volume / pressure, cooling tower consultation and charges.')],
     text('水道法', 'Waterworks Act'), municipalOfficeIds.water, ['utilities-W02', 'utilities-W05', 'utilities-W08', 'utilities-W11'])
   add('planning', text('都市計画・用途', 'City planning / use'), text('都市計画担当', 'City planning division'),
     result.categories.find(c => c.id === 'regulation')?.metrics.find(m => m.id === 'zoning')?.value ?? text('用途未確認', 'Use unconfirmed'),
-    knownZone(result) ? planningQuestions : [text('都市計画道路・公園などの都市計画施設が敷地にかかりますか。防火・準防火地域ですか。', 'Do planned roads, parks or other city planning facilities intersect the parcel? Is it in a fire or quasi-fire zone?'), text('現行の区域区分・用途地域・地区計画、DCの用途分類、建蔽率/容積率、調整区域の立地可否は？', 'What current area classification, zoning / district plan, DC use class, coverage / FAR and controlled-area siting rules apply?')],
+    knownZone(result) ? planningQuestions : [text('都市計画道路・公園などの都市計画施設が敷地にかかりますか。防火・準防火地域ですか。', 'Do planned roads, parks or other city planning facilities intersect the parcel? Is it in a fire or quasi-fire zone?'), text('現行の区域区分・用途地域・地区計画、データセンターの用途分類、建蔽率・容積率、市街化調整区域での立地可否を教えてください。', 'What current area classification, zoning / district plan, DC use class, coverage / FAR and controlled-area siting rules apply?')],
     text('都市計画法', 'City Planning Act'), municipalOfficeIds.planning, ['development-R10'])
   add('building', text('建築確認', 'Building confirmation'), text('建築担当', 'Building division'),
     grossFloor <= 0 ? undecidedScale : text(`概念延床（ホール＋管理棟）${grossFloor.toFixed(0)}m²・${a.facilityType === 'container' ? 1 : a.floors}階。構造・用途・コンテナの建築物該当性は未確認。`, `Concept gross floors (halls + admin) ${grossFloor.toFixed(0)}m² / ${a.facilityType === 'container' ? 1 : a.floors} storeys. Structure, use and container building classification unconfirmed.`),
-    [text('前面道路の幅員・建築基準法上の道路種別・接道を確認したい。', 'Please confirm frontage width, statutory road classification and access.'), text('建築物の用途分類、確認申請の担当（市/県/指定機関）、構造・防火区画・接道、コンテナの扱いを確認したい。', 'Confirm use classification, authority (city / prefecture / designated body), structure, fire compartments, frontage and container treatment.')],
+    [text('前面道路の幅員、建築基準法上の道路種別、接道の状況を教えてください。', 'Please confirm frontage width, statutory road classification and access.'), text('建築物の用途分類、確認申請の担当（市・県・指定機関）、構造・防火区画・接道、コンテナの扱いを教えてください。', 'Confirm use classification, authority (city / prefecture / designated body), structure, fire compartments, frontage and container treatment.')],
     text('建築基準法', 'Building Standards Act'), 'development-O03', ['development-R17', 'development-R18'])
   add('development', text('開発許可・事前協議', 'Development permit / prior consultation'), text('開発許可担当', 'Development permit division'),
     text(`敷地${result.areaM2.toFixed(0)}m²。開発区域・区画形質変更・適用除外は未確認。`, `Parcel ${result.areaM2.toFixed(0)}m². Development area, land alteration and exemptions unconfirmed.`),
-    [text('開発区域の範囲、区域区分、開発許可・市要綱の協議、提出図書と手順は？', 'Confirm development-area extent, area classification, permit / municipal-guidance consultation, documents and procedure.'),
+    [text('開発区域の範囲、区域区分、開発許可と市の要綱に基づく協議、提出図書と手順を教えてください。', 'Confirm development-area extent, area classification, permit / municipal-guidance consultation, documents and procedure.'),
       text('相談から許可までの順序と時期を教えてください。', 'What steps and timing should we plan for?')],
     text('都市計画法', 'City Planning Act'), 'development-O01', ['development-R02', 'development-R03', 'development-R07'])
   if (flags.earthwork) add('earthwork', text('造成・盛土/切土', 'Earthwork / cut and fill'), text('盛土・造成許可担当', 'Earthwork permit office'),
     text(`造成の一次確認（傾斜>${SCREENING.terrainCautionSlope}°・高低差>${SCREENING.terrainCautionReliefM}mは法定値ではない）。切土${a.cutHeightM ?? '未入力'}m / 盛土${a.fillHeightM ?? '未入力'}m。DEM高低差は造成高さではありません。`, `Preliminary earthwork screen (slope >${SCREENING.terrainCautionSlope}° / relief >${SCREENING.terrainCautionReliefM}m are not statutory thresholds). Cut ${a.cutHeightM ?? 'not entered'}m / fill ${a.fillHeightM ?? 'not entered'}m. DEM relief is not cut / fill height.`),
-    [text('規制区域、造成断面・崖の高さ・工事区域面積での許可要否、開発許可のみなし許可と相談先を確認したい。', 'Confirm regulated area, permits by section / cliff height / works area, deemed permit under development approval and responsible office.')],
+    [text('規制区域に入るか、造成断面・崖の高さ・工事区域面積による許可の要否、開発許可によるみなし許可、相談先を教えてください。', 'Confirm regulated area, permits by section / cliff height / works area, deemed permit under development approval and responsible office.')],
     text('宅地造成及び特定盛土等規制法', 'Act on Regulation of Residential Land Development and Specific Embankments'), null, ['development-R21', 'development-R22', 'development-R23', 'development-R24'])
   add('ordinance', text('独自条例の確認', 'Local ordinance check'), text('都市計画担当', 'city planning section'),
     text('自治体ごとに決まりが異なり、防災に関する新しい決まりもできるため、毎回確認します。', 'Ask each time. Local rules vary, and towns can introduce new rules for disaster safety.'),
@@ -110,9 +110,9 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
       text('農業振興担当へ：ここは農用地区域（農業に使うため定めた区域）ですか。区域から除外できますか。申請の受付時期を教えてください。', 'For the agricultural promotion section: is this land in an area set aside for farming? Is exclusion possible and when are applications accepted?')],
     text('農地法', 'Agricultural Land Act'), 'development-O09', ['development-R33', 'development-R34', 'development-R35'], { id: 'development-O12', division: text('農業振興担当', 'agricultural promotion section') })
   add('utility', text('電力の供給側接続事前検討', 'Utility demand-side pre-consultation'), text('', ''), INQUIRY_UI.power,
-    [requested.kva <= 0 ? text("受電できる容量の目安と時期を教えてください。","What capacity can you supply, and when?") : text(`希望受電${requested.kva}kVA・${Math.round(requested.kw)}kW・${requested.voltage}：受電可能容量、送電開始日、工事費負担金の概算/内訳/算定根拠を回答してください。`, `For ${requested.kva}kVA / ${Math.round(requested.kw)}kW / ${requested.voltage}, please reply with offered capacity, energization date and contribution charge estimate / breakdown / basis.`),
-      text('最寄りの変電所名・鉄塔の位置と敷地からの距離を確認したい。', 'Please confirm the nearest substation name, tower location and distances to the site.'),
-      text('正式申込の経路、供給ルート・本線/予備線、段階増設、非常用発電機の非並列/並列に必要な追加検討は？', 'Confirm formal application route, supply / reserve circuits, phased growth and additional studies for non-parallel / parallel standby generation.')],
+    [requested.kva <= 0 ? text("受電できる容量の目安と時期を教えてください。","What capacity can you supply, and when?") : text(`希望受電は${requested.kva}kVA・${Math.round(requested.kw)}kW・${requested.voltage}です。受電可能容量、送電開始日、工事費負担金の概算・内訳・算定根拠を教えてください。`, `For ${requested.kva}kVA / ${Math.round(requested.kw)}kW / ${requested.voltage}, please reply with offered capacity, energization date and contribution charge estimate / breakdown / basis.`),
+      text('最寄りの変電所名、鉄塔の位置、敷地からの距離を教えてください。', 'Please confirm the nearest substation name, tower location and distances to the site.'),
+      text('正式申込の経路、供給ルート（本線・予備線）、段階増設、非常用発電機の非並列・並列に必要な追加検討を教えてください。', 'Confirm formal application route, supply / reserve circuits, phased growth and additional studies for non-parallel / parallel standby generation.')],
     text('電気事業法', 'Electricity Business Act'), 'utilities-O11', ['utilities-E03', 'utilities-M01', 'utilities-M02'])
   items.push({ id: 'fiber', topic: text('通信回線の確認', 'Fiber check'), office: text('通信事業者', 'Carrier'),
     why: text('必要な容量と別経路を確認します。', 'Check capacity and separate routes.'),

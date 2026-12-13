@@ -63,7 +63,9 @@ describe('officeMails', () => {
     expect(mails[1].to).toBe('')
     expect(mails[0].body).toContain('架空株式会社の架空 太郎と申します。')
     expect(mails[0].body).toContain('1. planningの質問ですか。')
-    expect(mails[0].body).toContain('01 項目1、02 項目2')
+    expect(mails[0].body).toContain('突然のご連絡失礼いたします。\n架空株式会社の架空 太郎と申します。')
+    expect(mails[0].body).toContain('対象項目：項目1、項目2')
+    expect(mails[0].body).not.toMatch(/0[12] 項目/)
     expect(mails[0].body).toContain('約2,346 ㎡')
   })
   it('leaves out an office whose inquiry is already answered', () => {

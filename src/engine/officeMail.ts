@@ -21,7 +21,6 @@ export type OfficeMail = {
   body: string
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
 const t = (lang: Lang) => (ja: string, en: string) => text(ja, en)[lang]
 
 function signature(sender: Sender, lang: Lang) {
@@ -33,16 +32,14 @@ export function officeMailBody(item: Inquiry, rows: OfficeMail['rows'], site: Si
   const tt = t(lang)
   const [lon, lat] = centroid(site.polygon).geometry.coordinates
   const who = [sender.company, sender.name].map(v => v.trim()).filter(Boolean).join(lang === 'ja' ? 'の' : ', ')
-  const intro = who
-    ? tt(`${who}と申します。`, `My name is ${who}.`)
-    : tt('突然のご連絡失礼いたします。', 'I am writing with a short question.')
+  const intro = tt('突然のご連絡失礼いたします。', 'I am writing with a short question.') + (who ? tt(`\n${who}と申します。`, ` My name is ${who}.`) : '')
   const questions = item.questions.map((q, i) => `${i + 1}. ${q[lang]}`).join('\n')
-  const items = rows.map(r => `${pad(r.no)} ${r.label}`).join(tt('、', ', '))
+  const items = rows.map(r => r.label).join(tt('、', ', '))
   return [
     tt(`${item.office.ja} ご担当者様`, `Dear ${item.office.en}`),
     '',
     intro,
-    tt('下記の土地について、事前に確認させていただきたく、ご連絡いたしました。', 'I would like to check the following points about the land below in advance.'),
+    tt('下記の土地でデータセンターの建設を検討しており、事前に確認させていただきたく、ご連絡いたしました。', 'We are considering building a data center on the land below, and I would like to check the following points in advance.'),
     '',
     tt('■ 対象地', '■ Site'),
     tt('所在・地番：', 'Address and lot: ') + sitePlace(site, lang),
@@ -50,12 +47,13 @@ export function officeMailBody(item: Inquiry, rows: OfficeMail['rows'], site: Si
     tt('地図：', 'Map: ') + `https://maps.gsi.go.jp/#17/${lat.toFixed(5)}/${lon.toFixed(5)}/`,
     tt('面積：図上 約', 'Area: about ') + Math.round(result.areaM2).toLocaleString('ja-JP') + tt(' ㎡', ' m² on the map'),
     '',
-    tt(`■ 確認させていただきたいこと（${items}）`, `■ Questions (${items})`),
+    tt('■ 確認させていただきたいこと', '■ Questions'),
+    tt('対象項目：', 'Topics: ') + items,
     questions,
     '',
     tt('計画はまだ検討の段階です。お手数ですが、メールでご回答いただけますと幸いです。電話でのご説明のほうがよろしければ、その旨お知らせください。', 'The plan is still at an early stage. A reply by email would be very helpful; if a phone call is easier, please let me know.'),
     '',
-    tt('よろしくお願いいたします。', 'Thank you very much.'),
+    tt('お忙しいところ恐れ入りますが、何卒よろしくお願いいたします。', 'Thank you very much for your time.'),
     '',
     signature(sender, lang),
   ].join('\n')
