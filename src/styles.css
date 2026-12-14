@@ -1526,3 +1526,7 @@ a.button, .feedback-link { text-decoration: none }
 .login-required-dialog:not(:modal) { position: fixed; inset: 72px 16px auto auto; margin: 0; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 96px); z-index: 1000 }
 .login-required-dialog p { margin: 0 0 12px; line-height: 1.7 }
 .login-required-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px }
+
+.five-questions .power-apply { margin-top: 4px }
+.five-questions .power-apply > summary { cursor: pointer; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; font-size: .85em }
+.five-questions .power-apply > section { margin-top: 6px; font-size: .85em }

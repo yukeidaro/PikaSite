@@ -35,14 +35,24 @@ export function sheetCellKey(row:number,column:number) {
   return `row.${row}.${column}`
 }
 
+/**
+ * A hand edit applies while the sheet still shows the value it replaced. When a newer reply changes that value
+ * (another office, a later date), the reply wins and the edit is set aside. Edits saved before this rule kept no
+ * replaced value and still apply.
+ */
+export function sheetEdit(edits:Record<string,string>,index:number,column:number,generated:string) {
+  const key = sheetCellKey(index,column), replaced = edits[key+'@']
+  return replaced === undefined || replaced === generated ? edits[key] : undefined
+}
+
 export function sheetMethods(edits:Record<string,string>,index:number,source:string,methods:string[]) {
-  const edited = edits[sheetCellKey(index,7)]
+  const edited = sheetEdit(edits,index,7,source)
   return edited === undefined ? methods.map(name=>name === source) : methods.map((_,i)=>edited.split(',').includes(String(i)))
 }
 
 export function sheetValues(row:string[],index:number,edits:Record<string,string>,yesNo:string[],methods:string[]) {
   return row.map((value,column)=>{
-    const edited = edits[sheetCellKey(index,column)]
+    const edited = sheetEdit(edits,index,column,value)
     if (column === 2) return yesNo.map((name,n)=>((edited === undefined ? value.includes('☑'+name) : edited === String(n)) ? '☑' : '□')+name).join(' ')
     if (column === 7) {
       const checked = sheetMethods(edits,index,value,methods)
@@ -60,7 +70,7 @@ export function surveyForm(rows: SurveyRow[], lang: Lang) {
     const published = usesPublicData(r)
     return [String(r.no), r.label, [text('有','Yes'),text('無','No')].map((v,i)=>(r.applies === (i===0) ? '☑' : '□')+v[lang]).join(' '),
       answered || published || [1,3,6,8,9].includes(r.no) ? r.value : '', laws[r.no-1]?.[lang] ?? '', answered ? r.replyOffice || '' : published ? text('公開データ（窓口未確認）','Public data (office unverified)')[lang] : '',
-      (answered || published) && r.date ? jstDate(r.date) : '', answered ? text('窓口・電話','Office / phone')[lang] : published ? publicMethod : '', notes[index]]
+      (answered || published) && r.date ? jstDate(r.date) : '', answered ? (r.replyByMail ? text('メール','Email') : text('窓口・電話','Office / phone'))[lang] : published ? publicMethod : '', notes[index]]
   })}
 }
 

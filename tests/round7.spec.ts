@@ -85,3 +85,15 @@ test('Inzai inquiries, genuine drafts and saved replies persist; modular type ch
   await expect(page.locator('.inquiry-appendix .regulatory-sources')).toHaveAttribute('open', '')
   expect(errors).toEqual([])
 })
+
+test('the power question opens the utility application forms and guide', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sitecheck:external-services:v1', 'false'))
+  await page.goto('/?workspace=map')
+  await page.getByRole('button', { name: '英語に切り替え' }).click()
+  await (await sites(page)).getByTestId('sample-inzai-upland').click()
+  await expect(page.getByTestId('evaluation-result')).toBeVisible()
+  const apply = page.getByTestId('power-apply')
+  await apply.locator('summary').click()
+  await expect(apply).toContainText('Demand-side connection study')
+  await expect(apply.getByRole('link', { name: /Application guide/ })).toBeVisible()
+})

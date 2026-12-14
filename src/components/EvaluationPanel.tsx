@@ -12,7 +12,9 @@ import { FiberReply } from './FiberReply'
 import type { Inquiry } from '../engine/inquiries'
 import type { InquiryRecords } from '../types'
 import { text } from '../types'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+// Loaded on first use: the guidance shares modules with the survey and report chunks.
+const UtilityGuidance = lazy(() => import('./UtilityGuidance').then(module => ({ default: module.UtilityGuidance })))
 import type { Assumptions, Evaluation, Lang, Metric, Site, Verdict } from '../types'
 import { CATEGORY_LABELS, CONFIDENCE, METRIC_VERDICTS, tr } from '../i18n'
 import { nextActions } from '../engine/nextActions'
@@ -85,6 +87,14 @@ type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>vo
   onRename: (name: string) => void
   requestedInquiry: {id: string} | null; onAddress: (key: 'addressText' | 'lotText', value: string) => void
   onEvaluate: () => void; onSample: () => void; onSave: () => void; onSurvey: () => void; onReport: () => void; onDraft: () => void; onFlood: () => void; onAssumptions: () => void
+}
+/** How to apply to the utility, under the power question. The guidance loads when the user opens it. */
+function PowerApply({ site, result, assumptions, lang }: { site: Site; result: Evaluation; assumptions: Assumptions; lang: Lang }) {
+  const [opened, setOpened] = useState(false)
+  return <details className="power-apply" data-testid="power-apply" onToggle={event => { if (event.currentTarget.open) setOpened(true) }}>
+    <summary>{text('電力会社への申込み（事前検討）の書式と案内', 'How to apply to the utility: forms and guide')[lang]}</summary>
+    {opened && <Suspense fallback={<p className="small">{text('読み込み中…', 'Loading…')[lang]}</p>}><UtilityGuidance site={site} result={result} assumptions={assumptions} lang={lang} copy={value => void navigator.clipboard?.writeText(value).catch(() => undefined)} /></Suspense>}
+  </details>
 }
 export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerError,dirty,isSaved, onCheckMap, onInquiryView, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onSurvey, onReport, onDraft, onFlood, onAssumptions }: Props) {
   const [tab, setTab] = useState<'evidence' | 'fit' | 'inquiries'>('evidence')
@@ -171,7 +181,7 @@ export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerErr
         </div>
       <div className="panel-action-region"><div className="panel-scroll">
         {/* What decides the site comes first: the five questions, then the next step, then the reference score details. */}
-        <BriefSection id="questions" initial heading={text('まず答える5つの問い','Five questions to answer first')[lang]}><FiveQuestions required={decision.required} wanted={assumptions.supplyDate} result={result} items={items} records={records} lang={lang} compact /></BriefSection>
+        <BriefSection id="questions" initial heading={text('まず答える5つの問い','Five questions to answer first')[lang]}><FiveQuestions required={decision.required} wanted={assumptions.supplyDate} power={site && <PowerApply site={site} result={result} assumptions={assumptions} lang={lang} />} result={result} items={items} records={records} lang={lang} compact /></BriefSection>
         <BriefSection id="actions" className="next-actions" initial heading={tr('nextActions', lang)}>
           <ol>{nextActions(result, pending, needsLotCounts, !!decision.short).map((action, index) => {
             if (action === 'parcel') return <li key={action}>

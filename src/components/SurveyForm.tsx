@@ -79,8 +79,11 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
   }
 
   const setCell = (key:string,value:string) => update({cells:{...fields.cells,[key]:value}})
+  /** A table edit remembers the value it replaced, so a newer reply that changes that value takes over. */
+  const setTableCell = (i:number,j:number,value:string) => update({cells:{...fields.cells,[sheetCellKey(i,j)]:value,[sheetCellKey(i,j)+'@']:body[i][j]}})
   const yesNo = [t('有','Yes'),t('無','No')]
-  const methods = [t('HP・公開地図','Website / public map'),t('窓口・電話','Office / phone'),t('現地','Site visit')]
+  // メール is last so the checkbox numbers saved before it was added keep their meaning.
+  const methods = [t('HP・公開地図','Website / public map'),t('窓口・電話','Office / phone'),t('現地','Site visit'),t('メール','Email')]
   const classification=result.planning?planningValue(result.planning,'classification',lang):''
   const options = [t('市街化区域','Urbanization area'),t('市街化調整区域','Urbanization control area'),t('非線引き区域','Undivided planning area'),t('準都市計画区域','Quasi-planning area'),t('都市計画区域外','Outside planning area')]
   const metrics = result.categories.flatMap(c => c.metrics)
@@ -105,7 +108,7 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
     if (item.no === 15) return [item.waterReply ? row.map((v,j)=>j === 3 ? v.replace(t('水道','Water')+' '+item.waterReply!.value,'').replace(/^ \/ /,'') : v) : row,...services.map((service,i) => {
       const water = i === 0 ? item.waterReply : undefined
       return ['',service[lang],'',water?.value ?? '','',water?.who ?? '',water?.date || '',
-        water ? t('窓口・電話','Office / phone') : '','']
+        water ? water.byMail ? t('メール','Email') : t('窓口・電話','Office / phone') : '','']
     })]
     return [row]
   })
@@ -192,21 +195,20 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
       <colgroup>{[3,14,7,0,9,13,8,9,13].map((width,i) => <col key={i} style={{width:width ? width+'%' : undefined}}/>)}</colgroup>
       <thead><tr>{model.columns.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
       <tbody>{editedBody.map((row,i) => loadingLines.has(i) ? <tr key={i}><td>{row[0]}</td><th scope="row">{row[1]}</th><td colSpan={7}>{t('取得中…','Loading…')}</td></tr> : <tr key={i}>{row.map((value,j) => {
-        const key = sheetCellKey(i,j)
         const label = (row[1] || String(i+1))+' · '+model.columns[j]
         if (j === 1 && i < body.length-2) return <th key={j} scope="row">{value}</th>
         let control
         if (j === 2 || j === 7) control = (j === 2 ? yesNo : methods).map((name,n) => {
           const checked = j === 2 ? value.includes('☑'+name) : methodSelections(i)[n]
           return <label key={name}><input type="checkbox" checked={checked} aria-label={label+' · '+name} onChange={e=>{
-            if (j === 2) setCell(key,e.target.checked ? String(n) : '')
-            else setCell(key,methods.flatMap((_,m)=>(m === n ? e.target.checked : methodSelections(i)[m]) ? [m] : []).join(','))
+            if (j === 2) setTableCell(i,j,e.target.checked ? String(n) : '')
+            else setTableCell(i,j,methods.flatMap((_,m)=>(m === n ? e.target.checked : methodSelections(i)[m]) ? [m] : []).join(','))
           }}/>{name}</label>
         })
-        else if (j === 8 || j === 5) control = <textarea aria-label={label} rows={2} value={value} onChange={e=>setCell(key,e.target.value)}/>
+        else if (j === 8 || j === 5) control = <textarea aria-label={label} rows={2} value={value} onChange={e=>setTableCell(i,j,e.target.value)}/>
         else if (j === 6 && value.includes(' / ')) control = <span>{value}</span>
-        else if (j === 6 || i >= body.length-2 && j > 0) control = <input aria-label={label} data-iso={j===6 ? value : undefined} type={j === 6 ? 'date' : 'text'} value={value} onChange={e=>setCell(key,e.target.value)}/>
-        return <td key={j}>{j===6 && value && <small>{body[i][7]===method ? t('データ取得日','Retrieved') : body[i][7]===methods[1] ? t('回答日','Reply date') : ''}</small>}{control ? <><div className="no-print">{control}</div><span className="print-field">{value}</span></> : value}{j===3 && rows[Number(row[0])-1]?.status!=='answered' && (['1','9'].includes(row[0]) && result.planning?.state==='failed' || ['3','8'].includes(row[0]) && result.landUse?.state==='failed') && <button className="no-print" onClick={retry}>{t('再試行','Retry')}</button>}</td>
+        else if (j === 6 || i >= body.length-2 && j > 0) control = <input aria-label={label} data-iso={j===6 ? value : undefined} type={j === 6 ? 'date' : 'text'} value={value} onChange={e=>setTableCell(i,j,e.target.value)}/>
+        return <td key={j}>{j===6 && value && <small>{body[i][7]===method ? t('データ取得日','Retrieved') : [methods[1],methods[3]].includes(body[i][7]) ? t('回答日','Reply date') : ''}</small>}{control ? <><div className="no-print">{control}</div><span className="print-field">{value}</span></> : value}{j===3 && rows[Number(row[0])-1]?.status!=='answered' && (['1','9'].includes(row[0]) && result.planning?.state==='failed' || ['3','8'].includes(row[0]) && result.landUse?.state==='failed') && <button className="no-print" onClick={retry}>{t('再試行','Retry')}</button>}</td>
       })}</tr>)}</tbody>
     </table></div>
     <section className="sheet-end">

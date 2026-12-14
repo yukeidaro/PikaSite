@@ -3,7 +3,7 @@ import { planningBasis,planningValue,planningSource } from './planningData'
 import { fillBasis,fillSource,fillValue } from './fillRegulation'
 import { jstDate } from '../format'
 import { gsiLineLabel, gsiFailure, gsiEmpty, gsiBasis } from '../engine/powerLabels'
-import { text, type Evaluation, type Nearest, type InquiryRecords, type Lang, type Metric, type Site } from '../types'
+import { text, type Evaluation, type Nearest, type InquiryRecord, type InquiryRecords, type Lang, type Metric, type Site } from '../types'
 import { HAZARD_CATALOG, ZONING_CATALOG } from '../config'
 import { hasRecordedAnswer, answerText } from './inquiryAnswers'
 import { surveyOffices } from './phoneInquiry'
@@ -41,7 +41,9 @@ export function selectedRows(id: string, record?: InquiryRecords[string]) {
 }
 type Status = keyof typeof statuses
 type SourceRef = {title:string; url:string; date:string}
-export type SurveyRow = { no: number; classification?: string; applies?: boolean; label: string; value: string; status: Status; basis: string; source: string; askWho: string; inquiryId?: string; links: string[]; date?: string; replyOffice?: string; note?: string; sourceRefs?: SourceRef[]; waterReply?: {value:string; who:string; date:string} }
+export type SurveyRow = { no: number; classification?: string; applies?: boolean; label: string; value: string; status: Status; basis: string; source: string; askWho: string; inquiryId?: string; links: string[]; date?: string; replyOffice?: string; note?: string; sourceRefs?: SourceRef[]; waterReply?: {value:string; who:string; date:string; byMail?: boolean}; /** The recorded reply arrived as an email. */ replyByMail?: boolean }
+/** A reply email was found for the inquiry, so the answer came by email rather than at the office or by phone. */
+const byMail = (record?: InquiryRecord) => !!record && (!!record.mailReply || !!record.history?.some(event => event.kind === 'received'))
 export function deliverableRows(_site: Site, e: Evaluation, records: InquiryRecords, extras: { frontage?: import('./frontage').Frontage; items?: Inquiry[] }, lang: Lang): SurveyRow[] {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const metrics = e.categories.flatMap(c => c.metrics)
@@ -232,13 +234,14 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     const answer = id && selectedRows(id, records[id]).includes(r.no) && recorded
     if (recorded && !answer) r.note = t('この項目への回答なし','No reply for this item')
     const water = r.no === 15 && selectedRows('water',records.water).includes(15) && reply('water')
-    if (water) r.waterReply = {value:water,who:records.water.who,date:records.water.date}
+    if (water) r.waterReply = {value:water,who:records.water.who,date:records.water.date,byMail:byMail(records.water)}
     if (!answer && !water) continue
     r.basis = [...new Set([r.value, r.basis, r.source])].filter(Boolean).join(' / ')
     r.value = [water && t('水道', 'Water') + ' ' + water, answer || (water && t('下水道・ガスは要確認', 'Sewer and gas unverified'))].filter(Boolean).join(' / ')
     const record = records[answer && id ? id : 'water']
     r.date = record.date || record.agentCalls?.filter(call=>call.answers.length).at(-1)?.date
     r.replyOffice = record.who
+    r.replyByMail = byMail(record)
     r.source = t('照会の回答記録', 'Recorded inquiry reply')
     r.note = undefined
     r.applies = undefined

@@ -347,7 +347,8 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
     setRequest(parsed)
     const list = planned?.items ?? defaultItems(parsed.siteKind, lang)
     setItems(list)
-    while (performance.now() - begin < (replay ? 400 : 700)) await wait(50)
+    // Steps stay on screen just long enough to read; none holds the result back for effect.
+    while (performance.now() - begin < 250) await wait(50)
     if (!live()) return
     const region = REGIONS.find(r => r.id === parsed.region)
     meta('read', `${parsed.mwStated ? `${parsed.mw} MW · ` : ''}${parsed.siteKind === 'ocean' ? (ja ? '海上・海底' : 'offshore') : region ? t(region.name) : ''}`)
@@ -368,12 +369,12 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
     ]
     setSteps(all)
     mark('plan', 'active')
-    await wait(600)
+    await wait(200)
     meta('plan', ai ? `AI · ${planned!.model}${replay ? (ja ? ' · 保存済み' : ' · saved') : ''}` : (ja ? 'AI未接続・標準の項目' : 'no AI · standard items'))
     mark('plan', 'done'); mark('site', 'active')
     const siteName = parsed.siteKind === 'ocean' ? (ja ? '響灘 沖合（海域サンプル）' : 'Hibikinada offshore (sea-area sample)') : region ? t(region.name) : ''
     meta('site', `${siteName} · ${(area(samplePolygon(sample)) / 10000).toFixed(1)} ha`)
-    await wait(500)
+    await wait(200)
     mark('site', 'done')
     if (!live()) return
 
@@ -385,7 +386,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
       .then(({ evidence, evaluation }) => { outcome = { evaluation, evidence:{power:{region:evidence.power.region}}, sample, assumptions }; stages.add('eval') })
       .catch(error => { failed = true; if (!signal.aborted) console.error('[pikasite] home evaluation failed', error) })
     const found: Record<number, ItemFinding | null> = {}
-    const search = (item: ResearchItem, index: number) => replay ? wait(500 + index * 350).then(() => replay.findings[index] ?? null) : researchItem(trimmed, planned!, item, signal)
+    const search = (item: ResearchItem, index: number) => replay ? wait(200 + index * 150).then(() => replay.findings[index] ?? null) : researchItem(trimmed, planned!, item, signal)
     const searches = ai ? list.map((item, index) => search(item, index).then(finding => {
       found[index] = finding
       if (live()) setFindings(previous => ({ ...previous, [index]: finding }))
@@ -411,7 +412,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
         if (failed || signal.aborted) break
         await wait(120)
         if (stages.has('eval')) for (const index of [...open]) {
-          if (ready(index) && performance.now() - opened > (replay ? 500 : 900) + index * 250) { finish(index); open.delete(index) }
+          if (ready(index) && performance.now() - opened > 300 + index * 120) { finish(index); open.delete(index) }
         }
         // A search that is still running after 100 s is given up so the answer can still be written.
         if (performance.now() - opened > 100_000) for (const index of [...open]) { found[index] = null; finish(index); open.delete(index) }
@@ -422,7 +423,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
       for (let index = 0; index < list.length; index++) {
         mark(`item-${index}`, 'active')
         const opened = performance.now()
-        while (!ready(index) || !stages.has('eval') || performance.now() - opened < 900) {
+        while (!ready(index) || !stages.has('eval') || performance.now() - opened < 250) {
           if (!live()) { abort.abort(); return }
           if (failed || signal.aborted) break
           await wait(60)
@@ -450,14 +451,14 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
       written = replay ? replay.answer : await researchAnswer(trimmed, planned!, siteSummary(done, parsed, planned!.replyLang === 'ja' ? 'ja' : 'en'), cited, signal)
       if (!written && live()) setAiNote(ja ? 'すみません、AIの回答を確認できなかったため、評価結果から要約しています。' : 'Sorry, I couldn\'t get the AI answer, so this summary comes from the evaluation.')
     }
-    while (performance.now() - answerStart < (replay ? 500 : 800)) await wait(50)
+    while (performance.now() - answerStart < 300) await wait(50)
     if (!live()) return
     setAnswer(written)
     meta('answer', written ? `AI · ${written.model}` : (ja ? '評価結果から要約' : 'from the evaluation'))
     mark('answer', 'done')
 
     mark('outreach', 'active')
-    await wait(replay ? 500 : 900)
+    await wait(300)
     const count = written?.inquiries.length || (parsed.siteKind === 'ocean' ? oceanOutreach().length : outreach(done.evaluation, done.evidence, assumptions).length)
     meta('outreach', ja ? `${count}件` : `${count} offices`)
     mark('outreach', 'done')

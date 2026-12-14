@@ -150,6 +150,16 @@ it('applies only explicitly answered and selected rows', () => {
   }
 })
 
+it('names the method a reply came by: email when a reply email was received, else office or phone', async () => {
+  const {surveyForm} = await import('./surveyForm')
+  const record = {...emptyRecord(),status:'answered' as const,answer:'確認済み',appliesTo:[2]}
+  const method = (r: typeof record) => surveyForm(deliverableRows(site,evaluation,{planning:r},{},'ja'),'ja').rows[1][7]
+  expect(method(record)).toBe('窓口・電話')
+  expect(method({...record,history:[{at:'2026-12-10T00:00:00Z',kind:'received',text:'office@example.invalid'}]})).toBe('メール')
+  // Sending an email alone does not make the reply an email reply.
+  expect(method({...record,mailThreadId:'t',history:[{at:'2026-12-09T00:00:00Z',kind:'email',text:'office@example.invalid'}]})).toBe('窓口・電話')
+})
+
 it('limits procedure findings to positive evidence and honors an office reply', async () => {
   const {procedureRows} = await import('./surveyForm')
   const farmland = {...evaluation,farmland:{state:'detected' as const,areaM2:50}}
@@ -178,6 +188,19 @@ it('uses the same entered result, contact, date, method and note for sheet outpu
   const edits = Object.fromEntries([[2,'1'],[5,'記録した担当'],[6,'2026-12-08'],[7,'1,2'],[8,'記録した備考']].map(([col,v])=>[sheetCellKey(0,Number(col)),String(v)]))
   expect(sheetValues(base,0,edits,['有','無'],methods)).toEqual(['1','用途地域','□有 ☑無','','','記録した担当','2026-12-08','窓口・電話 / 現地','記録した備考'])
   expect(sheetValues(base,1,edits,['有','無'],methods)[7]).toBe('HP・公開地図')
+})
+
+it('lets a newer reply replace a hand edit it changes, and keeps edits it does not touch', async () => {
+  const {sheetValues,sheetCellKey} = await import('./surveyForm')
+  const methods = ['HP・公開地図','窓口・電話','現地','メール']
+  const key = (col:number) => sheetCellKey(0,col)
+  // Edited over the first reply: office A on 12/08.
+  const edits = {[key(5)]:'A課 山田',[key(5)+'@']:'A課',[key(6)]:'2026-12-09',[key(6)+'@']:'2026-12-08',[key(8)]:'メモ',[key(8)+'@']:''}
+  const first = ['1','用途地域','','','','A課','2026-12-08','窓口・電話','']
+  expect(sheetValues(first,0,edits,['有','無'],methods)).toEqual(['1','用途地域','□有 □無','','','A課 山田','2026-12-09','窓口・電話','メモ'])
+  // A later reply by email from office B: its office, date and method show; the unrelated note stays.
+  const newer = ['1','用途地域','','','','B課','2026-12-14','メール','']
+  expect(sheetValues(newer,0,edits,['有','無'],methods)).toEqual(['1','用途地域','□有 □無','','','B課','2026-12-14','メール','メモ'])
 })
 
 it('keeps measured road distance in results and missing width in notes', () => {

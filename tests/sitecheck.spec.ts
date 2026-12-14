@@ -508,11 +508,13 @@ test('bundled mode sends no external coordinates, address lookup is explicit and
   await page.addInitScript(() => localStorage.setItem('sitecheck:external-services:v1', 'false'))
   const external: string[] = []
   const localProbes: { url: string; method: string; body: string | null }[] = []
+  // The page's own server, whichever host name the run uses (127.0.0.1 or localhost).
+  const own = new URL(test.info().project.use.baseURL!).origin
   page.on('request', request => {
     const url = new URL(request.url())
     // Voice availability now probes a local service; it must not carry any site data.
     if (url.origin === 'http://localhost:8787' && url.pathname === '/health') localProbes.push({ url: request.url(), method: request.method(), body: request.postData() })
-    else if (url.protocol.startsWith('http') && url.hostname !== '127.0.0.1') external.push(request.url())
+    else if (url.protocol.startsWith('http') && url.origin !== own) external.push(request.url())
   })
   await page.goto('/?workspace=map')
   await expect(page.getByRole('button', { name: '拡大', exact: true })).toBeVisible()
