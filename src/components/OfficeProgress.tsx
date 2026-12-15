@@ -12,12 +12,13 @@ import { Icon, Modal } from './ui'
 export { OutcomeChip } from './OutcomeChip'
 
 type Props = {
+  onMap: () => void
   sites: SavedSite[]; unsavedId?: string; currentId?: string; lang: Lang; data?: MunicipalData | null
   current?: { busy: boolean; unsaved: boolean; onSave: () => void; onRecord: (id: string, record: InquiryRecord) => boolean }
   onOpen: (site: SavedSite, inquiryId?: string) => void; onClose: () => void
 }
 
-export function OfficeProgress({ sites, unsavedId, currentId, current, lang, data, onOpen, onClose }: Props) {
+export function OfficeProgress({ onMap, sites, unsavedId, currentId, current, lang, data, onOpen, onClose }: Props) {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const [onlyStuck, setOnlyStuck] = useState(false)
   const [selectedId, setSelectedId] = useState(currentId)
@@ -55,7 +56,7 @@ export function OfficeProgress({ sites, unsavedId, currentId, current, lang, dat
           })}</div>
         </div>
         {candidate && <div className="progress-detail">
-          <header><div><h3>{candidate.site.name[lang]}</h3><small>{sitePlace(candidate.site, lang)}</small></div><button className="button secondary small-button" onClick={() => onOpen(candidate)}>{t('この候補地を開く', 'Open this site')}<Icon name="arrow" size={14} /></button></header>
+          <header><div><h3>{candidate.site.name[lang]}</h3><small>{sitePlace(candidate.site, lang)}</small></div>{active && !candidate.evaluation.ocean && <button className="button secondary small-button" onClick={onMap}>{t('3Dで窓口を見る','Offices in 3D')}</button>}<button className="button secondary small-button" onClick={() => onOpen(candidate)}>{t('この候補地を開く', 'Open this site')}<Icon name="arrow" size={14} /></button></header>
           <SiteStatus key={candidate.site.id} result={candidate.evaluation} items={generateInquiries(candidate.site, candidate.evaluation, candidate.assumptions, data)} records={candidate.inquiries ?? {}} lang={lang} decision={projectDecision(candidate.evaluation, candidate.assumptions, candidate.inquiries, lang).label} busy={active?.busy ?? false} unsaved={active?.unsaved ?? false} onSave={active?.onSave} onRecord={active?.onRecord} onInquiry={id => onOpen(candidate, id)} onEvidence={() => onOpen(candidate)} />
         </div>}
       </div>

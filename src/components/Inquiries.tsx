@@ -72,9 +72,15 @@ export function Inquiries({ target, site, result, assumptions, records, saved, l
         {(record.nextAction || record.dueDate) && <p className="next-action" data-testid={`next-action-${item.id}`}><strong>{text('次にやること', 'Next action')[lang]}</strong> {record.nextAction || '—'}{record.dueDate && <> · {text('期日 ', 'Due ')[lang]}{record.dueDate}</>}</p>}
         {prefecture && (prefecture.outcome || prefecture.note || prefecture.who) && <p className="next-action"><strong>{text('県の窓口', 'Prefecture office')[lang]}</strong> <OutcomeChip outcome={prefecture.outcome} lang={lang} /> {[prefecture.date, prefecture.who, prefecture.note].filter(Boolean).join(' · ')}</p>}
         {record.beforeBoundary && <button onClick={() => update({ beforeBoundary: false })}>{text('新しい境界にも適用を確認済み', 'Confirm reply applies to new boundary')[lang]}</button>}
+        {record.sentRecipient && <p className="small">{text('送信した宛先','Sent to')[lang]} · {record.sentRecipient}</p>}
+        {record.mailReply && <div className="notice info">
+          <strong>{text('返信メール','Reply email')[lang]} · {record.mailReply.from}</strong>
+          <p>{record.mailReply.snippet}</p>
+          {record.mailFrom && record.mailThreadId && <a href={`https://mail.google.com/mail/?authuser=${encodeURIComponent(record.mailFrom)}#all/${encodeURIComponent(record.mailThreadId)}`} target="_blank" rel="noreferrer">{text('Gmailで原文を開く','Read original in Gmail')[lang]} ↗</a>}
+        </div>}
         {item.id !== "lots" && <><InquiryContact onMapUpdate={onMapUpdate} item={item} record={record} voiceService={voiceService} request={inquiryCallRequest(item, site, result, lang)} script={script} packet={stakeholderPacket(item, site, result, assumptions, lang)} site={site} result={result} requestedDate={assumptions.supplyDate} onRequestedDate={item.id === 'utility' ? onSupplyDate : undefined} lang={lang} onChange={next => onChange(item.id, next)} />
         {item.id === 'utility' && <><p className="small">{INQUIRY_UI.power[lang]}</p><details><summary>{text('参考','Reference')[lang]}</summary><UtilityGuidance site={site} result={result} assumptions={assumptions} lang={lang} copy={copy} /></details></>}
-        <details open><summary>{text('電話台本', 'Phone script')[lang]}</summary><button className="button secondary small-button" onClick={() => copy(script)}>{text('コピー', 'Copy')[lang]}</button><pre className="inquiry-readable-text">{script}</pre></details>
+        <details><summary>{text('電話台本', 'Phone script')[lang]}</summary><button className="button secondary small-button" onClick={() => copy(script)}>{text('コピー', 'Copy')[lang]}</button><pre className="inquiry-readable-text">{script}</pre></details>
         </>}{item.official && <OfficeContact office={item.official} lang={lang} />}
         {!!item.relatedOffices?.length && <details><summary>{text('相談先候補（担当は要確認）', 'Possible consultation contacts — confirm responsibility')[lang]}</summary>{item.relatedOffices.map(office => <section key={office.id}><strong>{office.name} {office.division}</strong><OfficeContact office={office} lang={lang} /></section>)}</details>}
         {['planning','building','development','ordinance','farmland','heritage','hazards'].includes(item.id) && !isInzai(site) && <p className="small">{text('この自治体の連絡先は未収録です。', 'Contact not loaded for this municipality.')[lang]}</p>}

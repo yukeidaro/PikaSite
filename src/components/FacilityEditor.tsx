@@ -3,9 +3,9 @@ import type { Assumptions, Evaluation, FacilityType, Lang, ModuleSpec } from '..
 import { text } from '../types'
 import { FACILITY_LABELS, FACILITY_MIN_HA } from '../config'
 
-export function FacilityEditor({ values, result, onChange, lang }: { values: Assumptions; result: Evaluation | null; onChange: (values: Assumptions) => void; lang: Lang }) {
+export function FacilityEditor({ values, result, onChange, onIdentity, lang }: { onIdentity: (values: Assumptions) => void; values: Assumptions; result: Evaluation | null; onChange: (values: Assumptions) => void; lang: Lang }) {
   const module = values.modules.find(m => m.id === values.moduleId)!
-  const updateModule = (patch: Partial<ModuleSpec>) => onChange({ ...values, modules: values.modules.map(m => m.id === module.id ? { ...m, ...patch } : m) })
+  const updateModule = (patch: Partial<ModuleSpec>, apply = onChange) => apply({ ...values, modules: values.modules.map(m => m.id === module.id ? { ...m, ...patch } : m) })
   return <section className="facility-editor">
     <label>{text('施設タイプ', 'Facility type')[lang]}<select data-testid="facility-type" value={values.facilityType} onChange={event => {
       const type = event.target.value as FacilityType
@@ -17,7 +17,11 @@ export function FacilityEditor({ values, result, onChange, lang }: { values: Ass
       <label>{text('汎用モジュールカタログ', 'Generic module catalog')[lang]}<select value={values.moduleId} onChange={event => onChange({ ...values, moduleId: event.target.value })}>{values.modules.map(m => <option key={m.id} value={m.id}>{m.name[lang]}</option>)}</select></label>
       {capacityNote(result, lang) && <p className="capacity-note">{capacityNote(result, lang)}</p>}
       <p className="capacity-bottleneck" data-testid="module-count">{result?.fit.moduleCount ?? '—'} {text('台が設備一式と収まる', 'modules fit with the plant')[lang]} · {result?.fit.itMw.toFixed(2) ?? '—'} MW</p>
-      <p className="notice warning small">{text('すべて汎用の設計仮定。実メーカー名・実機仕様ではありません。メーカー仕様で置換してください。', 'All examples are GENERIC assumptions, not real manufacturer / vendor specifications. Replace with manufacturer specifications.')[lang]}</p>
+      <div className="module-identity">{(['manufacturer','model'] as const).map(key => <label key={key}>
+        {(key === 'manufacturer' ? text('メーカー（任意）','Manufacturer (optional)') : text('型番（任意）','Model (optional)'))[lang]}
+        <input data-testid={'module-'+key} maxLength={100} placeholder={text('未選定','Unspecified')[lang]} value={module[key] ?? ''} onChange={event => updateModule({ [key]: event.target.value }, onIdentity)} />
+      </label>)}</div>
+      <p className="notice warning small">{text('初期値は汎用の設計仮定です。メーカー名・型番の入力だけでは寸法や性能は変わりません。仕様書に合わせて編集してください。', 'GENERIC design assumptions. Entering a manufacturer or model does not change dimensions or performance. Check the vendor specifications.')[lang]}</p>
       <details><summary>{text('モジュール仕様を編集', 'Edit module specifications')[lang]}</summary>
         <label>{text('名称', 'Name')[lang]}<input value={module.name[lang]} onChange={event => updateModule({ name: text(event.target.value, event.target.value) })} /></label>
         {([

@@ -108,6 +108,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
         output: {
           onlyExplicitManualChunks: true,
           manualChunks(id) {
+            if (/[/]components[/](campusModel|officeLens|SiteLens|siteLens)\.(ts|tsx|css)$/.test(id)) return 'site-model'
             if (/[/]components[/](mapFrame|discipline)\.ts$/.test(id) || /[/]components[/](BriefMap|InquiryMapUpdates|InquiryUpdateVisual)\.tsx$/.test(id) || id.endsWith('/engine/inquiryMap.ts') || /[/]components[/]inquiry(Map|Updates)\.css$/.test(id)) return 'map-overlays'
             if (/[/]components[/](LayoutEditor|FacilityEditor|Assumptions)\.tsx$/.test(id)) return 'layout-editors'
             // Keep the survey and comparison views in a shared on-demand bundle.

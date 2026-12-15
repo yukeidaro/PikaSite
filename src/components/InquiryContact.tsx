@@ -83,7 +83,7 @@ export function InquiryContact({ item, record, voiceService, request, script, pa
       const answered = record.status === 'answered'
       setSent({ email: googleSession.email, messageId: result.messageId })
       setMailConfirm(false)
-      if (!onChange(addEvent({ ...record, status: answered ? 'answered' : 'asked', date: answered ? record.date : jstDate(now), sentRecipient: recipient, mailThreadId: result.threadId, mailMessageId: result.messageId, mailFrom: googleSession.email, mailReply: undefined, mailBounced: undefined, mailCheckedAt: undefined }, 'email', recipient, now))) {
+      if (!onChange(addEvent({ ...record, ...(answered ? { reAskedAt: now } : { status: 'asked' as const, date: jstDate(now) }), sentRecipient: recipient, mailThreadId: result.threadId, mailMessageId: result.messageId, mailFrom: googleSession.email, mailReply: undefined, mailBounced: undefined, mailCheckedAt: undefined }, 'email', recipient, now))) {
         setMailError(text('送信しましたが、記録を保存できませんでした。', 'The email was sent, but its record could not be saved.')[lang])
       }
     } catch (error) {

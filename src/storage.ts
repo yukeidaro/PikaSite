@@ -156,6 +156,7 @@ function isAssumptions(assumptions: unknown): assumptions is SavedSite['assumpti
     && ['air', 'water'].includes(String(assumptions.coolingType))
     && typeof assumptions.moduleId === 'string' && Array.isArray(assumptions.modules) && assumptions.modules.length > 0
     && assumptions.modules.every(m => isRecord(m) && typeof m.id === 'string' && isText(m.name)
+      && ['manufacturer', 'model'].every(key => m[key] === undefined || (typeof m[key] === 'string' && m[key].length <= 100))
       && ['lengthM', 'widthM', 'itKw'].every(key => finite(m[key]) && m[key] > 0) && finite(m.clearanceM) && m.clearanceM >= 0 && ['air', 'water'].includes(String(m.cooling)))
     && assumptions.modules.some(m => isRecord(m) && m.id === assumptions.moduleId)
     && ['batteryKwh', 'fuelLitres', 'cutHeightM', 'fillHeightM'].every(key => assumptions[key] === undefined || finite(assumptions[key]) && assumptions[key] >= 0)

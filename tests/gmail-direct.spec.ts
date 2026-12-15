@@ -77,6 +77,10 @@ test('an office email is sent from the card after a confirm step, and a reply fo
   await planning.getByTestId('history-planning').locator('summary').click()
   await expect(planning.getByTestId('history-planning')).toContainText(`Email sent · ${OFFICE}`)
 
+  await page.locator('.lens-tools button').last().click()
+  const lens = page.getByTestId('site-lens')
+  await expect(lens.locator('svg[data-flow]')).toHaveAttribute('data-flow','sent')
+  await expect(lens).toContainText(OFFICE)
   // Progress: the email is tracked; checking asks for the read permission only now.
   await page.getByTestId('open-progress-nav').click()
   const status = page.getByTestId('site-status')
@@ -101,5 +105,11 @@ test('an office email is sent from the card after a confirm step, and a reply fo
   await expect(todo.locator('summary .reply-status')).toHaveText('In progress')
   await expect(status.getByTestId('status-tiles')).toContainText('Answered0/')
   expect(calls.filter(call => call.includes('/threads/'))).toEqual(['GET /threads/thread-1', 'GET /threads/thread-1'])
+  await page.getByRole('button', { name: 'Offices in 3D' }).click()
+  await expect(lens.locator('svg[data-flow]')).toHaveAttribute('data-flow','received')
+  await expect(lens.locator('.lens-body')).toContainText('Reply received')
+  await lens.locator('.lens-action').click()
+  await expect(planning).toContainText('Please bring a site plan.')
+  expect(calls.filter(call => call.startsWith('POST'))).toEqual(['POST /drafts', 'POST /drafts/send'])
   await page.screenshot({ path: `test-results/gmail-direct-${test.info().project.name}.png` })
 })

@@ -1124,7 +1124,9 @@ body:has(dialog[open]) .feedback-launch { visibility:hidden }
 .map-stage .map-bottom-stack {overflow:visible;z-index:3}
 .map-stage .map-bottom-stack > :is(details.discipline-card,details.map-legends) {position:relative;inset:auto;overflow:visible;max-height:none!important}
 .map-bottom-stack .chip-popup {position:absolute;bottom:100%;left:0;width:min(260px,70vw);max-height:60cqh;overflow:auto;overscroll-behavior:contain;background:white;padding:.65rem;border:1px solid var(--line);border-radius:var(--radius-sm)}
-.panel-actions .button {white-space:nowrap}
+.panel-actions {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.panel-actions .button {min-width:0;white-space:normal;overflow-wrap:anywhere}
+.panel-actions .button:nth-child(3) {grid-column:1/-1}
 .reply-editor fieldset label,.feedback-panel label:has(input[type=checkbox]),.sheet-attachments label {display:flex;align-items:baseline;gap:.45em}
 :is(.reply-editor,.sheet-attachments,.feedback-panel) input[type=checkbox] {flex:none;width:1em;height:1em;min-height:0;margin:0}
 .reply-editor fieldset label {margin:.35em 0}
