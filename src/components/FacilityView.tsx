@@ -323,16 +323,27 @@ export function FacilityView({ site, result, assumptions: a, lang, selected, onS
       // Take the nearest angle from which nothing else stands between the camera and the chosen equipment.
       const others = [...s.groups].filter(([id]) => id !== picked.id).map(([, g]) => g)
       const ray = new THREE.Raycaster()
-      // Check sight lines to the top and the foot of the equipment, so a low container in front also counts.
+      // Score each angle by how many sight lines across the frame (centre, left, right, above) hit other buildings,
+      // so a wall beside the equipment counts as well as one in front of it. Take the least blocked, nearest angle.
       const foot = new THREE.Vector3(picked.x, .4, picked.z)
-      const clear = (heading: number) => [target, foot].every(point => {
-        const eye = at(heading), direction = eye.clone().sub(point)
-        ray.set(point, direction.clone().normalize())
-        ray.far = direction.length()
-        return !ray.intersectObjects(others, true).length
-      })
+      const blocked = (heading: number) => {
+        const eye = at(heading), side = new THREE.Vector3(-Math.sin(heading), 0, Math.cos(heading))
+        let hits = 0
+        for (const [dx, dy] of [[0, 0], [-.3, 0], [.3, 0], [0, .25], [-.3, .25], [.3, .25]]) {
+          const from = eye.clone().addScaledVector(side, dx * distance).add(new THREE.Vector3(0, dy * distance, 0))
+          for (const point of [target, foot]) {
+            const direction = from.clone().sub(point)
+            ray.set(point, direction.clone().normalize())
+            ray.far = direction.length()
+            if (ray.intersectObjects(others, true).length) hits++
+          }
+        }
+        return hits
+      }
       const headings = [0, 1, -1, 2, -2, 3, -3, 4, 5, -5, 6, -6, 7, -7, 8].map(k => current + k * Math.PI / 8)
-      s.move(at(headings.find(clear) ?? current), target)
+      const scores = headings.map(blocked)
+      const best = headings[scores.indexOf(Math.min(...scores))]
+      s.move(at(best), target)
     } else if (view === 'eye') {
       // Stand 1.6 m tall some way out from one side, looking across the whole layout.
       const heading = [Math.PI / 2, Math.PI, -Math.PI / 2, 0][side]
