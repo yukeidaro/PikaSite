@@ -51,6 +51,7 @@ type Props = { registryResults:import('../engine/lotSearch').RegistryLot[];selec
   change: (a: Assumptions) => void
   onPlant: (a: Assumptions) => void
   onOffice: (id?: string) => void
+  onCloseUp?: () => void
   inquiryUpdate: InquiryMapUpdate | null
   initialFocus?: [number, number]
   view: string; onRegion: (region: string) => void; onSample: (sample: Sample) => void
@@ -992,7 +993,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     {ready && mapRef.current && brief && props.site && <BriefMap map={mapRef.current} site={props.site} items={props.evaluation ? briefCallouts(props.evaluation,props.lang,props.flood) : []} jump={props.jump}/>}
     {ready && mapRef.current && lens && canInspect && props.site && props.evaluation && !showInquiry && <SectionBoundary lang={props.lang}>
       <SiteLens key={props.site.id + lens} map={mapRef.current} site={props.site} result={props.evaluation} lang={props.lang} assumptions={props.assumptions} items={props.items} change={props.change} onPlant={props.onPlant}
-        selected={inspection?.id} onSelect={setInspection} onClose={closeLens} onOffice={props.onOffice} onEdit={() => props.jump('fit')} />
+        selected={inspection?.id} onSelect={setInspection} onClose={closeLens} onOffice={props.onOffice} onCloseUp={props.onCloseUp} onEdit={() => props.jump('fit')} />
     </SectionBoundary>}
     {mapBusy && !mapFailed && <span role="status" className="map-loading">{text("地図を読み込み中…","Loading map…")[props.lang]}</span>}
     {mapFailed && <div className="map-failed"><Icon name="hazards" size={32} /><p>{tr('mapError', props.lang)}</p></div>}

@@ -1,0 +1,14 @@
+.facility-dialog[open] { display: flex; flex-direction: column }
+.facility-view { position: relative; flex: 1; min-height: 420px; background: #c9d6df }
+.facility-canvas { position: absolute; inset: 0 }
+.facility-canvas canvas { display: block; touch-action: none }
+.facility-status { position: absolute; inset: 0; display: grid; place-items: center; color: #1e293b; font-size: 14px; margin: 0 }
+.facility-toolbar { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 24px) }
+.facility-toolbar button, .facility-toolbar select { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 999px; border: 1px solid #ffffff99; background: #0f172acc; color: #f8fafc; cursor: pointer; backdrop-filter: blur(6px) }
+.facility-toolbar button[aria-pressed="true"] { background: #0f766e; border-color: #5eead4 }
+.facility-toolbar select { max-width: 220px }
+.facility-card { position: absolute; top: 12px; right: 12px; width: min(300px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; background: #ffffffeb; color: #0f172a; font-size: 13px; box-shadow: 0 8px 24px #0f172a33 }
+.facility-card strong { font-size: 15px }
+.facility-note { position: absolute; left: 12px; right: 12px; bottom: 10px; margin: 0; font-size: 12px; color: #e2e8f0; background: #0f172ab8; padding: 6px 10px; border-radius: 8px; width: fit-content; max-width: calc(100% - 24px); pointer-events: auto }
+.facility-note a { color: #99f6e4 }
+@media (max-width: 640px) { .facility-card { top: auto; bottom: 64px; right: 12px } }

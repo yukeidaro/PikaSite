@@ -88,7 +88,9 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
           if (file.type !== 'chunk') continue
           const bytes = gzipSync(await readFile(join(options.dir ?? 'dist', file.fileName))).length
           // The lazily loaded 3D seabed viewer (three.js) loads only when opened, so it has its own budget outside the total.
-          if (file.name === 'SeabedView') { if (bytes > 220000) this.error(`SeabedView exceeds its gzip budget: ${bytes} > 220000 bytes`); continue }
+          // three.js and the close-up equipment viewer likewise load only when one of the 3D viewers opens.
+          const own = { SeabedView: 220000, three3d: 190000, FacilityView: 45000 }[file.name]
+          if (own) { if (bytes > own) this.error(`${file.name} exceeds its gzip budget: ${bytes} > ${own} bytes`); continue }
           total += bytes
           const limit = file.isEntry ? 250000 : file.name === 'maplibre' ? 300000 : file.name === 'MapView' ? 21000 : Infinity
           if (bytes > limit) this.error(`${file.name} exceeds its gzip budget: ${bytes} > ${limit} bytes`)
@@ -137,6 +139,8 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
         output: {
           onlyExplicitManualChunks: true,
           manualChunks(id) {
+            if (/[/]node_modules[/]three[/]/.test(id)) return 'three3d'
+            if (/[/]components[/](FacilityView\.tsx|facility3d[/])/.test(id)) return 'FacilityView'
             if (/[/]components[/](campusModel|officeLens|SiteLens|siteLens|PlantEditor|Orbit|plant)\.(ts|tsx|css)$/.test(id)) return 'site-model'
             if (/[/]components[/](mapFrame|discipline)\.ts$/.test(id) || /[/]components[/](BriefMap|InquiryMapUpdates|InquiryUpdateVisual)\.tsx$/.test(id) || id.endsWith('/engine/inquiryMap.ts') || /[/]components[/]inquiry(Map|Updates)\.css$/.test(id)) return 'map-overlays'
             if (/[/]components[/](LayoutEditor|FacilityEditor|Assumptions)\.tsx$/.test(id)) return 'layout-editors'

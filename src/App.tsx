@@ -58,6 +58,7 @@ const OfficeProgress = lazyRetry(() => import('./components/OfficeProgress').the
 const Comparison = lazyRetry(() => import('./components/Comparison').then(module => ({ default: module.Comparison })))
 const Survey = lazyRetry(() => import('./components/SurveyDeliverable').then(m => ({ default: m.SurveyDeliverable })))
 const Report = lazyRetry(() => import('./components/Report').then(module => ({ default: module.Report })))
+const FacilityView = lazyRetry(() => import('./components/FacilityView').then(module => ({ default: module.FacilityView })))
 const SeabedView = lazyRetry(() => import('./components/SeabedView').then(module => ({ default: module.SeabedView })))
 const MapView = lazyRetry(() => import('./components/MapView').then(module => ({ default: module.MapView })))
 
@@ -103,7 +104,8 @@ export default function App() {
   const [layers, setLayers] = useState<Layers>({ registry:false,landUseZones:false,planningZones:false,fillZones:false, lots: false, slope: false, flood: false, surge: false, tsunami: false, landslide: false, lines: true, gsiLines: false, substations: true, dc: true })
   const [discipline, setDiscipline] = useState<Discipline>('all')
   const [progressTopic,setProgressTopic]=useState<string>()
-  const [modal, setModal] = useState<'assumptions' | 'compare' | 'survey' | 'report' | 'sources' | 'answers' | 'progress' | 'seabed' | null>(null)
+  const [facilityPick, setFacilityPick] = useState<string | null>(null)
+  const [modal, setModal] = useState<'assumptions' | 'compare' | 'survey' | 'report' | 'sources' | 'answers' | 'progress' | 'seabed' | 'facility' | null>(null)
   const [snapshot, setSnapshot] = useState<string | null>(null)
   const [capturing, setCapturing] = useState(false)
   const [inquiriesOpen, setInquiriesOpen] = useState(false)
@@ -804,7 +806,7 @@ export default function App() {
         }}/></Suspense></SectionBoundary>}
         </div>
         <SectionBoundary lang={lang}><Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
-        {!agent && <MapView items={inquiryItems} onPlant={setAssumptions} change={changeFacility} onOffice={id=>{setProgressTopic(id);setModal('progress')}} registryResults={lotResults} selectedLots={selectedLots} onRegistryClick={(props,center)=>{
+        {!agent && <MapView items={inquiryItems} onPlant={setAssumptions} change={changeFacility} onOffice={id=>{setProgressTopic(id);setModal('progress')}} onCloseUp={()=>setModal('facility')} registryResults={lotResults} selectedLots={selectedLots} onRegistryClick={(props,center)=>{
           void import('./engine/lotSearch').then(({lotKey})=>{
             const key=lotKey(props)
             if(lotResults.some(f=>lotKey(f.properties)===key)){setSelectedLots(keys=>keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]);return}
@@ -865,6 +867,7 @@ export default function App() {
     {modal === 'assumptions' && <SectionBoundary lang={lang} modalTitle={tr('assumptions', lang)} onClose={() => setModal(null)}><Suspense fallback={null}><AssumptionsEditor values={assumptions} result={result} onChange={setAssumptions} onClose={() => setModal(null)} lang={lang} /></Suspense></SectionBoundary>}
     {modal === 'compare' && <RecoveryBoundary lang={lang} onClose={() => setModal(null)}><Comparison saved={saved} onOpen={openSaved} onRemove={id => { if (site?.id === id) setWorkingReplies({site, inquiries: inquiryRecords}); persist(saved.filter(s => s.site.id !== id)) }} onClose={() => setModal(null)} lang={lang} /></RecoveryBoundary>}
     {modal === 'seabed' && site && result && <Modal title={lang === 'ja' ? `海底3Dビュー · ${site.name.ja}` : `Seabed 3D · ${site.name.en}`} lang={lang} className="seabed-dialog" onClose={() => setModal(null)}><SectionBoundary lang={lang}><Suspense fallback={<div className="seabed-status">…</div>}><SeabedView site={site} evaluation={result} lang={lang} /></Suspense></SectionBoundary></Modal>}
+    {modal === 'facility' && site && result && <Modal title={lang === 'ja' ? `設備3Dクローズアップ · ${site.name.ja}` : `Equipment close-up 3D · ${site.name.en}`} lang={lang} className="seabed-dialog facility-dialog" onClose={() => setModal(null)}><SectionBoundary lang={lang}><Suspense fallback={<div className="facility-status">…</div>}><FacilityView site={site} result={result} assumptions={assumptions} lang={lang} selected={facilityPick ?? undefined} onSelect={setFacilityPick} /></Suspense></SectionBoundary></Modal>}
     {choices && <Modal title={text(`区画を選択（${choices.entries.length}件）`, `Choose a parcel (${choices.entries.length})`)[lang]} onClose={() => setChoices(null)} lang={lang}>
       <div className="dialog-content parcel-choices">
       {choices.entries.map((entry, i) => <button key={i} disabled={entry.hectares < .1 || entry.hectares > 100} onClick={() => selectImport(entry.shape, entry.name || choices.filename, choices.filename, choices.entries.length, i)}>{entry.name || choices.filename} · {i + 1} · {entry.hectares.toFixed(2)} ha {(entry.hectares < .1 || entry.hectares > 100) && text('単独は0.1〜100 ha', 'Single site must be 0.1–100 ha')[lang]}</button>)}

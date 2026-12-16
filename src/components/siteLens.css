@@ -76,3 +76,5 @@
   .site-lens .lens-card header {min-height:28px}
   .orbit-strip {bottom:35px}
 }
+.site-lens .lens-closeup {grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;margin:4px 0 2px;padding:8px 10px;border-radius:8px;border:0;background:#0f766e;color:#fff;font-weight:600;cursor:pointer}
+.site-lens .lens-closeup:hover {background:#115e59}

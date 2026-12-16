@@ -18,10 +18,10 @@ import './siteLens.css'
 type Props = {
   map: GLMap; site: Site; result: Evaluation; assumptions: Assumptions; lang: Lang
   items: Inquiry[]; selected?: string
-  change: (a: Assumptions) => void; onPlant: (a: Assumptions) => void; onSelect: (p: LayoutProperties | null) => void; onClose: () => void; onOffice: (id: string) => void; onEdit: () => void
+  change: (a: Assumptions) => void; onPlant: (a: Assumptions) => void; onSelect: (p: LayoutProperties | null) => void; onClose: () => void; onOffice: (id: string) => void; onEdit: () => void; onCloseUp?: () => void
 }
 
-export function SiteLens({map,site,result,assumptions:a,lang,items,selected,onSelect,onOffice,onClose,onEdit,change,onPlant}:Props) {
+export function SiteLens({map,site,result,assumptions:a,lang,items,selected,onSelect,onOffice,onClose,onEdit,change,onPlant,onCloseUp}:Props) {
   const t = (ja: string, en: string) => text(ja,en)[lang]
   const [zoomUnit,setZoomUnit]=useState(false)
   const modules = result.fit.features.features.filter(f => f.properties.role !== 'road')
@@ -90,6 +90,7 @@ export function SiteLens({map,site,result,assumptions:a,lang,items,selected,onSe
           <option value="">{t('設備全体','All equipment')}</option>
           {modules.map(f => <option value={f.properties.id} key={f.properties.id}>{name(f.properties)}</option>)}
         </select>
+      {onCloseUp && <button className="lens-closeup" data-testid="open-facility-view" onClick={onCloseUp}><Icon name="arrow" size={14}/>{t('近くで見る（3D）','Close-up 3D')}</button>}
       <div className="lens-body" aria-live="polite">
         <div className="scale-hero"><b>IT {it} MW</b><span>{halls.length}{spec?t(' 式',' modules'):t(' 棟',' halls')}</span></div>
         <span>{FACILITY_LABELS[a.facilityType][lang]} · {coolingFor(a)==='water'?t('水冷','Water cooled'):t('空冷','Air cooled')}</span>
