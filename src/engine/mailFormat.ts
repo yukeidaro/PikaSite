@@ -14,9 +14,11 @@ function utf8Base64(value: string) {
 }
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim()
 /** RFC 2822 message as Gmail's API wants it (base64url). Header values cannot carry line breaks. */
-export function gmailRaw({ to, subject, body }: { to: string; subject: string; body: string }) {
+export function gmailRaw({ to, subject, body }: { to: string; subject: string; body: string }, parent?: string) {
   const encoded = utf8Base64(body.replace(/\r?\n/g, '\r\n')).replace(/.{1,76}/g, '$&\r\n')
+  if (parent && !/^<[^<>\s]+@[^<>\s]+>$/.test(parent)) throw Error('Invalid parent message ID')
   const headers = [
+    ...(parent ? ['In-Reply-To: ' + parent, 'References: ' + parent] : []),
     ...(oneLine(to) ? ['To: ' + oneLine(to).split(/[,、]/).map(v => v.trim()).filter(Boolean).join(', ')] : []),
     'Subject: =?UTF-8?B?' + utf8Base64(oneLine(subject)) + '?=',
     'MIME-Version: 1.0',

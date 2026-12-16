@@ -69,9 +69,9 @@ type Draft = { id: string; message: { id: string } }
 export const draftLink = (email: string, messageId: string) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(email)}#drafts?compose=${encodeURIComponent(messageId)}`
 export const sentLink = (email: string, messageId: string) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(email)}#sent/${encodeURIComponent(messageId)}`
 
-export async function createDraft(session: GoogleSession, mail: { to: string; subject: string; body: string }) {
+export async function createDraft(session: GoogleSession, mail: { to: string; subject: string; body: string }, reply?: { threadId: string; parent: string }) {
   if (Date.now() > session.expiresAt) throw new GoogleMailError('expired')
-  const draft = await gmail<Draft>(session.token, '/drafts', { message: { raw: gmailRaw(mail) } })
+  const draft = await gmail<Draft>(session.token, '/drafts', { message: { raw: gmailRaw(mail, reply?.parent), ...(reply && {threadId: reply.threadId}) } })
   return { draftId: draft.id, messageId: draft.message.id }
 }
 
@@ -93,16 +93,22 @@ export async function sendDraft(session: GoogleSession, draftId: string) {
   return { messageId: sent.id, threadId: sent.threadId }
 }
 
-export type ThreadStatus = { found: boolean; messages: number; reply?: { at: string; from: string; snippet: string }; bounced: boolean }
+export type ThreadStatus = { found: boolean; messages: number; parent?: string; subject?: string; reply?: { at: string; from: string; snippet: string }; bounced: boolean }
 type ThreadMessage = { id: string; internalDate: string; snippet?: string; payload?: { headers?: { name: string; value: string }[] } }
 export async function threadStatus(session: GoogleSession, threadId: string, sentMessageId?: string): Promise<ThreadStatus> {
   if (Date.now() > session.expiresAt) throw new GoogleMailError('expired')
-  const thread = await gmail<{ messages?: ThreadMessage[] }>(session.token, `/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=From&metadataHeaders=Date&metadataHeaders=Subject`, undefined, 'GET', true)
+  const thread = await gmail<{ messages?: ThreadMessage[] }>(session.token, `/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=From&metadataHeaders=Date&metadataHeaders=Subject&metadataHeaders=Message-ID`, undefined, 'GET', true)
   if (!thread) return { found: false, messages: 0, bounced: false }
   const messages = thread.messages ?? []
   const from = (message: ThreadMessage) => message.payload?.headers?.find(header => header.name.toLowerCase() === 'from')?.value ?? ''
   const bounce = (message: ThreadMessage) => /mailer-daemon|postmaster/i.test(from(message))
-  const reply = messages.filter(message => message.id !== sentMessageId && from(message) && !from(message).toLowerCase().includes(session.email.toLowerCase()) && !bounce(message) && Number.isFinite(Number(message.internalDate)) && Number.isFinite(new Date(Number(message.internalDate)).getTime()))
+  // Ignore earlier rounds on the same thread after a follow-up is sent.
+  const anchor = messages.find(message => message.id === sentMessageId)
+  const recent = anchor ? messages.filter(message => Number(message.internalDate) > Number(anchor.internalDate)) : messages
+  const reply = recent.filter(message => message.id !== sentMessageId && from(message) && !from(message).toLowerCase().includes(session.email.toLowerCase()) && !bounce(message) && Number.isFinite(Number(message.internalDate)) && Number.isFinite(new Date(Number(message.internalDate)).getTime()))
     .sort((a, b) => Number(b.internalDate) - Number(a.internalDate))[0]
-  return { found: true, messages: messages.length, bounced: messages.some(bounce), ...(reply ? { reply: { at: new Date(Number(reply.internalDate)).toISOString(), from: from(reply), snippet: (reply.snippet ?? '').slice(0, 300) } } : {}) }
+  const header = (name: string) => reply?.payload?.headers?.find(h => h.name.toLowerCase() === name)?.value?.trim()
+  const parent = header('message-id')
+  const subject = header('subject')
+  return { found: true, messages: messages.length, bounced: recent.some(bounce), ...(parent && { parent }), ...(subject && { subject }), ...(reply ? { reply: { at: new Date(Number(reply.internalDate)).toISOString(), from: from(reply), snippet: (reply.snippet ?? '').slice(0, 300) } } : {}) }
 }

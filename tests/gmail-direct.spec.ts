@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { signIn } from './account'
 import { sites } from './drawer'
 
@@ -9,7 +9,9 @@ test.skip(!process.env.PIKA_E2E_GOOGLE, 'needs a build with a Google client ID')
 const SENDER = 'sender@example.invalid'
 const OFFICE = 'office@example.invalid'
 
-test('an office email is sent from the card after a confirm step, and a reply found later becomes a next action', async ({ page }) => {
+async function mockGmail(page: Page) {
+  const drafts: {raw:string; threadId?:string}[] = []
+  let sent = 0
   const calls: string[] = []
   let replied = false
   // Progress belongs to an account.
@@ -22,11 +24,13 @@ test('an office email is sent from the card after a confirm step, and a reply fo
     calls.push(`${request.method()} ${path}`)
     expect(request.headers().authorization).toBe('Bearer test-token')
     if (path === '/profile') return route.fulfill({ json: { emailAddress: SENDER }, headers })
+    if (path === '/drafts') drafts.push(request.postDataJSON().message)
     if (path === '/drafts') return route.fulfill({ json: { id: 'draft-1', message: { id: 'message-0' } }, headers })
-    if (path === '/drafts/send') return route.fulfill({ json: { id: 'message-1', threadId: 'thread-1', labelIds: ['SENT'] }, headers })
+    if (path === '/drafts/send') return route.fulfill({ json: { id: ++sent === 1 ? 'message-1' : 'message-3', threadId: 'thread-1', labelIds: ['SENT'] }, headers })
     if (path === '/threads/thread-1') return route.fulfill({ headers, json: { id: 'thread-1', messages: [
       { id: 'message-1', internalDate: '1797000000000', snippet: 'Preliminary inquiry', payload: { headers: [{ name: 'From', value: SENDER }] } },
-      ...(replied ? [{ id: 'message-2', internalDate: '1797003600000', snippet: 'Thank you for your inquiry. Please bring a site plan.', payload: { headers: [{ name: 'From', value: `City planning <${OFFICE}>` }] } }] : []),
+      ...(replied ? [{ id: 'message-2', internalDate: '1797003600000', snippet: 'Thank you for your inquiry. Please bring a site plan.', payload: { headers: [{ name: 'From', value: `City planning <${OFFICE}>` }, { name:'Message-ID', value:'<office-message@example.invalid>' }] } }] : []),
+      ...(sent > 1 ? [{ id: 'message-3', internalDate: '1797003700000', payload: { headers: [{ name: 'From', value: SENDER }] } }] : []),
     ] } })
     return route.fulfill({ status: 404, json: {}, headers })
   })
@@ -47,6 +51,11 @@ test('an office email is sent from the card after a confirm step, and a reply fo
       return {} as Window
     }
   })
+  return { calls, drafts, receive: () => { replied = true } }
+}
+
+test('an office email is sent from the card after a confirm step, and a reply found later becomes a next action', async ({ page }) => {
+  const { calls, receive } = await mockGmail(page)
   await page.goto('/?workspace=map')
   await (await sites(page)).getByTestId('sample-inzai-upland').click()
   await page.getByTestId('open-inquiries').click()
@@ -64,6 +73,16 @@ test('an office email is sent from the card after a confirm step, and a reply fo
   expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual(['https://www.googleapis.com/auth/gmail.compose'])
 
   await dialog.getByRole('textbox', { name: 'Subject', exact: true }).fill('Test subject for the planning desk')
+  await dialog.getByRole('button', { name: 'Save draft to site' }).click()
+  await expect(planning.locator('> summary .reply-status')).toHaveText('Not asked')
+  await page.locator('.lens-tools button').last().click()
+  await page.getByTestId('contact-planning').click()
+  await expect(page.getByTestId('inbox-message').locator('.inquiry-track')).toHaveAttribute('data-stage','0')
+  await page.getByRole('button', {name:'View saved draft'}).click()
+  await expect(page.getByTestId('mail-preview')).toContainText('Test subject for the planning desk')
+  await expect(page.getByTestId('mail-preview')).toContainText(OFFICE)
+  await page.keyboard.press('Escape')
+  await planning.getByRole('button', { name: 'Email', exact: true }).click()
   await dialog.getByRole('button', { name: 'Send this email' }).click()
   // The confirm step repeats who gets it; only its Send button sends.
   expect(calls.filter(call => call.startsWith('POST'))).toEqual([])
@@ -78,11 +97,16 @@ test('an office email is sent from the card after a confirm step, and a reply fo
   await expect(planning.getByTestId('history-planning')).toContainText(`Email sent · ${OFFICE}`)
 
   await page.locator('.lens-tools button').last().click()
-  const lens = page.getByTestId('site-lens')
-  await expect(lens.locator('svg[data-flow]')).toHaveAttribute('data-flow','sent')
+  await page.getByTestId('contact-planning').click()
+  const lens = page.getByTestId('inbox-message')
+  await expect(lens.locator('.inquiry-track')).toHaveAttribute('data-stage','1')
+  await expect(lens).toContainText('Awaiting email')
   await expect(lens).toContainText(OFFICE)
+  await lens.getByRole('button',{name:'View sent email'}).click()
+  await expect(lens.getByTestId('mail-preview')).toContainText('Test subject for the planning desk')
+  await page.getByTestId('back-to-board').click()
+  await page.getByTestId('show-site-status').click()
   // Progress: the email is tracked; checking asks for the read permission only now.
-  await page.getByTestId('open-progress-nav').click()
   const status = page.getByTestId('site-status')
   await expect(status.getByTestId('status-waiting').getByTestId('status-row-planning')).toBeVisible()
   const ai = status.getByTestId('status-ai')
@@ -92,8 +116,14 @@ test('an office email is sent from the card after a confirm step, and a reply fo
   expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked[1])).toBe('https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.readonly')
   await expect(status.getByTestId('status-todo').getByTestId('status-row-planning')).toHaveCount(0)
 
-  replied = true
-  await ai.getByRole('button', { name: 'Check for replies' }).click()
+  receive()
+  await page.getByTestId('contact-planning').click()
+  await page.getByTestId('inbox-sync').getByRole('button', { name: 'Check for replies' }).click()
+  await expect(lens).toContainText('Please bring a site plan.')
+  await expect(lens).toContainText('awaiting review')
+  await expect(lens.locator('.inquiry-track')).toHaveAttribute('data-stage','2')
+  await page.getByTestId('back-to-board').click()
+  await page.getByTestId('show-site-status').click()
   await expect(ai).toContainText('Checked 1, 1 replies')
   const todo = status.getByTestId('status-todo').getByTestId('status-row-planning')
   await expect(todo.locator('summary')).toContainText('A reply email has arrived. Read it and record the reply')
@@ -105,11 +135,57 @@ test('an office email is sent from the card after a confirm step, and a reply fo
   await expect(todo.locator('summary .reply-status')).toHaveText('In progress')
   await expect(status.getByTestId('status-tiles')).toContainText('Answered0/')
   expect(calls.filter(call => call.includes('/threads/'))).toEqual(['GET /threads/thread-1', 'GET /threads/thread-1'])
-  await page.getByRole('button', { name: 'Offices in 3D' }).click()
-  await expect(lens.locator('svg[data-flow]')).toHaveAttribute('data-flow','received')
-  await expect(lens.locator('.lens-body')).toContainText('Reply received')
-  await lens.locator('.lens-action').click()
+  await expect(status.getByTestId('status-tiles')).toContainText('Waiting0')
+  await page.getByTestId('contact-planning').click()
+  await expect(lens).toContainText('Reply received')
+  await lens.getByRole('button',{name:'Review and record reply'}).click()
   await expect(planning).toContainText('Please bring a site plan.')
   expect(calls.filter(call => call.startsWith('POST'))).toEqual(['POST /drafts', 'POST /drafts/send'])
   await page.screenshot({ path: `test-results/gmail-direct-${test.info().project.name}.png` })
+})
+
+test('delegation prepares a draft, requires approval for each round, and replies in the original thread', async ({page}) => {
+  const { calls, drafts, receive } = await mockGmail(page)
+  await page.clock.install()
+  await page.goto('/?workspace=map&targetMw=30&targetStated=0&site=ishikari')
+  await page.getByTestId('evaluation-result').waitFor()
+  await page.getByTestId('open-progress-nav').click()
+  await page.getByTestId('track-planning').click()
+  const panel = page.getByTestId('agent-panel')
+  const review = page.getByTestId('agent-review')
+  const buttons = (name:string) => panel.getByRole('button',{name,exact:true})
+  const posts = () => calls.filter(c => c.startsWith('POST'))
+  await page.getByTestId('delegate-mail').click()
+  await expect(panel.locator('[data-spinning=true]')).toBeVisible()
+  await buttons('Stop').click()
+  await expect(panel).toHaveCount(0)
+  await page.getByTestId('delegate-mail').click()
+  await buttons('Review and edit draft').click()
+  await expect(review.getByLabel('Message')).toHaveValue(/Ishikari/)
+  await review.getByLabel('To',{exact:true}).fill(OFFICE)
+  await buttons('Connect Gmail').click()
+  await buttons('Review before sending').click()
+  expect(posts()).toEqual([])
+  await buttons('Approve and send').click()
+  await expect(panel).toContainText('Waiting for the office')
+  expect(posts()).toHaveLength(2)
+  receive()
+  const sync = page.getByTestId('inbox-sync').getByRole('button',{name:'Check for replies'})
+  // No click to fetch this reply. The foreground agent polls delegated threads.
+  await page.clock.fastForward(61_000)
+  await expect(panel).toContainText('Draft ready for approval')
+  await buttons('Review and edit draft').click()
+  await expect(review.getByLabel('Message')).toHaveValue(/preliminary plan/)
+  await expect(review.getByLabel('To',{exact:true})).toHaveValue(OFFICE)
+  await buttons('Review before sending').click()
+  expect(posts()).toHaveLength(2)
+  await buttons('Approve and send').click()
+  await expect(panel).toContainText('Waiting for the office')
+  expect(drafts[1].threadId).toBe('thread-1')
+  expect(Buffer.from(drafts[1].raw,'base64url').toString()).toContain('In-Reply-To: <office-message@example.invalid>')
+  await sync.click()
+  await expect(page.getByTestId('inbox-sync')).toContainText('Checked 1, 0 replies')
+  await buttons('Stop').click()
+  await expect(panel).toHaveCount(0)
+  expect(posts()).toHaveLength(4)
 })

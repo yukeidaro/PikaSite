@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { chooseModule } from './engine/catalog'
 import { DEFAULTS } from './config'
 import { clearLocalSiteData, isSaved, readExternalServices, readLanguage, readSaved, writeExternalServices, writeLanguage, writeSaved } from './storage'
 import { rectangle } from './engine/geometry'
@@ -53,6 +54,15 @@ describe('external service preference', () => {
   })
 })
 describe('persisted shortlist boundary', () => {
+  it('preserves draft and sent text independently, rejecting malformed messages', () => {
+    const saved = valid()
+    const mailDraft = { to: 'test@example.invalid', subject: 'Follow-up', body: 'Second question' }
+    const sentMail = { ...mailDraft, subject: 'Inquiry', body: 'First question' }
+    saved.inquiries = { water: { ...emptyRecord(), mailDraft, sentMail } }
+    expect(isSaved(JSON.parse(JSON.stringify(saved)))).toBe(true)
+    saved.inquiries.water.sentMail = { ...sentMail, body: 42 as never }
+    expect(isSaved(saved)).toBe(false)
+  })
   it('validates tracked Gmail fields and received history', () => {
     const saved = valid()
     const record = { ...emptyRecord(), mailThreadId: 'thread', mailMessageId: 'message', mailFrom: 'me@example.com', mailCheckedAt: '2026-12-12T00:00:00Z', mailBounced: false, mailReply: { at: '2026-12-11T00:00:00Z', from: 'office', snippet: 'hello' }, history: [{ at: '2026-12-11T00:00:00Z', kind: 'received' as const, text: 'office' }] }
@@ -236,4 +246,15 @@ it('compares and exports the explicitly saved scenario after working assumptions
   expect(csv).toContain('"30","4.6"')
   for (const cell of cells) expect(csv).toContain('"'+cell.label+'"')
   expect(csv).toContain(' JST"')
+})
+
+it('round trips selected plant and manufacturer dimensions and rejects invalid quantities',()=>{
+  const site=valid()
+  site.assumptions=chooseModule({...DEFAULTS,facilityType:'container',coolingPlant:{model:'30RB060',count:5}},'fusion-nx')
+  expect(isSaved(JSON.parse(JSON.stringify(site)))).toBe(true)
+  site.assumptions.coolingPlant!.count=-1
+  expect(isSaved(site)).toBe(false)
+  site.assumptions.coolingPlant!.count=5
+  site.assumptions.modules.at(-1)!.heightM=NaN
+  expect(isSaved(site)).toBe(false)
 })

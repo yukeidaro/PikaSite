@@ -1,0 +1,32 @@
+.agent-mark { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; position: relative; }
+.agent-mark img { width: 84%; height: 84%; }
+.agent-mark[data-spinning=true]::before { content: ''; position: absolute; inset: -2px; border: 2px solid #badbd4; border-top-color: #08786a; border-right-color: #08786a; border-radius: 50%; }
+@media (prefers-reduced-motion:no-preference) {
+  .agent-mark[data-spinning=true]::before { animation: agent-check .85s linear infinite; }
+  .agent-mark[data-spinning=true] img { animation: agent-nod .9s ease-in-out alternate infinite; }
+}
+@keyframes agent-nod { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+.delegate-button, .agent-heading { display:flex; align-items:center; gap:10px; }
+.delegate-button { background: #085e55; color: white; padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; }
+.delegate-button:hover { background: #074b45; }
+.agent-panel { margin-bottom: 14px; padding: 14px 16px; border: 1px solid #b9ddd5; border-radius: 10px; background: #f1faf7; color: #104e47; display: grid; gap: 12px; }
+.agent-panel > button { justify-self: start; }
+.agent-heading .agent-mark { width: 32px; height: 32px; }
+.agent-heading div { flex: 1; }
+.agent-stop { color: #48576a; text-decoration: underline; font-size: 12px; }
+.agent-review, .agent-review label { display: grid; min-width: 0; gap: 6px; }
+.agent-review label { font-weight: 600; font-size: 12px; }
+.agent-review input, .agent-review textarea { padding: 8px; border: 1px solid #ccdadb; border-radius: 6px; background: white; color: #132338; width: 100%; min-width: 0; font-size: 13px; font-weight: 400; }
+.agent-review textarea { resize: vertical; line-height: 1.6; }
+.agent-review [role=alert] { color: #a3411b; }
+.agent-review .inbox-actions { margin-top: 4px; }
+.inbox-actions:has(.delegate-button) .button.primary { color: #304257; border: 1px solid #ccd6e0; background: white; }
+.folder-thread .agent-mark, .board-line .agent-mark { width: 16px; height: 16px; margin-right: 5px; vertical-align: text-bottom; }
+.agent-monitor { display: block; color: #08695f; font-size: 12px; margin: 12px 0; }
+.agent-review .inbox-actions { position: sticky; bottom: 0; background: #f1faf7; padding: 7px 0; z-index: 2; }
+@media (max-width: 620px) {
+  .agent-panel { padding: 10px; }
+  .agent-review textarea { height: 135px; }
+  .agent-review .inbox-actions { position: static; }
+  .agent-heading { gap: 7px; }
+}

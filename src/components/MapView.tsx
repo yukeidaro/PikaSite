@@ -43,13 +43,14 @@ function overviewPoints(evaluation?: Evaluation | null) {
 
 export type DrawMode = 'none' | 'polygon' | 'rectangle' | 'edit' | 'block'
 export type Layers = { registry:boolean; landUseZones:boolean;planningZones:boolean;fillZones:boolean; lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
-export type MapHandle = { showOffices: () => void; capture: () => Promise<string | null>; center: () => Position; zoom: () => number; focus: (site?: Site) => void; retryTiles: () => void; resetJapan: () => void }
+export type MapHandle = { capture: () => Promise<string | null>; center: () => Position; zoom: () => number; focus: (site?: Site) => void; retryTiles: () => void; resetJapan: () => void }
 type Props = { registryResults:import('../engine/lotSearch').RegistryLot[];selectedLots:string[];onRegistryClick:(p:Record<string,string>,center:Position)=>void; displayTools:React.ReactNode;layoutTools:React.ReactNode;jump:(section:Section)=>void;onBrief:()=>void;
   fillPrefecture?:string;fillRetry:number
   lotsInView:boolean; onLotCoverage:(visible:boolean)=>void
   items: import('../engine/inquiries').Inquiry[]
-  records: import('../types').InquiryRecords
-  onOffice: (id: string) => void
+  change: (a: Assumptions) => void
+  onPlant: (a: Assumptions) => void
+  onOffice: (id?: string) => void
   inquiryUpdate: InquiryMapUpdate | null
   initialFocus?: [number, number]
   view: string; onRegion: (region: string) => void; onSample: (sample: Sample) => void
@@ -273,9 +274,9 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   const [overview, setOverview] = useState(false)
   const [visibleBuildings, setVisibleBuildings] = useState<Record<string,string>>({})
   const [inspection, setInspection] = useState<LayoutProperties | null>(null)
-  const [lens, setLens] = useState<'model' | 'offices' | null>(null)
+  const [lens, setLens] = useState<'model' | null>(null)
   const canInspect = props.mode === 'none' && props.site && props.evaluation && !props.evaluation.ocean && !props.editingLayout && !props.inquiryUpdate?.live
-  const openLens = (mode: 'model' | 'offices', module?: LayoutProperties) => {
+  const openLens = (mode: 'model', module?: LayoutProperties) => {
     setBrief(false); setOverview(false); setAutoRotate(false)
     setInspection(module ?? null)
     setHiddenCall(latest.current.inquiryUpdate?.callId ?? null)
@@ -299,7 +300,6 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     if (ready && props.initialFocus) mapRef.current?.jumpTo({ center: props.initialFocus, zoom: 12, pitch: 0 })
   }, [ready, props.initialFocus])
   useImperativeHandle(ref, () => ({
-    showOffices: () => openLens('offices'),
     capture: () => {
       if (!mapRef.current) return Promise.resolve(null)
       const p = latest.current
@@ -984,15 +984,15 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     {props.mode==='none' && props.evaluation && <div className="camera-controls" onClick={exitLens}><button aria-pressed={brief} className={brief?'selected':''} onClick={()=>{props.onBrief();setBrief(true);setOverview(false);setAutoRotate(false);if(brief && mapRef.current && props.site)frameBrief(mapRef.current,props.site)}}>{text('概要','Site brief')[props.lang]}</button><button aria-pressed={!lens && !brief && !overview} className={!lens && !brief && !overview ? 'selected' : ''} onClick={() => { setBrief(false); props.onAerial(); if (mapRef.current && props.site) frame(mapRef.current, props.site, true); setOverview(false) }}>{tr('siteView', props.lang)}</button><button aria-pressed={!brief && overview} className={!brief && overview ? 'selected' : ''} onClick={() => { setBrief(false); if (mapRef.current && props.site) frame(mapRef.current, props.site, false, 850, overviewPoints(props.evaluation)); setOverview(true) }}>{tr('overview', props.lang)}</button></div>}</>}
     {canInspect && <div className="lens-tools">
       {!!props.evaluation?.fit.features.features.length && <button aria-pressed={lens === 'model'} onClick={() => lens === 'model' ? closeLens() : openLens('model')}>{text('3D設備','3D equipment')[props.lang]}</button>}
-      <button aria-pressed={lens === 'offices'} onClick={() => lens === 'offices' ? closeLens() : openLens('offices')}>{text('窓口の進捗','Office progress')[props.lang]}</button>
+      <button onClick={() => props.onOffice()}>{text('窓口の進捗','Office progress')[props.lang]}</button>
     </div>}
     </div>
     <div className="map-viewport">
     <div ref={container} className={`map-canvas ${overview ? 'overview' : ''} ${tilted ? '' : 'flat'}`} data-testid="map" />
     {ready && mapRef.current && brief && props.site && <BriefMap map={mapRef.current} site={props.site} items={props.evaluation ? briefCallouts(props.evaluation,props.lang,props.flood) : []} jump={props.jump}/>}
     {ready && mapRef.current && lens && canInspect && props.site && props.evaluation && !showInquiry && <SectionBoundary lang={props.lang}>
-      <SiteLens key={props.site.id + lens} mode={lens} map={mapRef.current} site={props.site} result={props.evaluation} lang={props.lang} assumptions={props.assumptions} items={props.items} records={props.records}
-        selected={inspection?.id} onSelect={setInspection} onRelated={() => setLens('offices')} onClose={closeLens} onOffice={props.onOffice} onEdit={() => props.jump('fit')} />
+      <SiteLens key={props.site.id + lens} map={mapRef.current} site={props.site} result={props.evaluation} lang={props.lang} assumptions={props.assumptions} items={props.items} change={props.change} onPlant={props.onPlant}
+        selected={inspection?.id} onSelect={setInspection} onClose={closeLens} onOffice={props.onOffice} onEdit={() => props.jump('fit')} />
     </SectionBoundary>}
     {mapBusy && !mapFailed && <span role="status" className="map-loading">{text("地図を読み込み中…","Loading map…")[props.lang]}</span>}
     {mapFailed && <div className="map-failed"><Icon name="hazards" size={32} /><p>{tr('mapError', props.lang)}</p></div>}

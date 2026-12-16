@@ -8,10 +8,12 @@ import { setGoogleSession, useGoogleSession } from '../engine/googleSession'
 import { jstDate } from '../format'
 import { CATEGORY_LABELS } from '../i18n'
 import { text, type Evaluation, type InquiryRecord, type InquiryRecords, type Lang } from '../types'
+import { AgentActivity } from './AgentActivity'
 import { OutcomeChip } from './OutcomeChip'
 import { Icon } from './ui'
 
 type Props = {
+  inbox?: ReactNode; onInbox: () => void
   result: Evaluation; items: Inquiry[]; records: InquiryRecords; lang: Lang; decision: string
   unsaved: boolean; busy: boolean
   onInquiry: (id?: string) => void; onEvidence: () => void; onSave?: () => void
@@ -60,7 +62,7 @@ function Row({ entry, lang, title, note, onInquiry, alert }: { entry: ProgressIt
 }
 
 /** The "Progress" tab: the whole picture for this site first, with each line opening into what was recorded. */
-export function SiteStatus({ result, items, records, lang, decision, unsaved, busy, onInquiry, onEvidence, onSave, onRecord }: Props) {
+export function SiteStatus({ inbox, onInbox, result, items, records, lang, decision, unsaved, busy, onInquiry, onEvidence, onSave, onRecord }: Props) {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const session = useGoogleSession()
   const [checking, setChecking] = useState(false)
@@ -73,7 +75,7 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
   const tracked = Object.entries(records).filter(([, record]) => !!record.mailThreadId)
   const lastChecked = tracked.map(([, record]) => record.mailCheckedAt).filter((at): at is string => !!at && Number.isFinite(Date.parse(at))).sort().at(-1)
 
-  async function checkMail(existing: GoogleSession | null, prompt: boolean) {
+  async function checkMail(existing: GoogleSession | null, prompt: boolean, delegatedOnly = false) {
     if (inFlight.current || !current.current.onRecord) return
     inFlight.current = true
     setChecking(true); setCheckMessage('')
@@ -86,14 +88,15 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
         setGoogleSession(account)
         if (!account.scopes.includes(GMAIL_READ_SCOPE)) throw new GoogleMailError('denied')
       }
-      const list = Object.entries(current.current.records).filter(([, record]) => !!record.mailThreadId)
+      const list = Object.entries(current.current.records).filter(([, record]) => !!record.mailThreadId &&
+        (!delegatedOnly || (record.mailAgent && !record.mailBounced && (record.status === 'asked' || record.reAskedAt))))
       for (const [id, record] of list) {
         if (!active.current) break
         if (!record.mailFrom || record.mailFrom.toLowerCase() !== account.email.toLowerCase()) { skipped++; continue }
         const status = await threadStatus(account, record.mailThreadId!, record.mailMessageId)
         if (!active.current) break
         const latest = current.current.records[id]
-        if (!latest || latest.mailThreadId !== record.mailThreadId || latest.mailFrom?.toLowerCase() !== account.email.toLowerCase()) continue
+        if (!latest || latest.mailMessageId !== record.mailMessageId || (delegatedOnly && !latest.mailAgent) || latest.mailThreadId !== record.mailThreadId || latest.mailFrom?.toLowerCase() !== account.email.toLowerCase()) continue
         const recordReply = current.current.onRecord
         if (!recordReply) break
         if (!recordReply(id, applyThreadStatus(latest, status, new Date().toISOString()))) throw new Error('Could not save inquiry')
@@ -118,20 +121,44 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
     }, 0)
     return () => { active.current = false; window.clearTimeout(timer) }
   }, [])
+  const monitor = !!onRecord && !!session?.scopes.includes(GMAIL_READ_SCOPE) && tracked.some(([,record]) =>
+    record.mailAgent && !record.mailBounced && (record.status === 'asked' || record.reAskedAt) && record.mailFrom?.toLowerCase() === session.email.toLowerCase())
+  useEffect(() => {
+    if (!monitor) return
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void autoCheck.current(session, false, true)
+    }, 60_000)
+    return () => window.clearInterval(interval)
+  }, [monitor, session])
   const today = jstDate(new Date().toISOString())
+  const mailControl = onRecord && <li className="plain"><span className="status-row-main"><strong>{t('Gmailで返信を確認', 'Check Gmail for replies')}</strong>
+        {!tracked.length ? <small>{t('この画面から送ったメールはまだありません', 'No email has been sent from here yet')}</small> : <>
+          <small>{t(`送信したメール ${tracked.length}件`, `${tracked.length} sent emails tracked`)}{lastChecked && ` · ${t('最終確認', 'Last checked')}: ${jstTime(lastChecked, lang)}`}</small>
+          {(!session || !session.scopes.includes(GMAIL_READ_SCOPE)) && <small>{t('返信を確認するには、Gmailを読む許可が必要です。Googleの画面には「メールの閲覧」と表示されますが、PikaSiteが読むのは、ここから送ったメールとその返信だけです。', 'Checking for replies needs permission to read Gmail. Google will show “view your email”, but PikaSite reads only the emails sent from here and their replies.')}</small>}
+          {checkMessage && <small role="status">{checkMessage}</small>}
+        </>}</span>{tracked.length > 0 && <button className="button secondary" disabled={checking} onClick={() => void checkMail(session, true)}>{checking ? t('確認中…', 'Checking…') : t('返信を確認', 'Check for replies')}</button>}</li>
+  const monitoring = monitor && <small role="status" className="agent-monitor">{checking ? t('新しい返信を確認中…','Checking for replies…') :
+    t('この画面を表示中、担当中の照会を1分ごとに確認します。','While this view is visible, delegated threads are checked every minute.')}</small>
+  if (inbox) return <>
+    {inbox}
+    {monitoring}
+    {tracked.length > 0 && mailControl && <ul className="status-list inbox-sync" data-testid="inbox-sync">{mailControl}</ul>}
+  </>
   const progress = itemProgress(items, records, today)
   const status = siteStatus(progress)
   const { counts } = status
   const drafts = items.filter(item => item.id !== 'lots').length
   const yours = status.todo.length + (status.notAsked.length ? 1 : 0) + (unsaved && onSave ? 1 : 0)
   const tiles: [string, string | number, string][] = [
-    [t('あなたの対応', 'For you'), yours, yours ? 'attention' : ''],
-    [t('返事待ち', 'Waiting'), counts.asked, ''],
+    [t('要対応', 'For you'), yours, yours ? 'attention' : ''],
+    [t('回答待ち', 'Waiting'), status.waiting.length, ''],
     [t('回答済み', 'Answered'), `${counts.answered}/${counts.total}`, ''],
     [t('不可', 'Refused'), counts.ng, counts.ng ? 'alert' : ''],
   ]
-  return <section className="site-status" data-testid="site-status">
-    <div className="status-tiles" data-testid="status-tiles">{tiles.map(([label, value, tone]) => <div key={label} className={tone}><small>{label}</small><strong>{value}</strong></div>)}</div>
+  return <>{monitoring}<details className="site-status progress-more" data-testid="site-status">
+    <summary data-testid="show-site-status">{t('候補地の評価・対応事項・履歴','Site evaluation, tasks and history')}</summary>
+    <AgentActivity items={items} records={records} lang={lang} today={today} busy={busy} checking={checking} onInbox={onInbox} />
+    <div className="status-tiles"  data-testid="status-tiles">{tiles.map(([label, value, tone]) => <div key={label} className={tone}><small>{label}</small><strong>{value}</strong></div>)}</div>
 
     <ol className="status-stages">
       <li className="done"><span><Icon name="check" size={13} /></span><details data-testid="status-screening">
@@ -142,25 +169,25 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
           <button className="button secondary small-button" onClick={onEvidence}>{t('評価の根拠を見る', 'See the evidence')}<Icon name="arrow" size={14} /></button>
         </div>
       </details></li>
-      <li className={counts.answered === counts.total ? 'done' : counts.answered + counts.asked > 0 ? 'active' : ''}><span>{counts.answered === counts.total ? <Icon name="check" size={13} /> : 2}</span><div><strong>{t('窓口への確認', 'Office checks')}</strong><small data-testid="status-offices">{t(`回答 ${counts.answered}/${counts.total} · 返事待ち ${counts.asked} · 未照会 ${counts.notAsked}`, `Answered ${counts.answered}/${counts.total} · Waiting ${counts.asked} · Not asked ${counts.notAsked}`)}{counts.ng > 0 && t(` · 不可 ${counts.ng}`, ` · Not allowed ${counts.ng}`)}</small>
+      <li className={counts.answered === counts.total ? 'done' : counts.answered + counts.asked > 0 ? 'active' : ''}><span>{counts.answered === counts.total ? <Icon name="check" size={13} /> : 2}</span><div><strong>{t('窓口への確認', 'Office checks')}</strong><small data-testid="status-offices">{t(`回答 ${counts.answered}/${counts.total} · 回答待ち ${status.waiting.length} · 未照会 ${counts.notAsked}`, `Answered ${counts.answered}/${counts.total} · Waiting ${status.waiting.length} · Not asked ${counts.notAsked}`)}{counts.ng > 0 && t(` · 不可 ${counts.ng}`, ` · Not allowed ${counts.ng}`)}</small>
         <div className="progress-bar" role="img" aria-label={t(`回答 ${counts.answered}/${counts.total}`, `Answered ${counts.answered}/${counts.total}`)}>{([['answered', counts.answered], ['asked', counts.asked], ['blocked', counts.blocked], ['not-asked', counts.notAsked]] as const).map(([key, value]) => value > 0 && <i key={key} className={key} style={{ flexGrow: value }} />)}</div></div></li>
     </ol>
 
-    <h3>{t('あなたがやること', 'Your next actions')}<span className="inquiry-count">{yours}</span></h3>
+    <h3>{t('次の対応事項', 'Your next actions')}<span className="inquiry-count">{yours}</span></h3>
     <ul className="status-list" data-testid="status-todo">
       {status.todo.map(entry => <Row key={entry.item.id} entry={entry} lang={lang} title={todoReason(entry, lang)} onInquiry={onInquiry} alert={entry.overdue || entry.outcome === 'ng'} />)}
       {status.notAsked.length > 0 && <li><details data-testid="status-not-asked">
-        <summary><span className="status-row-main"><strong>{t(`まだ聞いていない窓口が${status.notAsked.length}件あります`, `${status.notAsked.length} offices have not been asked yet`)}</strong><small>{status.notAsked.slice(0, 3).map(entry => entry.item.topic[lang]).join(t('、', ', '))}{status.notAsked.length > 3 && t(' ほか', ' and more')}</small></span></summary>
+        <summary><span className="status-row-main"><strong>{t(`未照会の窓口 ${status.notAsked.length}件`, `${status.notAsked.length} offices have not been asked yet`)}</strong><small>{status.notAsked.slice(0, 3).map(entry => entry.item.topic[lang]).join(t('、', ', '))}{status.notAsked.length > 3 && t(' ほか', ' and more')}</small></span></summary>
         <ul className="status-list nested">{status.notAsked.map(entry => <Row key={entry.item.id} entry={entry} lang={lang} onInquiry={onInquiry} />)}</ul>
       </details></li>}
       {unsaved && onSave && <li className="plain">
         <span className="status-row-main"><strong>{t('この候補地を保存する', 'Save this site')}</strong><small>{t('保存すると、全候補地の進捗一覧と比較に並びます。', 'Saved sites appear on the progress board and in the comparison.')}</small></span>
         <button className="button secondary action-pill" onClick={onSave}>{t('保存', 'Save')}</button>
       </li>}
-      {yours === 0 && <li className="quiet">{t('いまあなたがやることはありません。', 'Nothing for you to do right now.')}</li>}
+      {yours === 0 && <li className="quiet">{t('いま次の対応事項はありません。', 'Nothing for you to do right now.')}</li>}
     </ul>
 
-    <h3>{t('返事待ち（窓口が確認中）', 'Waiting on an office')}<span className="inquiry-count">{status.waiting.length}</span></h3>
+    <h3>{t('回答待ち（照会済み）', 'Waiting on an office')}<span className="inquiry-count">{status.waiting.length}</span></h3>
     <ul className="status-list" data-testid="status-waiting">
       {status.waiting.map(entry => {
         const days = waitingDays(entry.record.date, today)
@@ -170,17 +197,12 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
       {!status.waiting.length && <li className="quiet">{t('返事を待っている窓口はありません。', 'No office reply is outstanding.')}</li>}
     </ul>
 
-    <h3>{t('PikaSite（AI）が進めたこと', 'What PikaSite (AI) has done')}</h3>
+    <h3>{t('エージェントの処理履歴', 'What PikaSite (AI) has done')}</h3>
     <ul className="status-list status-ai" data-testid="status-ai">
       <li className="plain"><span className="status-row-main"><strong>{busy ? t('公開データを取得して評価中です', 'Fetching public data and evaluating') : t('公開データで一次評価を済ませました', 'Screened the site with public data')}</strong><small>{busy ? t('終わると結果が更新されます。', 'Results update when it finishes.') : `${jstDate(result.evaluatedAt, lang)} · ${t('電力・災害・法規制・規模', 'power, hazards, regulation, scale')}`}</small></span><span className={`status-dot ${busy ? 'caution' : 'pass'}`} /></li>
       <li className="plain"><span className="status-row-main"><strong>{t(`窓口ごとの質問と文面を${drafts}件用意しました`, `Prepared questions and draft messages for ${drafts} offices`)}</strong><small>{t('電話台本とメール文面です。送信・電話はあなたが行います。', 'Phone scripts and email text. You send and call.')}</small></span><span className="status-dot pass" /></li>
       {status.emails > 0 && <li className="plain"><span className="status-row-main"><strong>{t(`あなたが送ったメール ${status.emails}件を記録しました`, `Logged ${status.emails} emails you sent`)}</strong></span><span className="status-dot pass" /></li>}
-      {onRecord && <li className="plain"><span className="status-row-main"><strong>{t('Gmailで返信を確認', 'Check Gmail for replies')}</strong>
-        {!tracked.length ? <small>{t('この画面から送ったメールはまだありません', 'No email has been sent from here yet')}</small> : <>
-          <small>{t(`送信したメール ${tracked.length}件`, `${tracked.length} sent emails tracked`)}{lastChecked && ` · ${t('最終確認', 'Last checked')}: ${jstTime(lastChecked, lang)}`}</small>
-          {(!session || !session.scopes.includes(GMAIL_READ_SCOPE)) && <small>{t('返信を確認するには、Gmailを読む許可が必要です。Googleの画面には「メールの閲覧」と表示されますが、PikaSiteが読むのは、ここから送ったメールとその返信だけです。', 'Checking for replies needs permission to read Gmail. Google will show “view your email”, but PikaSite reads only the emails sent from here and their replies.')}</small>}
-          {checkMessage && <small role="status">{checkMessage}</small>}
-        </>}</span>{tracked.length > 0 && <button className="button secondary" disabled={checking} onClick={() => void checkMail(session, true)}>{checking ? t('確認中…', 'Checking…') : t('返信を確認', 'Check for replies')}</button>}</li>}
+      {mailControl}
       {status.calls > 0 && <li className="plain"><span className="status-row-main"><strong>{t(`AI通話（デモ）の記録 ${status.calls}件`, `${status.calls} AI call (demo) records`)}</strong><small>{t('デモです。実際の窓口には発信していません。', 'Demo only. No office was dialled.')}</small></span><span className="status-dot unknown" /></li>}
       <li className="quiet">{busy ? t('このほかに自動で動いている作業はありません。', 'Nothing else is running automatically.') : t('いま自動で動いている作業はありません。PikaSiteが窓口に勝手に連絡することはありません。', 'Nothing is running automatically now. PikaSite never contacts an office on its own.')}</li>
     </ul>
@@ -192,5 +214,5 @@ export function SiteStatus({ result, items, records, lang, decision, unsaved, bu
 
     {status.recent.length > 0 && <><h3>{t('最近の動き', 'Recent activity')}</h3>
       <ol className="status-recent" data-testid="status-recent">{status.recent.map(({ item, event }, index) => <li key={index}><time dateTime={event.at}>{jstDate(event.at)}</time><span>{item.topic[lang]} — {eventLabel(event, lang)}</span></li>)}</ol></>}
-  </section>
+  </details></>
 }

@@ -1,3 +1,4 @@
+import { plantLayout } from './plant'
 import { area, distance, polygon } from '@turf/turf'
 import type { Feature, FeatureCollection, Polygon, Position } from 'geojson'
 import type { Assumptions, Evaluation, LayoutProperties } from '../types'
@@ -16,9 +17,6 @@ export function campus(result: Evaluation, assumptions: Assumptions, detailed = 
     features.push({ ...f, properties: { ...p, height: yard ? .45 : p.height } })
     if (!yard) continue
     const peers = result.fit.features.features.filter(item => item.properties.role === p.role)
-    const index = peers.indexOf(f)
-    const total = p.role === 'generator' ? result.fit.generators : p.role === 'substation' ? result.fit.transformers : peers.length * 4
-    const count = Math.ceil(Math.max(0, total - index) / peers.length)
     if (p.role === 'generator' || p.role === 'substation') {
       const reserved = p.role === 'substation' ? result.fit.supplyKw / 1000 * assumptions.switchgearM2PerMw * area(f) / peers.reduce((sum, yard) => sum + area(yard), 0) : 0
       equipmentEnvelopes(f, p.role === 'generator' ? assumptions.generatorAreaM2 : assumptions.transformerAreaM2, reserved)
@@ -27,29 +25,20 @@ export function campus(result: Evaluation, assumptions: Assumptions, detailed = 
         }))
       continue
     }
-    const columns = Math.max(1, Math.ceil(Math.sqrt(count * 1.3)))
-    const rows = Math.max(1, Math.ceil(count / columns))
-    const [a, b, , d] = f.geometry.coordinates[0]
-    const at = (u: number, v: number) => [a[0] + (b[0] - a[0]) * u + (d[0] - a[0]) * v, a[1] + (b[1] - a[1]) * u + (d[1] - a[1]) * v]
-    for (let i = 0; i < count; i++) {
-      const col = i % columns, row = Math.floor(i / columns)
-      const x0 = (col + .18) / columns, x1 = (col + .82) / columns
-      const y0 = (row + .22) / rows, y1 = (row + .78) / rows
-      features.push({ ...polygon([[at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1), at(x0, y0)]]), properties: {
-        ...p, id: `${p.id}-unit-${i}`, height: p.height, color: '#497b9b',
-      } })
-    }
   }
+  const plant=assumptions.coolingPlant
+  const cooling=coolingFor(assumptions)
+  const plantModel=plant?.model ?? cooling ?? 'air'
+  features.push(...plantLayout(result,plantModel,plant?.count).units)
   // These are display meshes only. Never pass them to capacity, setbacks or the plan editor.
   if (!detailed || result.ocean) return { type: 'FeatureCollection', features }
-  const cooling = coolingFor(assumptions)
-  const model = features.flatMap(f => parts(f, assumptions.facilityType, cooling))
+  const model = features.flatMap(f => parts(f, assumptions.facilityType, f.properties.role==='cooling' ? (plantModel==='water'?'water':'air') : cooling,plantModel))
   return { type: 'FeatureCollection', features: model }
 }
 
 // Local axes follow the four corners of each rotated/edited footprint. Heights
 // stay inside its design envelope. Details are indicative, not vendor CAD.
-function parts(f: Feature<Polygon, Part>, facility: Assumptions['facilityType'], cooling: ReturnType<typeof coolingFor>) {
+function parts(f: Feature<Polygon, Part>, facility: Assumptions['facilityType'], cooling: ReturnType<typeof coolingFor>, plantModel:string) {
   const p = f.properties
   if (p.role === 'road' || (['generator', 'substation', 'cooling'].includes(p.role) && !p.id.includes('-unit-'))) return [f]
   const [a, b, , d] = f.geometry.coordinates[0]
@@ -79,6 +68,7 @@ function parts(f: Feature<Polygon, Part>, facility: Assumptions['facilityType'],
       const x = i / 18
       box('rib', x,.018,x+.012,.982, .06,.96, '#91a6af')
     }
+    if (['hitachi-ai','hitachi-server','smartmod-dx'].includes(p.moduleId)) box('joint',0,.486,1,.514,.94,1,steel)
     for (const y of [0,.93]) {
       box('rail', 0,y,1,y+.07, 0,.08, steel)
       box('rail', 0,y,1,y+.07, .92,1, teal)
@@ -124,13 +114,26 @@ function parts(f: Feature<Polygon, Part>, facility: Assumptions['facilityType'],
       box('service-spine',.05,.46,.95,.52,.945,.98,cooling === 'air' ? silver : '#287898')
     }
   } else if (p.role === 'cooling') {
-    box('chiller',.03,.04,.97,.96,0,.8,'#467795')
+    box('chiller',.006,.01,.994,.99,0,.8,'#467795')
     box('rim',.01,.02,.99,.98,.75,.82,white)
     if (cooling === 'water') {
       drum('tower',.5,.5,.44,.8,.92,'#80b5c9')
       fan(.5,.5,.34)
     } else {
-      for (const x of [.25,.75]) for (const y of [.26,.74]) fan(x,y,.21)
+      const banks=plantModel==='30RB120'?4:2
+      for(let j=0;j<banks;j++) for (const y of [.26,.74]) fan((j+.5)/banks,y,.19)
+      if (plantModel.startsWith('30RB')) {
+        for (const x of [0,.994]) {
+          box('end-panel',x+.001,.04,x+.005,.96,.1,.76,steel)
+          for (let j=0;j<9;j++) box('air-intake',x,.12,x+.006,.88,.19+j*.057,.21+j*.057,silver)
+        }
+        for (const y of [0,.99]) for(let i=0;i<banks;i++){
+          const start=(i+.12)/banks, end=(i+.88)/banks
+          box('vent-panel',start,y+.002,end,y+.008,.16,.72,dark)
+          for (let j=0;j<6;j++) box('grille',start,y,end,y+.01,.2+j*.085,.218+j*.085,silver)
+        }
+        for (const y of [0,.96]) for(let i=0;i<=banks;i++) box('post',i*.96/banks,y,i*.96/banks+.04,y+.04,0,.82,silver)
+      }
     }
   } else if (p.role === 'generator') {
     box('genset',.08,.1,.92,.9,0,.8,'#bc8849')

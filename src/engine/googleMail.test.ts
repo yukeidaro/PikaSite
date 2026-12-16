@@ -61,7 +61,7 @@ describe('Gmail threads and sending', () => {
     ] }) }))
     vi.stubGlobal('fetch', fetch)
     expect(await threadStatus(session, 'thread/id', 'sent')).toEqual({ found: true, messages: 5, bounced: true, reply: { at: '1970-01-01T00:00:03.000Z', from: 'Office <office@example.com>', snippet: 'x'.repeat(300) } })
-    expect(fetch.mock.calls[0][0]).toBe('https://gmail.googleapis.com/gmail/v1/users/me/threads/thread%2Fid?format=metadata&metadataHeaders=From&metadataHeaders=Date&metadataHeaders=Subject')
+    expect(fetch.mock.calls[0][0]).toBe('https://gmail.googleapis.com/gmail/v1/users/me/threads/thread%2Fid?format=metadata&metadataHeaders=From&metadataHeaders=Date&metadataHeaders=Subject&metadataHeaders=Message-ID')
   })
   it('reports a missing thread without reading anything else', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })))

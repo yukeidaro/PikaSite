@@ -8,13 +8,15 @@ export type Verdict = 'pass' | 'caution' | 'fail' | 'unknown'
 export type Confidence = 'measured' | 'estimated' | 'unknown'
 export type Site = { registryRetrievedAt?:string; registryParts?: import('./engine/lotSearch').RegistryLot[]; addressFromFile?: boolean; addressText?: string; lotText?: string; id: string; name: Text; location: Text; polygon: Feature<Polygon>; parentSiteId?: string; boundaryBasis?: Text; municipality?: Text; municipalityCode?: string; localityVerified?: boolean; reverseLocality?: string; utilityArea?: UtilityArea; ocean?: boolean }
 export type FacilityType = 'campus' | 'small' | 'container'
-export type ModuleSpec = { manufacturer?: string; model?: string; id: string; name: Text; lengthM: number; widthM: number; itKw: number; clearanceM: number; cooling: 'air' | 'water' }
+export type ModuleSpec = { heightM?: number; manufacturer?: string; model?: string; id: string; name: Text; lengthM: number; widthM: number; itKw: number; clearanceM: number; cooling: 'air' | 'water' }
 export type Sample = { id: string; region: string; center: number[]; width: number; height: number; ja: string; en: string; locationJa: string; locationEn: string; coordinates?: Position[]; rings?: Position[][]; boundaryBasis?: string; roadCrossing?: boolean; kind?: string }
 export type Assumptions = {
   scoringPriority?: 'standard' | 'power' | 'hazards'
   facilityType: FacilityType
   modules: ModuleSpec[]
   moduleId: string
+  designId?: string
+  coolingPlant?: { model: 'air' | 'water' | '30RB060' | '30RB120'; count: number }
   coolingType: 'air' | 'water'
   batteryBuildingM: number
   batteryBoundaryM: number
@@ -217,7 +219,8 @@ export type LevelReply = { outcome?: InquiryOutcome; date: string; who: string; 
 export type InquiryEvent = { at: string; kind: 'email' | 'call' | 'reply' | 'received' | 'status'; text: string }
 /** One question put to an office and what it said. An empty answer means the office has not answered that question yet. */
 export type QuestionReply = { q: string; a: string }
-export type InquiryRecord = { askedDate?: string; replies?: QuestionReply[]; /** When a follow-up for the unanswered questions went out. Cleared once more of the reply is recorded. */ reAskedAt?: string; outcome?: InquiryOutcome; nextAction?: string; dueDate?: string; prefecture?: LevelReply; history?: InquiryEvent[]; sentRecipient?: string; mailThreadId?: string; mailMessageId?: string; mailFrom?: string; mailReply?: { at: string; from: string; snippet: string }; mailBounced?: boolean; mailCheckedAt?: string; registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
+export type InquiryMail = { replyAt?: string; to: string; subject: string; body: string }
+export type InquiryRecord = { mailAgent?: boolean; mailDraft?: InquiryMail; sentMail?: InquiryMail; askedDate?: string; replies?: QuestionReply[]; /** When a follow-up for the unanswered questions went out. Cleared once more of the reply is recorded. */ reAskedAt?: string; outcome?: InquiryOutcome; nextAction?: string; dueDate?: string; prefecture?: LevelReply; history?: InquiryEvent[]; sentRecipient?: string; mailThreadId?: string; mailMessageId?: string; mailFrom?: string; mailReply?: { at: string; from: string; snippet: string }; mailBounced?: boolean; mailCheckedAt?: string; registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
 export type InquiryRecords = Record<string, InquiryRecord>
 export type RegulatorySource = { url: string; title: string; section: string; quotes: string[]; retrievedAt: string }
 export type MunicipalRule = { id: string; topic: string; excerpt: Text; sources: RegulatorySource[] }

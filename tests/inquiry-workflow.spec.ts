@@ -296,5 +296,8 @@ test('email confirmation shows and hands off the complete unsent draft when a so
   expect(observed.pathname).toBe(reservedFixture)
   expect(observed.searchParams.get('subject')).toContain('Fire preliminary check')
   expect(observed.searchParams.get('body')).toContain('Questions for the office:')
-  await expect(fire.locator('.reply-status')).toHaveText('In progress')
+  // A mailto link only opens a draft. It cannot verify an external send.
+  await expect(fire.locator('.reply-status')).toHaveText('Not asked')
+  await email.click()
+  await expect(page.getByRole('dialog').getByLabel('To',{exact:true})).toHaveValue(reservedFixture)
 })

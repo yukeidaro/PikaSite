@@ -1430,24 +1430,6 @@ a.button, .feedback-link { text-decoration: none }
 .inquiry-history time { color: #475569; margin-right: 6px; font-variant-numeric: tabular-nums; }
 .level-reply { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-md); }
 .level-reply legend { padding: 0 6px; font-size: 12px; font-weight: 500; color: #475569; }
-.progress-hub { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; }
-.progress-sidebar { display: grid; gap: 12px; min-width: 0; }
-.progress-total { margin: 0; font-weight: 600; font-size: 14px; color: var(--foreground); }
-.progress-filter { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.progress-sites { display: grid; gap: 8px; }
-.progress-site { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--background); text-align: left; color: var(--foreground); cursor: pointer; }
-.progress-site:hover, .progress-site[aria-current=true] { background: var(--secondary); border-color: var(--ring); }
-.progress-site-heading { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.progress-site-heading strong { flex: 1; font-size: 14px; }
-.progress-site-heading .tag { margin-left: 0; }
-.progress-site small, .progress-counts { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
-.progress-site .progress-bar { margin: 8px 0 0; }
-.progress-detail { min-width: 0; border-left: 1px solid var(--line); padding-left: 24px; }
-.progress-detail > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.progress-detail > header h3 { margin: 0; font-size: 17px; }
-.progress-detail > header small { color: var(--muted); }
-.progress-detail .site-status { padding: 12px 0 0; }
-@media (max-width: 899px) { .progress-hub { grid-template-columns: minmax(0, 1fr); } .progress-detail { border-left: 0; border-top: 1px solid var(--line); padding: 20px 0 0; } }
 .progress-bar { display: flex; height: 6px; margin: 12px 0; border-radius: 3px; overflow: hidden; background: #f1f5f9; }
 .progress-bar i { display: block; min-width: 2px; }
 .progress-bar .answered { background: #10b981; }
@@ -1532,3 +1514,45 @@ a.button, .feedback-link { text-decoration: none }
 .five-questions .power-apply { margin-top: 4px }
 .five-questions .power-apply > summary { cursor: pointer; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; font-size: .85em }
 .five-questions .power-apply > section { margin-top: 6px; font-size: .85em }
+.vendor-note {display:grid;gap:4px;background:#f1f6f8;color:#334155;border-radius:8px;padding:9px;font-size:12px;overflow-wrap:anywhere}
+.vendor-note div {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px}
+.vendor-note button {font-size:12px;font-weight:600;color:#08695f;text-decoration:underline}
+.agent-activity, .agent-activity button, .inbox-actions {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.agent-activity { justify-content: space-between; padding: 14px; background: #f0f8f7; border: 1px solid #bfdcd8; border-radius: 10px; margin-bottom: 10px; color: #143c39; }
+.agent-activity small, .inbox-message small { display: block; font-size: 12px; color: #526578; }
+.agent-activity button { border-radius: 6px; background: #08695f; color: white; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.mail-state { flex-shrink: 0; color: #546479; font-weight: 600; }
+.mail-state::before { content: ''; display: inline-block; border-radius: 100%; width: .55em; height: .55em; background: currentColor; margin: 0 6px 2px 0; }
+.mail-state[data-state=received] { color: #1e5bb0; }
+.mail-state[data-state=waiting] { color: #945309; }
+.mail-state[data-state=answered] { color: #027062; }
+.mail-state[data-state=alert] { color: #b33d23; }
+.inbox-message { margin: 18px 0; font-size: 14px; }
+.inbox-message header { border-top: 1px solid var(--line); padding-top: 20px; color: #475569; }
+.inbox-message header h3 { font-size: 21px; line-height: 1.4; color: var(--foreground); margin: 4px 0; }
+.inbox-message section, .inbox-preview { margin: 18px 0; background: #f5f8fb; border-radius: 10px; padding: 18px; }
+.inbox-message section[data-state=received] { background: #eff6ff; }
+.inbox-message section[data-state=answered] { background: #eff9f7; }
+.inbox-message section[data-state=waiting] { background: #fff8ed; }
+.inbox-message section .mail-state { font-size: 16px; }
+.inbox-message section small, .inbox-message p:not(:empty) { margin: 8px 0 0; }
+.inbox-message p { white-space: pre-wrap; line-height: 1.75; margin: 0; }
+.inbox-actions a { font-size: 13px; color: #08695f; text-decoration: underline; }
+.inbox-actions [aria-expanded=true] { background: #eff9f7; border-color: #08695f; }
+.inbox-preview { border: 1px solid var(--line); background: white; font-size: 13px; }
+.inbox-preview strong { display: block; border-bottom: 1px solid var(--line); padding: 6px 0 12px; }
+.inbox-sync button:disabled::before, .agent-activity [data-busy=true]::before { content:''; display:inline-block; width:10px; height:10px; margin-right:8px; border:2px solid #91c2bc; border-top-color:#00695c; border-radius:100%; }
+@media (prefers-reduced-motion:no-preference) {
+  .agent-activity [data-busy=true]::before, .inbox-sync button:disabled::before { animation: agent-check 1s linear infinite; }
+  .inbox-message section, .inbox-preview { animation: agent-arrival .25s ease-out both; }
+}
+@keyframes agent-check { to { transform: rotate(360deg) } }
+@keyframes agent-arrival { from { opacity: 0; transform: translateY(6px) } }
+@media (max-width: 899px) {
+  .inbox-message { margin: 10px 0; }
+  .inbox-message header { padding-top: 10px; }
+  .inbox-message header h3 { font-size: 17px; }
+  .inbox-message section { padding: 12px; margin: 10px 0; }
+}

@@ -11,6 +11,8 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     export: <path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5" />,
     plus: <path d="M12 5v14M5 12h14" />,
     map: <><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z" /><path d="M9 3v16M15 5v16" /></>,
+    folder: <path d="M3 6a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+    folderOpen: <><path d="M2 17V6a2 2 0 0 1 2-2h5l3 3h7a2 2 0 0 1 2 2"/><path d="M2 18l3-7h18l-3 8a2 2 0 0 1-2 1H4a2 2 0 0 1-2-2Z"/></>,
     list: <path d="M3 5h2m3 0h13M3 12h2m3 0h13M3 19h2m3 0h13" />,
     phone: <path d="M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2Z" />,
     email: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m3 6 9 7 9-7" /></>,

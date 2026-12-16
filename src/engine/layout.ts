@@ -313,7 +313,7 @@ function practitionerFit(site: Feature<Polygon>, a: Assumptions, fit: TestFit): 
       for (const [index, [x, y, rw, rh]] of roads.entries()) features.features.push({ ...localRect(slot, x, y, rw, rh), properties: { id: `${slot.properties.id}-road-${index}`, role: 'road', ...ROLES.road, height: a.roadSurfaceM } })
       for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) features.features.push({
         ...localRect(slot, edge + col * (spec.lengthM + gap), edge + row * (spec.widthM + gap), spec.lengthM, spec.widthM),
-        properties: { id: `${slot.properties.id}-module-${row}-${col}`, role: 'hall', ...ROLES.hall, height: 3, moduleId: spec.id, itKw: spec.itKw },
+        properties: { id: `${slot.properties.id}-module-${row}-${col}`, role: 'hall', ...ROLES.hall, height: spec.heightM ?? 3, moduleId: spec.id, itKw: spec.itKw },
       })
     }
     const limited = capacity(features, a)
@@ -409,7 +409,7 @@ export function createTestFit(site: Feature<Polygon>, assumptions: Assumptions, 
   const fit = practitionerFit(site, assumptions, pack(site, packing, officialCoverage, far, { ...options, option: edit?.option ?? 'A', angleOffset: (edit?.rotation ?? 0) + (edit?.option === 'B' ? 90 : 0) }))
   if (edit?.features) {
     const features = structuredClone(edit.features)
-    const heights: Record<LayoutProperties['role'], number> = { hall: assumptions.facilityType === 'container' ? 3 : assumptions.floors * assumptions.floorHeightM, substation: assumptions.substationHeightM, generator: assumptions.generatorHeightM, cooling: assumptions.coolingHeightM, admin: assumptions.adminHeightM, road: assumptions.roadSurfaceM, battery: 3, fuel: 2 }
+    const heights: Record<LayoutProperties['role'], number> = { hall: assumptions.facilityType === 'container' ? (assumptions.modules.find(m=>m.id===assumptions.moduleId)?.heightM ?? 3) : assumptions.floors * assumptions.floorHeightM, substation: assumptions.substationHeightM, generator: assumptions.generatorHeightM, cooling: assumptions.coolingHeightM, admin: assumptions.adminHeightM, road: assumptions.roadSurfaceM, battery: 3, fuel: 2 }
     features.features.forEach(f => { f.properties.height = heights[f.properties.role] })
     const validation = validateLayout(site, assumptions, features, options.available, officialCoverage, far)
     if (validation) {

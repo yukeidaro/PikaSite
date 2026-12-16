@@ -154,8 +154,13 @@ function isAssumptions(assumptions: unknown): assumptions is SavedSite['assumpti
     && typeof assumptions.supplyDate === 'string' && typeof assumptions.phasing === 'string'
     && ['campus', 'small', 'container'].includes(String(assumptions.facilityType))
     && ['air', 'water'].includes(String(assumptions.coolingType))
+    && (assumptions.designId === undefined || assumptions.designId === 'rd100' || assumptions.designId === 'rd113')
+    && (assumptions.coolingPlant === undefined || (isRecord(assumptions.coolingPlant)
+      && typeof assumptions.coolingPlant.model === 'string' && ['air','water','30RB060','30RB120'].includes(assumptions.coolingPlant.model)
+      && finite(assumptions.coolingPlant.count) && Number.isInteger(assumptions.coolingPlant.count) && assumptions.coolingPlant.count >= 1 && assumptions.coolingPlant.count <= 48))
     && typeof assumptions.moduleId === 'string' && Array.isArray(assumptions.modules) && assumptions.modules.length > 0
     && assumptions.modules.every(m => isRecord(m) && typeof m.id === 'string' && isText(m.name)
+      && (m.heightM === undefined || finite(m.heightM) && m.heightM > 0 && m.heightM <= 30)
       && ['manufacturer', 'model'].every(key => m[key] === undefined || (typeof m[key] === 'string' && m[key].length <= 100))
       && ['lengthM', 'widthM', 'itKw'].every(key => finite(m[key]) && m[key] > 0) && finite(m.clearanceM) && m.clearanceM >= 0 && ['air', 'water'].includes(String(m.cooling)))
     && assumptions.modules.some(m => isRecord(m) && m.id === assumptions.moduleId)
@@ -167,6 +172,9 @@ function isInquiries(records: unknown): records is NonNullable<SavedSite['inquir
       isRecord(record) && ['not-asked', 'asked', 'answered', 'blocked'].includes(String(record.status))
       && (record.appliesTo === undefined || Array.isArray(record.appliesTo) && record.appliesTo.every(n => Number.isInteger(n) && n >= 1 && n <= 15))
       && (record.beforeBoundary === undefined || typeof record.beforeBoundary === 'boolean')
+      && (record.mailAgent === undefined || typeof record.mailAgent === 'boolean')
+      && [record.mailDraft, record.sentMail].every(mail => mail === undefined || isRecord(mail)
+        && (mail.replyAt === undefined || typeof mail.replyAt === 'string') && typeof mail.to === 'string' && typeof mail.subject === 'string' && typeof mail.body === 'string')
       && (record.sentRecipient === undefined || typeof record.sentRecipient === 'string')
       && ['mailThreadId', 'mailMessageId', 'mailFrom', 'mailCheckedAt', 'reAskedAt'].every(key => record[key] === undefined || typeof record[key] === 'string')
       && (record.mailBounced === undefined || typeof record.mailBounced === 'boolean')

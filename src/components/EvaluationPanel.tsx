@@ -181,7 +181,7 @@ export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerErr
         </div>
       <div className="panel-action-region"><div className="panel-scroll">
         {/* What decides the site comes first: the five questions, then the next step, then the reference score details. */}
-        <BriefSection id="questions" initial heading={text('まず答える5つの問い','Five questions to answer first')[lang]}><FiveQuestions required={decision.required} wanted={assumptions.supplyDate} power={site && <PowerApply site={site} result={result} assumptions={assumptions} lang={lang} />} result={result} items={items} records={records} lang={lang} compact /></BriefSection>
+        <BriefSection id="questions" initial heading={text('事業性評価の主要確認事項（5項目）','Five key feasibility criteria')[lang]}><FiveQuestions required={decision.required} wanted={assumptions.supplyDate} power={site && <PowerApply site={site} result={result} assumptions={assumptions} lang={lang} />} result={result} items={items} records={records} lang={lang} compact /></BriefSection>
         <BriefSection id="actions" className="next-actions" initial heading={tr('nextActions', lang)}>
           <ol>{nextActions(result, pending, needsLotCounts, !!decision.short).map((action, index) => {
             if (action === 'parcel') return <li key={action}>
