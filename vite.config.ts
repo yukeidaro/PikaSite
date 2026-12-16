@@ -48,6 +48,35 @@ export default defineConfig(({ mode, command, isPreview }) => {
     // Sign-in and database rows only: see src/backend/unusedSupabase.ts.
     resolve: { alias: Object.fromEntries(['realtime', 'storage'].map(name => [`@supabase/${name}-js`, resolve(import.meta.dirname, 'src/backend/unusedSupabase.ts')])) },
     plugins: [react(), {
+      // Sign-in uses email links and Google only. Supabase's admin API and passkey code would add about 5 kB gzipped,
+      // so the build replaces them: the admin client keeps only signOut (used when signing out), and passkeys report
+      // that the browser does not support them.
+      name: 'slim-supabase-auth',
+      enforce: 'pre',
+      load(id) {
+        const file = id.split('?')[0].replaceAll('\\', '/')
+        if (file.endsWith('/@supabase/auth-js/dist/module/GoTrueAdminApi.js')) return `import { _request } from './lib/fetch'
+import { resolveFetch } from './lib/helpers'
+import { SIGN_OUT_SCOPES } from './lib/types'
+import { isAuthError } from './lib/errors'
+const unused = () => { throw new Error('The Supabase admin API is not bundled') }
+export default class GoTrueAdminApi {
+  constructor({ url = '', headers = {}, fetch }) { this.url = url; this.headers = headers; this.fetch = resolveFetch(fetch); this.mfa = this.oauth = this.customProviders = this.passkey = new Proxy({}, { get: () => unused }) }
+  async signOut(jwt, scope = SIGN_OUT_SCOPES[0]) {
+    if (SIGN_OUT_SCOPES.indexOf(scope) < 0) throw new Error('@supabase/auth-js: Parameter scope must be one of ' + SIGN_OUT_SCOPES.join(', '))
+    try { await _request(this.fetch, 'POST', this.url + '/logout?scope=' + scope, { headers: this.headers, jwt, noResolveJson: true }); return { data: null, error: null } }
+    catch (error) { if (isAuthError(error)) return { data: null, error }; throw error }
+  }
+}`
+        if (file.endsWith('/@supabase/auth-js/dist/module/lib/webauthn.js')) return `const unsupported = () => { throw new Error('Passkeys are not bundled') }
+export const browserSupportsWebAuthn = () => false
+export const createCredential = unsupported, getCredential = unsupported
+export const deserializeCredentialCreationOptions = unsupported, deserializeCredentialRequestOptions = unsupported
+export const serializeCredentialCreationResponse = unsupported, serializeCredentialRequestResponse = unsupported
+export const webAuthnAbortService = { createNewAbortSignal: () => new AbortController().signal, cancelCeremony() {} }
+export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.verify = this.authenticate = this.register = unsupported } }`
+      },
+    }, {
       name: 'workspace-csp',
       transformIndexHtml: html => html.replace('__PIKA_CSP__', policy),
     }, {
