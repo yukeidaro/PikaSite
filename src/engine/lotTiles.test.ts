@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parseLotQuery, type RegistryLot } from './lotSearch'
-import { searchTiles } from './lotTiles'
+import { registryRange, searchTiles } from './lotTiles'
 
 // Shaped like the bundled cells of 板野町 (registry map 2026, AIGID conversion): same numbers in several 字.
 const lot = (aza: string, azaCode: string, number: string, x: number): RegistryLot => ({
@@ -13,6 +13,28 @@ const bundle = [
 ]
 
 describe('lot search with bundled registry cells', () => {
+  it('retries only transient archive reads and respects cancellation', async()=>{
+    const abort=new AbortController()
+    const read=vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce('ok')
+    expect(await registryRange(read,abort.signal)).toBe('ok')
+    expect(read).toHaveBeenCalledTimes(2)
+    for(const status of [404,503]){
+      const fail=vi.fn().mockRejectedValue(new Error('Bad response code: '+status))
+      await expect(registryRange(fail,abort.signal)).rejects.toThrow(String(status))
+      expect(fail).toHaveBeenCalledTimes(status===503?2:1)
+    }
+    const cancelled=vi.fn(async()=>{abort.abort();throw new TypeError('Cancelled')})
+    await expect(registryRange(cancelled,abort.signal)).rejects.toMatchObject({name:'AbortError'})
+    expect(cancelled).toHaveBeenCalledTimes(1)
+  })
+  it('does not return even bundled matches after cancellation',async()=>{
+    const abort=new AbortController()
+    const result=await searchTiles([134.464264,34.138615],1800,parseLotQuery('徳島県板野郡板野町大寺字郡頭84-1'),abort.signal,()=>{},async()=>{
+      abort.abort()
+      return bundle
+    })
+    expect(result).toMatchObject({ok:false,error:'cancelled'})
+  })
   it('finds all four lots of 大寺字郡頭 without reading the registry tiles', async () => {
     const loader = vi.fn(async () => bundle)
     const result = await searchTiles([134.464264, 34.138615], 1800, parseLotQuery('徳島県板野郡板野町大寺字郡頭84-1,84-2,85-1,85-2'), new AbortController().signal, () => {}, loader)

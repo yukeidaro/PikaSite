@@ -18,7 +18,7 @@ import { landNames, landBasis, landSources, okayamaNote } from './engine/landUse
 import { useFillEvaluation } from './components/useFillEvaluation'
 import { fillBasis, fillKinds, fillSource } from './engine/fillRegulation'
 import { combinedAddressName, importedAddress, addressLots, geocoderLocality, lotSearchPlaceLabel, sitePlace } from './engine/addressLots'
-import { collectEvidence, GSI_POWER_SOURCE, dataUrl, loadPower, mergeAssets, REGIONS, reverseAddress, samplePolygon, searchAddress, setExternalServices, SAMPLES } from './data'
+import { collectEvidence, GSI_POWER_SOURCE, dataUrl, loadPower, mergeAssets, REGIONS, reverseAddress, samplePolygon, registryCenter, searchAddress, setExternalServices, SAMPLES } from './data'
 import { jstDate } from './format'
 import { intersectZoning } from './engine/evaluate'
 import { evaluateSite, projectDecision } from './engine/project'
@@ -633,7 +633,6 @@ export default function App() {
   const findAddress = async (query: string) => {
     searchController.current?.abort()
     if (!query.trim()) { setSearchState('invalid'); setAddresses([]); return }
-    if (!external) { setNotice('enableForSearch'); return }
     const abort = new AbortController()
     searchController.current = abort
     closeLookup(); setSearchState('loading'); setAddresses([])
@@ -642,7 +641,15 @@ export default function App() {
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(7000)])
       const {parseLotQuery}=await import('./engine/lotSearch')
       const parsed=parseLotQuery(entered)
-      if (signal.aborted) return
+      const local=parsed.lots.length && parsed.addressText
+        ? await registryCenter(parsed.addressText,signal).catch(()=>undefined) : undefined
+      signal.throwIfAborted()
+      if (local) {
+        setLotSeed({...parsed,...local,start:true})
+        setMode('none'); setParcelToolsOpen(false); setSearchState('idle')
+        return
+      }
+      if (!external) { setSearchState('idle'); setNotice('enableForSearch'); return }
       setParsedSearch(parsed.lots.length?parsed:undefined)
       if(parsed.lots.length && !parsed.addressText){setLotSeed(parsed);setSearchState('idle');return}
       let found = await searchAddress(parsed.addressText || entered, signal)
@@ -803,7 +810,7 @@ export default function App() {
             if(parsedSearch){setLotSeed({...parsedSearch,center,municipalityCode:address.properties.addressCode,start});setMode('none')}else setMode('rectangle')}
           return <div key={i}><button onClick={()=>pick()}><Icon name="pin" size={14}/>{address.properties.title}</button>{parsedSearch && <button onClick={()=>pick(true)}>{lotSearchPlaceLabel(address.properties.title,parsedSearch.addressText,parsedSearch.lotText)} · {text('地番で区画を探す','Find parcels by lot number')[lang]}</button>}</div>
         })}</div>}
-        {lotSeed && external && !agent && <SectionBoundary lang={lang}><Suspense fallback={null}><LotLookup key={JSON.stringify(lotSeed)} seed={lotSeed} clicked={clickedLot} lang={lang} onClose={closeLookup} onMap={setLotResults} selected={selectedLots} setSelected={setSelectedLots} onFocus={setAddressFocus} onApply={(shape,details)=>{
+        {lotSeed && (external || lotSeed.municipalityCode) && !agent && <SectionBoundary lang={lang}><Suspense fallback={null}><LotLookup key={JSON.stringify(lotSeed)} seed={lotSeed} clicked={clickedLot} lang={lang} onClose={closeLookup} onMap={setLotResults} selected={selectedLots} setSelected={setSelectedLots} onFocus={setAddressFocus} onApply={(shape,details)=>{
           const next={...makeCustom(shape),...details}
           closeLookup();setIntake(null);setBoundaryEdited(false);setBlockMessage(null);setEditingLayout(false);invalidate(next);map.current?.focus(next);void runEvaluation(next)
         }}/></Suspense></SectionBoundary>}

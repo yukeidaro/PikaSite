@@ -481,14 +481,14 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addControl(navigation.current, 'bottom-right')
     }
     if (attribution.current) map.removeControl(attribution.current)
-    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.landUseZones || props.layers.fillZones || props.layers.planningZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${(props.external && props.layers.registry || props.registryResults.length) ? ' · 登記所備付地図データ（法務省）を加工して作成（amx-project）' : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
+    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.landUseZones || props.layers.fillZones || props.layers.planningZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${props.external && props.layers.registry || props.registryResults.some(f=>!f.properties.出典) ? ' · 登記所備付地図データ（法務省）を加工して作成（amx-project）' : ''}${props.registryResults.some(f=>f.properties.出典) ? ' · 法務省 登記所備付地図データ（AIGID変換）を加工' : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
     map.addControl(attribution.current, 'bottom-right')
     for (const [selector, key] of [['.maplibregl-ctrl-zoom-in', 'zoomIn'], ['.maplibregl-ctrl-zoom-out', 'zoomOut'], ['.maplibregl-ctrl-compass', 'resetBearing'], ['.maplibregl-ctrl-attrib-button', 'attribution']] as const) {
       const control = container.current?.querySelector(selector)
       control?.setAttribute('title', tr(key, props.lang)); control?.setAttribute('aria-label', tr(key, props.lang))
     }
     map.getCanvas().setAttribute('aria-label', tr('mapLabel', props.lang))
-  }, [ready, lens, props.lang, props.basemap, props.layers.registry, props.registryResults.length, props.layers.gsiLines, props.layers.lots, props.layers.landUseZones, props.layers.fillZones, props.layers.planningZones, props.external])
+  }, [ready, lens, props.lang, props.basemap, props.layers.registry, props.registryResults, props.layers.gsiLines, props.layers.lots, props.layers.landUseZones, props.layers.fillZones, props.layers.planningZones, props.external])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map || props.basemap === 'seamlessphoto') return
@@ -692,7 +692,13 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     if (props.addressFocus) {
       setBrief(false)
       const [lng, lat] = props.addressFocus
-      map.flyTo({center:[lng,lat], zoom:15, pitch:0, bearing:0, duration:reducedMotion() ? 0 : 800})
+      const results=latest.current.registryResults
+      const camera={pitch:0,bearing:0,duration:reducedMotion()?0:800}
+      if (results.length) {
+        const [w,s,e,n]=bbox(featureCollection(results))
+        const width=map.getContainer().clientWidth
+        map.fitBounds([[w,s],[e,n]],{...camera,maxZoom:18,padding:{left:width>850?450:36,top:50,right:50,bottom:50}})
+      } else map.flyTo({...camera,center:[lng,lat],zoom:15})
     } else map.jumpTo({pitch:0, bearing:0})
     setAutoRotate(false)
     setOverview(false); setInspection(null)

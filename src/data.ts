@@ -453,14 +453,30 @@ export const bundledDataUrl = dataUrl
 
 /** Registry parcels bundled for lot-number search (scripts/moj/registry.py), in the shape of the registry tiles. */
 export const REGISTRY_SOURCE_PROPERTY = '出典'
-type RegistryManifest = { cells: { file: string; code: string; bbox: number[] }[]; municipalities: Record<string, { name: string; year: string; url: string; source: string }> }
+type RegistryManifest = { cells: { file: string; code: string; bbox: number[] }[]; municipalities: Record<string, { name: string; year: string; url: string; source: string; centers?:Record<string,Position> }> }
 type RegistryCell = { code: string; city: string; lots: [string, string, string, string, string, string, string, string, Position[][]][] }
 type BundledLot = Feature<Polygon, Record<string, string>>
 let registryManifest: Promise<RegistryManifest> | undefined
 const registryCells = new Map<string, Promise<BundledLot[]>>()
+function registryIndex() {
+  return registryManifest ??= json<RegistryManifest>(dataUrl('registry/manifest.json')).catch(error => { registryManifest = undefined; throw error })
+}
+// These coordinates seed a registry search only. Never use them as a parcel boundary.
+export async function registryCenter(address:string,signal:AbortSignal) {
+  const input=address.normalize('NFKC').replace(/\s/g,'')
+  const region=addressRegion(input)
+  if (!region) return
+  const {municipalities}=await waitFor(registryIndex(),signal)
+  const locality=input.slice(region.prefix.length).replace(/^大字/,'')
+  for (const [municipalityCode,city] of Object.entries(municipalities)) {
+    if (prefectureNames[Number(municipalityCode.slice(0,2))-1]!==region.prefecture) continue
+    if (region.prefix!==region.prefecture+city.name) continue
+    const center=city.centers?.[locality]
+    if (Array.isArray(center) && center.length===2 && center.every(Number.isFinite)) return {municipalityCode,center}
+  }
+}
 export async function loadRegistryLots(bounds: number[], signal?: AbortSignal): Promise<BundledLot[] | null> {
-  registryManifest ??= json<RegistryManifest>(dataUrl('registry/manifest.json'), signal).catch(error => { registryManifest = undefined; throw error })
-  const { cells, municipalities } = await registryManifest
+  const { cells, municipalities } = await registryIndex()
   const selected = cells.filter(cell => boundsOverlap(bounds, cell.bbox))
   if (!selected.length) return null
   const parts = await Promise.all(selected.map(({ file, code }) => {

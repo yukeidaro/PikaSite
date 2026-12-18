@@ -9,6 +9,35 @@ test.beforeEach(async ({page})=>{
 })
 
 const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true})
+test('survey maps workflow finds the four Itano lots with external data off and flags incomplete searches',async({page})=>{
+  const remote:string[]=[]
+  page.on('request',request=>{if(/msearch\.gsi|habs\.rad/.test(request.url()))remote.push(request.url())})
+  await page.goto('/?workspace=map')
+  const input=page.locator('.address-search input')
+  const panel=page.locator('.registry-panel')
+  const numbers=['84-1','84-2','85-1','85-2']
+  await input.fill('徳島県板野郡板野町大寺字郡頭'+numbers.join('、'))
+  await input.press('Enter')
+  const checked=panel.locator('label:has(input:checked)')
+  await expect(checked).toHaveCount(4)
+  for(const [i,n] of numbers.entries()) await expect(checked.nth(i)).toContainText('字郡頭 '+n)
+  await expect(panel.locator('fieldset')).toHaveCount(1)
+  await expect(panel).not.toContainText('未確認')
+  await panel.getByLabel('地番（複数可・カンマ区切り）').fill('84-1,9999999')
+  await panel.getByRole('button',{name:'地番で区画を探す'}).click()
+  await expect(panel).toContainText('9999999 · 未確認')
+  await expect(checked).toHaveCount(1)
+  await expect(panel).not.toContainText('見つかりませんでした')
+  await button(page,'この区画で評価する').click()
+  await button(page,'調査成果表・用地調査票').click()
+  await button(page,'根拠図').click()
+  const location=page.locator('.evidence-map')
+  await expect(location.locator('header')).toContainText('字郡頭 84-1')
+  await expect(location).not.toContainText('9999999')
+  await expect(button(page,'この図を印刷')).toBeEnabled()
+  expect(remote).toEqual([])
+})
+
 async function openSheet(page:Page) {
   await page.goto('/?workspace=map&site=inzai-kaguro')
   await button(page,'調査成果表・用地調査票').click()

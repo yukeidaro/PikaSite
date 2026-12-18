@@ -30,6 +30,12 @@ npm run fetch:zoning
 uv run --with shapely --with pyogrio --with numpy scripts/prepare-forest.py /tmp/pika-a13 public/data/forest
 ```
 
+## 同梱した地番の検索
+
+徳島県板野郡板野町の登記所備付地図は、法務省のデータを[AIGIDがGeoJSONへ変換した2026年版](https://www.geospatial.jp/ckan/dataset/aigid-moj-36404)から公共座標の筆を抽出・加工しています（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。再生成は `scripts/moj/registry.py` を参照してください。住所の検索起点は大字・字ごとに生成し、筆の形状には元の座標を使います。
+
+外部データをオフにして「徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2」を検索すると、4筆を選んで調査票を開けます。この例の周辺には地理院タイルの淡色地図と航空写真を同梱しています。同梱範囲外では、外部データの設定と配信状況により地図が欠けることがあります。
+
 ## デモ地域の追加
 
 1. 安定した地域 ID、範囲、**utilityArea** の方針（`kanto`、`kansai`、`chubu`、`hokkaido`、`kyushu`）を `scripts/regions.mjs` とマーカーのメタデータに追加し、実際の境界・現況の注記を付けた不整形の例示ポリゴンを `public/data/samples.json` に追加します。電圧帯はサンプル ID ではなく電力供給区域のメタデータで決まります。新しい供給区域には、文書化した方針と回帰テストが必要です。

@@ -1366,7 +1366,17 @@ details.account-header {position:relative;display:block;color:var(--ink)}
 .registry-panel fieldset label {display:block}
 .registry-split {display:grid;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #cbd5e1}
 .registry-split p,.registry-split small {margin:0}
-.map-search .registry-panel {position:absolute;inset:100% 8px auto;z-index:2}
+.map-search .registry-panel {position:absolute;inset:100% auto auto 8px;z-index:2;width:min(414px,calc(100% - 16px));font-size:13px;line-height:1.5;box-shadow:var(--shadow-md)}
+.registry-panel>button.text-button {float:right}
+.registry-panel form {clear:both}
+.registry-panel form input {min-width:0;width:100%;height:34px;font-size:14px;padding:5px 8px}
+.registry-panel p {margin:3px 0 8px}
+.registry-panel fieldset {border:1px solid var(--line);min-width:0;border-radius:6px;margin:10px 0 0;padding:6px 8px}
+.registry-panel legend {color:var(--ink);font-weight:600;padding:0 5px}
+.registry-panel fieldset label {padding:6px;margin:0;border-radius:3px;font-size:12px;cursor:pointer}
+.registry-panel fieldset label:has(:checked) {background:#ecfdf5;color:#064e3b}
+.registry-panel>button.primary {position:sticky;bottom:0;width:100%;margin-top:10px}
+@media (min-width:900px) {.map-search .registry-panel {max-height:calc(100dvh - 165px)}}
 .registry-panel input[type=checkbox] {height:auto;width:auto;margin-right:6px}
 
 /* ---- Component layer in the shadcn/ui manner. Kept last so it wins over the older, layered rules above. ---- */

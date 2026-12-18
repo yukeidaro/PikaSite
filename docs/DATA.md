@@ -30,6 +30,12 @@ Use fresh cache and output directories for a new edition and check coverage and 
 uv run --with shapely --with pyogrio --with numpy scripts/prepare-forest.py /tmp/pika-a13 public/data/forest
 ```
 
+## Bundled lot search
+
+Itano in Tokushima uses the public-coordinate parcels extracted from [AIGID's 2026 GeoJSON conversion of Ministry of Justice registry maps](https://www.geospatial.jp/ckan/dataset/aigid-moj-36404) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See `scripts/moj/registry.py` for the build. Locality coordinates provide search origins only. Boundaries use the registry geometry.
+
+With external services disabled, search for `徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2`, select the four parcels and open the survey. GSI light map and photo tiles are bundled for the immediate vicinity of this example. Coverage elsewhere depends on the data settings and source availability.
+
 ## Adding a demo region
 
 1. Add its stable region ID, bbox and **utilityArea** policy (`kanto`, `kansai`, `chubu`, `hokkaido`, `kyushu`) to `scripts/regions.mjs` and its marker metadata; add irregular illustrative polygons with real boundary/current-use notes to `public/data/samples.json`. Utility-area metadata, not sample IDs, selects voltage bands. New utility areas require a documented policy and regression coverage.

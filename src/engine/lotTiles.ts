@@ -1,9 +1,20 @@
 import { bbox, distance } from '@turf/turf'
 import type { Position } from 'geojson'
 import { confidence, omittedAza, lotKey, matchLots, normalizeLot, type RegistryLot, type parseLotQuery } from './lotSearch'
-import { loadRegistryLots } from '../data'
+import { externalServicesEnabled, loadRegistryLots } from '../data'
 
 export const LOT_URL = import.meta.env.VITE_LOT_TILES_URL || 'https://habs.rad.naro.go.jp/spatial_data/amx/a.pmtiles'
+
+// The PMTiles directory may be shared by every tile in a search. Retry a
+// transient range failure once, before a rejected lookup is cached.
+export async function registryRange<T>(read:()=>Promise<T>,signal:AbortSignal) {
+  signal.throwIfAborted()
+  try { return await read() } catch(error) {
+    signal.throwIfAborted()
+    if (!(error instanceof TypeError || error instanceof Error && /^Bad response code: 5\d\d$/.test(error.message))) throw error
+    return read()
+  }
+}
 
 const cache = new Map<string, RegistryLot[] | null>()
 function xy([lon,lat]:Position,z:number) {
@@ -71,18 +82,21 @@ export async function searchTiles(center:Position,radius:number,query:ReturnType
       if (candidates.length) pending.delete(number)
     }
   } catch { /* fall back to the registry tiles */ }
-  const found = (badTiles:number) => ({ok:true as const,badTiles,...matchLots([...parcels.values()].flat(),query)})
+  if (cancel.aborted) return {ok:false as const,error:'cancelled' as const}
+  const found = (badTiles:number,incomplete=badTiles>0) => ({ok:true as const,badTiles,incomplete,...matchLots([...parcels.values()].flat(),query)})
   if (!pending.size) return found(0)
+  if (!externalServicesEnabled()) return found(0,true)
+  let badTiles=0
   try {
     const {PMTiles,FetchSource} = await import('pmtiles')
     const source = new FetchSource(LOT_URL)
     // Directory reads do not forward getZxy's signal.
     const reader = new PMTiles({
       getKey:()=>source.getKey(),
-      getBytes:(offset,length,_signal,etag)=>source.getBytes(offset,length,signal,etag)
+      getBytes:(offset,length,_signal,etag)=>registryRange(()=>source.getBytes(offset,length,signal,etag),signal)
     })
     let readTiles = 0
-    let done = 0, badTiles = 0
+    let done = 0
     for(const z of [16,15,14]) {
       const tiles = tilesAround(center,radius * 2**(16-z),z)
       const total = done+tiles.length
@@ -144,9 +158,9 @@ export async function searchTiles(center:Position,radius:number,query:ReturnType
     }
     signal.throwIfAborted()
     if((!readTiles || badTiles*2>done) && !parcels.size) return {ok:false as const,error:'network' as const,badTiles}
-    return found(badTiles)
+    return found(badTiles,badTiles>0 || !readTiles && pending.size>0)
   } catch {
-    if (!cancel.aborted && parcels.size) return found(0)
+    if (!cancel.aborted && parcels.size) return found(badTiles,true)
     return {ok:false as const,error:cancel.aborted?'cancelled' as const:signal.aborted?'timeout' as const:'network' as const}
   }
 }

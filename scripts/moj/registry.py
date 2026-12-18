@@ -42,5 +42,18 @@ manifest['municipalities'][code] = {
     'name': city, 'lots': len(features), 'year': year, 'url': url,
     'source': f'登記所備付地図データ（法務省）{year}年版 · AIGIDによるGeoJSON変換（公共座標の筆のみ）を加工して作成',
 }
+# Local search origins for the existing radius search, including villages where
+# the national geocoder only recognizes the municipality or is unavailable.
+origins = defaultdict(list)
+for lots in cells.values():
+    for _, oaza, _, _, aza, _, _, _, rings in lots:
+        if oaza:
+            origins[oaza].append(rings[0][0])
+            if aza:
+                origins[oaza+aza].append(rings[0][0])
+centers = {}
+for name, points in sorted(origins.items()):
+    centers[name] = [round((min(axis)+max(axis))/2,6) for axis in zip(*points)]
+manifest['municipalities'][code]['centers'] = centers
 manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
 print(code, city, len(features), 'lots in', len(cells), 'cells')

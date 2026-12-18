@@ -146,8 +146,8 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
     </div>
     <footer>
       <p>{site.boundaryBasis?.[lang] || t('対象地は地図上の概略範囲です。測量した境界ではありません。','Approximate map boundary, not a survey.')}</p>
-      <p><a href={gsi} target="_blank" rel="noreferrer">{t('国土地理院 地理院タイル','GSI tiles')} · {backgroundName}</a>{base?.surface && ' · '+t('取得日 ','Retrieved ')+dateRange(base.surface.dates,lang)}</p>
-      {source && <p><a href={source[1]} target="_blank" rel="noreferrer">{source[0]}</a>{overlay && ' · '+t('取得日 ','Retrieved ')+dateRange(overlay.dates,lang)}</p>}
+      <p><a href={gsi} target="_blank" rel="noreferrer">{t('国土地理院 地理院タイル','GSI tiles')} · {backgroundName}</a>{!!base?.surface?.dates.length && ' · '+t('取得日 ','Retrieved ')+dateRange(base.surface.dates,lang)}</p>
+      {source && <p><a href={source[1]} target="_blank" rel="noreferrer">{source[0]}</a>{!!overlay?.dates.length && ' · '+t('取得日 ','Retrieved ')+dateRange(overlay.dates,lang)}</p>}
     </footer>
   </article>
 }
