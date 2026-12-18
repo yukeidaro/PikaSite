@@ -79,7 +79,7 @@ export function landValue(r:LandResult,farm:boolean,lang:Lang) {
       m.share>.99 ? t('大部分（99%超）が'+name,name+' (over 99% of site)') :
       t('一部が'+name+'（敷地の'+pct+'）',name+' ('+pct+' of site)')]
     if (m.names.length) parts.push(t('（'+m.names.join('・')+'）',' ('+m.names.join(', ')+')'))
-    if (id === 5 && (!r.layers[6]?.share || r.layers[6]?.sliver)) parts.push(t('・農用地区域の外',', outside designated agricultural land'))
+    if (id === 5 && !r.layers[6]?.share) parts.push(t('・農用地区域の外',', outside designated agricultural land'))
     parts.push(m.years.length
       ? t('（'+m.years.join('・')+'年度時点の概略図）',' (approximate map, FY '+m.years.join(', ')+')')
       : t('（作成年度不明の概略図）',' (map year unknown)'))
@@ -88,11 +88,13 @@ export function landValue(r:LandResult,farm:boolean,lang:Lang) {
   if (!values.length) {
     const years=[...new Set(ids.flatMap(id=>r.layers[id]?.years ?? []))].sort()
     const edition=years.length ? t('（'+years.join('・')+'年度時点の概略図）',' (approximate map, FY '+years.join(', ')+')') : ids.some(id=>r.layers[id]?.share) ? t('（作成年度不明の概略図）',' (map year unknown)') : t('（2015年度版の概略図）',' (FY2015 map edition)')
-    values.push((farm?t('農業地域の外','Outside agricultural regions'):t('自然公園地域・自然保全地域の外','Outside natural parks and conservation areas'))+edition)
+    const edge=ids.some(id=>r.layers[id]?.sliver)
+    values.push((edge?t('境界付近・要確認','Boundary requires verification'):farm?t('農業地域の外','Outside agricultural regions'):t('自然公園地域・自然保全地域の外','Outside natural parks and conservation areas'))+edition)
   }
   for (const id of ids) {
     const d=r.layers[id]?.metres
-    if (d!==undefined) values.push(landNames[id][lang]+(d < 1 ? t('の境界に接しています',' boundary touches the site') : t('の境界まで約',' boundary about ')+Math.round(d)+' m'))
+    if (r.layers[id]?.sliver) values.push(landNames[id][lang]+t('とわずかに重なります',' overlaps the edge of the site'))
+    else if (d!==undefined) values.push(landNames[id][lang]+(d < 1 ? t('の境界に接しています',' boundary touches the site') : t('の境界まで約',' boundary about ')+Math.round(d)+' m'))
   }
   values.push(farm?t('農用地区域（農振農用地）かどうかと農地転用の要否は窓口で確認','Confirm agricultural land designation and conversion requirements with the office'):t('条例・景観計画は市町村に確認','Confirm ordinances and landscape plans with the municipality'))
   return values.join(t('。','. '))

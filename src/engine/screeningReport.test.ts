@@ -128,8 +128,8 @@ it('renders parcel-specific evidence in the planning, farmland, fill and utility
   expect(cell('01')[1]).toContain('区域区分の収録なし（敷地全体）')
   expect(cell('01')[1]).not.toMatch(/（\s*）/)
   expect(word(3,{landUse:{state:'ready',layers:{5:{share:1},6:{share:.2}}}})).toContain('約20%） · 農用地区域')
-  // A touching sliver is not coverage: it must agree with the value text 「…の外。境界に接しています」.
-  expect(word(3,{landUse:{state:'ready',layers:{5:{share:.01,sliver:true}}}})).toBe('区域外（概略図）')
+  // A sliver is too small for a percentage or an assertion that the entire site is outside.
+  expect(word(3,{landUse:{state:'ready',layers:{5:{share:.01,sliver:true}}}})).toBe('境界付近・要確認')
   expect(word(3,{landUse:{state:'ready',layers:{5:{share:.8},6:{share:.01,sliver:true}}}})).toContain('約80%） · 農業地域')
   expect(cell('06')[1].match(/未確認/g)).toHaveLength(1)
   // No published zones for the municipality: the row must not look like public-data evidence.

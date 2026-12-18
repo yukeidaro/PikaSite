@@ -98,7 +98,7 @@ export function SiteLens({map,site,result,assumptions:a,lang,items,selected,onSe
         <span>{t('想定受電','Peak input')} {+(result.fit.supplyKw/1000).toFixed(3)} MW · PUE {a.pue}</span>
         {a.targetStated && <><progress value={Math.min(it,a.targetMw)} max={a.targetMw}/><small>{t('目標','Target')} {a.targetMw} MW · {it>=a.targetMw?t('配置可能','Fits'):t('不足','Short by')+' '+ +(a.targetMw-it).toFixed(3)+' MW'}</small></>}
         {design && <small>{design.label} · {t('目標容量の参考','Target reference')}</small>}
-        <small>{t('配置上の試算。受電可否は別途確認。','Layout estimate. Grid approval unverified.')}</small>
+        <small>{t('参考配置です。建蔽率・容積率への適合と受電可否は別途確認してください。','Concept only. Verify building coverage, floor area limits and grid supply.')}</small>
         {target && <strong>{name(target.properties)} · {target.properties.role==='cooling' ? t('区画','Yard')+' '+size+' m' : target.properties.moduleId && spec ? spec.lengthM+' × '+spec.widthM+' × '+target.properties.height+' m' : size+' × '+target.properties.height+' m'}</strong>}
         {!target && <small>{t('設備を選ぶと拡大します','Select equipment to zoom in')}</small>}
         {spec && <span>{spec.manufacturer || t('メーカー未選定','Unspecified')} · {spec.model || spec.name[lang]} · {spec.itKw} kW{t('/式',' per unit')}</span>}

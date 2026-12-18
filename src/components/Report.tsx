@@ -110,7 +110,7 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
         {!result.ocean && (['constraint','condition'] as const).map(group=><section key={group} className="major-checklist"><h2>{(group==='constraint'?text('制約','Constraints'):text('立地条件','Site conditions'))[lang]}</h2>
           <table><thead><tr>{(lang === 'ja' ? ['項目','判定','備考'] : ['Item','Mark','Remarks']).map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{checks.filter(row=>row.group===group).map(row => <tr key={row.label}><th>{row.label}</th><td>{marks[row.mark][lang]}</td><td>{row.remarks}</td></tr>)}</tbody></table></section>)}
         <div className="report-warning-summary">{result.evidenceWarnings.map((reason, i) => <p className="report-evidence-warning" key={i}>{(reason.summary ?? reason)[lang]}</p>)}</div>
-        {snapshot ? <figure className="report-map" data-site-id={site.id}><img src={snapshot} alt={tr('reportMap', lang)} /><figcaption>{tr('gsiSource', lang)} · {tr('hazardSource', lang)} · © OpenStreetMap contributors</figcaption></figure> : <div className="notice warning">{tr('mapSnapshotError', lang)}</div>}
+        {snapshot ? <figure className="report-map" data-site-id={site.id}><img src={snapshot} alt={tr('reportMap', lang)} /><figcaption>{!result.ocean && text('設備は参考配置です。建蔽率・容積率への適合は要確認。','Concept layout. Verify building coverage and floor area limits.')[lang]} {tr('gsiSource', lang)} · {tr('hazardSource', lang)} · © OpenStreetMap contributors</figcaption></figure> : <div className="notice warning">{tr('mapSnapshotError', lang)}</div>}
       </article>
       <article className="report-page">
         <div className="report-brand"><strong>PikaSite<span> / {tr('method', lang)}</span></strong></div>

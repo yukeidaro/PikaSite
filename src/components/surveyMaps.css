@@ -1,0 +1,61 @@
+.evidence-map {margin:auto;padding:14px 24px 20px;max-width:1100px;background:white;color:#0f172a;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.evidence-map p,.evidence-map h1 {margin:0}
+.evidence-map a,.evidence-notice button {color:#0369a1;text-decoration:underline;text-underline-offset:2px}
+.evidence-map header,.evidence-tools,.evidence-controls,.evidence-legend {display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.evidence-map header,.evidence-tools {justify-content:space-between}
+.evidence-tools {padding-bottom:12px;border-bottom:1px solid #e2e8f0}
+.evidence-tools [role=group] {padding:3px;border-radius:8px;background:#f1f5f9;display:flex;gap:2px;flex-wrap:wrap}
+.evidence-tools [aria-pressed] {border-radius:6px;padding:6px 14px;color:#475569;font-weight:550}
+.evidence-tools [aria-pressed=true] {background:#0f172a;color:white}
+.evidence-tools [aria-pressed=false]:hover {background:#e2e8f0}
+.evidence-map header {margin:12px 0}
+.evidence-map h1 {font-weight:650;font-size:20px;line-height:1.4}
+.evidence-map h1 small {color:#64748b;font-size:14px;font-weight:500}
+.evidence-map header>span {font-size:12px;text-align:right;color:#475569;font-variant-numeric:tabular-nums}
+.evidence-controls {margin-bottom:10px;gap:6px}
+.evidence-controls select,.evidence-controls button {background:white;border:1px solid #cbd5e1;padding:4px 10px;font-size:12px;border-radius:6px;color:#1e293b;height:32px}
+.evidence-controls label {margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px}
+.evidence-controls input {accent-color:#334155;width:105px;cursor:pointer}
+.evidence-controls output {min-width:3em;font-variant-numeric:tabular-nums}
+.evidence-frame {position:relative;aspect-ratio:1000/550;width:100%;background:#f1f5f9;overflow:hidden;border-radius:8px}
+.evidence-frame canvas:not([hidden]) {width:100%;height:100%;display:block}
+.evidence-frame [role=status] {display:grid;place-items:center;height:100%}
+.evidence-north,.evidence-scale {position:absolute;background:#fffffff2;color:#0f172a;font-weight:600;text-align:center;border-radius:3px;line-height:20px;font-size:12px}
+.evidence-north {top:12px;right:12px;padding:3px 8px}
+.evidence-scale {bottom:14px;left:14px;border-bottom:3px solid #0f172a;border-inline:2px solid #0f172a;white-space:nowrap}
+.evidence-legend {margin:10px 0;gap:4px 14px;font-size:12px}
+.evidence-legend span {display:flex;align-items:center;gap:6px}
+.evidence-legend i {border-radius:2px;width:16px;height:11px;border:1px solid #0f172a44}
+.evidence-legend .evidence-outline {border:2px solid #e11d48}
+.evidence-notice {background:#fffbeb;color:#92400e;padding:8px 12px;margin-bottom:10px;border-left:3px solid #d97706}
+.evidence-finding {border-top:1px solid #e2e8f0;padding-top:10px}
+.evidence-finding strong {font-size:12px;color:#475569}
+.evidence-finding p {margin-top:3px}
+.evidence-map footer {color:#475569;font-size:11px;margin-top:12px}
+@media screen {
+ .report-dialog:has(.evidence-map) {width:min(1100px,calc(100vw - 32px))}
+ .report-document:has(>.evidence-map) {padding:0}
+ #location-sheet {border-top:1px solid #94a3b8;margin-top:22px}
+}
+@media screen and (min-width:900px) {
+ .evidence-body {display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
+ .evidence-body aside {border-left:1px solid #e2e8f0;padding-left:16px;color:#334155}
+ .evidence-legend {margin:0 0 14px;gap:7px 12px}
+ .evidence-legend span:first-child {width:100%}
+ .evidence-finding p + p {margin-top:10px;color:#475569;font-size:12px}
+ .evidence-finding strong {color:#0f172a}
+}
+@media screen and (max-width:650px) {
+ .evidence-map {padding:10px}
+ .evidence-map header>span {text-align:left}
+ .evidence-tools [aria-pressed] {padding:5px 8px}
+ .evidence-controls label {margin-left:0}
+}
+@media print {
+ #location-sheet {break-before:page}
+ .evidence-map {padding:0;font-size:10pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .evidence-map footer {font-size:8pt}
+ .evidence-map footer a::after {content:" (" attr(href) ")"}
+ .evidence-frame {border-radius:0}
+ .evidence-map header,.evidence-frame,.evidence-legend {break-inside:avoid}
+}

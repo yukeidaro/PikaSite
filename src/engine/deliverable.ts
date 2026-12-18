@@ -1,4 +1,5 @@
 import { landBasis, landSources, landValue } from './landUseData'
+import { eadas, forestCredit, forestSource, forestValue, type ForestResult } from './forest'
 import { planningBasis,planningValue,planningSource } from './planningData'
 import { fillBasis,fillSource,fillValue } from './fillRegulation'
 import { jstDate } from '../format'
@@ -44,7 +45,7 @@ type SourceRef = {title:string; url:string; date:string}
 export type SurveyRow = { no: number; classification?: string; applies?: boolean; label: string; value: string; status: Status; basis: string; source: string; askWho: string; inquiryId?: string; links: string[]; date?: string; replyOffice?: string; note?: string; sourceRefs?: SourceRef[]; waterReply?: {value:string; who:string; date:string; byMail?: boolean}; /** The recorded reply arrived as an email. */ replyByMail?: boolean }
 /** A reply email was found for the inquiry, so the answer came by email rather than at the office or by phone. */
 const byMail = (record?: InquiryRecord) => !!record && (!!record.mailReply || !!record.history?.some(event => event.kind === 'received'))
-export function deliverableRows(_site: Site, e: Evaluation, records: InquiryRecords, extras: { frontage?: import('./frontage').Frontage; items?: Inquiry[] }, lang: Lang): SurveyRow[] {
+export function deliverableRows(_site: Site, e: Evaluation, records: InquiryRecords, extras: { frontage?: import('./frontage').Frontage; items?: Inquiry[]; forest?:ForestResult }, lang: Lang): SurveyRow[] {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const metrics = e.categories.flatMap(c => c.metrics)
   const metric = (id: string) => metrics.find(m => m.id === id)
@@ -91,7 +92,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     }
     if (national.state!=='ready' && national.state!=='loading') {
       const regional=field==='zone' ? regionalZone : limitValue
-      if (regional && (field==='zone' || mappedLimits)) value=[regional,national.state==='missing' ? t('都市計画決定情報に当該市町村の収録なし','Municipality absent from city planning decisions') : value].filter(Boolean).join(' · ')
+      if (regional && (field==='zone' || mappedLimits)) value=[regional,national.state==='missing' ? t('都市計画決定情報に当該市町村の収録なし','Municipality absent from city planning decisions') : t('2024年度の都市計画決定情報は未取得','FY2024 city planning decisions unavailable')].join(' · ')
       else if (field==='zone' && national.state==='missing') value=t('未確認（'+value+'）','Unverified ('+value+')')
     }
     if (field==='limits' && national.state!=='ready') value+=' · '+t('防火・準防火地域は未確認','Fire and quasi-fire zones unverified')
@@ -139,7 +140,14 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   else row('farmland', t('農業委員会', 'Agricultural committee'), farm || e.farmlandChecked
     ? t(`OSMに農地の表示${farm ? 'あり' : 'なし'}（農地台帳ではありません）`, `OSM farmland overlap: ${farm ? 'mapped' : 'none mapped'} (not the farmland register)`) : unknown,
     farm || e.farmlandChecked ? 'partial' : 'ask', undefined, metric('farmland')?.formula[lang], osm, ['https://map.maff.go.jp/'])
-  row('forest', t('都道府県・市町村の森林担当', 'Prefectural or municipal forestry office'), t('地域森林計画対象民有林・保安林か確認', 'Check regional forest plan and protected forest status'))
+  const forest = extras.forest
+  const mapped = forest?.state==='ready'
+  row('forest', t('都道府県・市町村の森林担当', 'Prefectural or municipal forestry office'),
+    forest ? forestValue(forest,lang) : t('地域森林計画対象民有林・保安林か確認', 'Check regional forest plan and protected forest status'),
+    mapped?'partial':'ask', undefined,
+    t('約5万分の1の概略図。境界や現在の指定は窓口で確認してください。','Approximate 1:50,000 map. Verify boundaries and current designations with the office.'),
+    mapped ? forestCredit[lang] : '', [forestSource,eadas])
+  if (mapped) rows[3].sourceRefs=[{title:forestCredit[lang],url:forestSource,date:forest.retrievedAt}]
   for (const id of ['river', 'fill', 'heritage'] as const) {
     const item = surveyOffices[id]
     if (id === 'fill' && e.fill) {

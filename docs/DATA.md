@@ -18,6 +18,18 @@ npm run fetch:zoning
 
 Attribution: [GSI](https://maps.gsi.go.jp/development/ichiran.html), [Hazard Map Portal](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html), [MLIT National Land Numerical Information A29](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A29-v2_1.html), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
 
+## Survey evidence maps
+
+Open **Survey results → Evidence maps** to compare the same parcel and scale across the location, zoning, agriculture, forest and hazard maps. Hatching marks missing tiles. Uncoloured areas can also have incomplete coverage. The submission sheet can append the location map to the printout.
+
+Forest polygons are adapted from MLIT's [National Land Numerical Information, A13, FY2015](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A13-2015.html) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The licence excludes Okayama from this build. Source maps are approximately 1:50,000 and vary in age. The build simplifies national forests, private forests in regional plans and protected forests at roughly 6 m tolerance and clips them into quarter-degree cells. The sheet gives office replies precedence and flags mapped overlaps for verification.
+
+Use fresh cache and output directories for a new edition and check coverage and licensing before replacing the bundled files. Optionally append two-digit prefecture codes to limit processing.
+
+```sh
+uv run --with shapely --with pyogrio --with numpy scripts/prepare-forest.py /tmp/pika-a13 public/data/forest
+```
+
 ## Adding a demo region
 
 1. Add its stable region ID, bbox and **utilityArea** policy (`kanto`, `kansai`, `chubu`, `hokkaido`, `kyushu`) to `scripts/regions.mjs` and its marker metadata; add irregular illustrative polygons with real boundary/current-use notes to `public/data/samples.json`. Utility-area metadata, not sample IDs, selects voltage bands. New utility areas require a documented policy and regression coverage.

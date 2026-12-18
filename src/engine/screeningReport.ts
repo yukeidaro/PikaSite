@@ -21,7 +21,7 @@ const unknown = text('未確認','Unverified')
 export function coverageWord(row: SurveyRow, e: Evaluation, lang: Lang) {
   const t = (ja:string,en:string)=>text(ja,en)[lang]
   if (row.no===6 && row.value?.startsWith(unknown[lang])) return ''
-  if (row.status==='answered' || [10,12,13,14,15].includes(row.no)) return ''
+  if (row.status==='answered' || [4,10,12,13,14,15].includes(row.no)) return ''
   function share(value:number,hazard='') {
     if (value === 0) return t('区域外','Outside')
     if (value >= 1-1e-8) return t('全域該当','Whole parcel')+(hazard?t('（'+hazard+'）',' ('+hazard+')'):'')
@@ -74,6 +74,7 @@ export function coverageWord(row: SurveyRow, e: Evaluation, lang: Lang) {
       return layer?.share && !layer.sliver ? [{id,fraction:layer.share}] : []
     }).sort((a,b)=>b.fraction-a.fraction)[0]
     if (mapped) return share(mapped.fraction)+' · '+landNames[mapped.id][lang]
+    if (ids.some(id=>layers[id]?.sliver)) return t('境界付近・要確認','Boundary requires verification')
     return t('区域外（概略図）','Outside (approximate map)')
   }
   return (row.no===9?fireLabel:'')+unknown[lang]

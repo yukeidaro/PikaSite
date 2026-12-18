@@ -13,6 +13,7 @@ import { DEFAULTS, HAZARD_CATALOG } from './config'
 import { usePlanningEvaluation } from './components/usePlanningEvaluation'
 import { planningBasis,planningSource } from './engine/planningData'
 import { useLandUseEvaluation } from './components/useLandUseEvaluation'
+import { useSurveyForest } from './components/useSurveyForest'
 import { landNames, landBasis, landSources, okayamaNote } from './engine/landUseData'
 import { useFillEvaluation } from './components/useFillEvaluation'
 import { fillBasis, fillKinds, fillSource } from './engine/fillRegulation'
@@ -671,12 +672,14 @@ export default function App() {
   }
   const evaluationFailed = !!(result?.powerFailed || evaluationError || evidence?.power.gsiFailed || evidence?.zoning.reason
     || evidence && Object.values(evidence.hazards).some(h=>h.state === 'error') || roadExtras?.parcel === parcel && roadExtras?.failed)
+  const forest = useSurveyForest(!ocean && (modal==='survey' || modal==='report') ? parcel : undefined,pp,fillRetry)
   const surveyState = {
-    allLoading:loading, roadLoading, offline:!external,
-    pending:[...(!ocean && result && landUse.state==="loading"?["landUse"]:[]),...(!ocean && planning.state==="loading"?["planning"]:[]),...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
-    failed:(!ocean && planning.state==="failed") || (fill?.state === "failed" || !ocean && landUse.state === "failed") || evaluationFailed || municipal.error,
+    forest, prefecture:pp, allLoading:loading, roadLoading, offline:!external,
+    pending:[...(forest?.state==='loading'?['forest']:[]),...(!ocean && result && landUse.state==="loading"?["landUse"]:[]),...(!ocean && planning.state==="loading"?["planning"]:[]),...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
+    failed:forest?.state==='failed' || (!ocean && planning.state==="failed") || (fill?.state === "failed" || !ocean && landUse.state === "failed") || evaluationFailed || municipal.error,
     // Name what failed, so a partial sheet reads as partial instead of as a failed sheet.
     failedParts:[
+      ...(forest?.state==='failed' ? [text('森林地域','Forest regions')] : []),
       ...(result?.powerFailed || evaluationError ? [text('電力設備（OpenStreetMap）','Power assets (OpenStreetMap)')] : []),
       ...(evidence?.power.gsiFailed ? [text('送電線（国土地理院）','Transmission lines (GSI)')] : []),
       ...(!ocean && planning.state==="failed" || evidence?.zoning.reason ? [text('用途地域・都市計画','Zoning and city planning')] : []),
@@ -686,7 +689,7 @@ export default function App() {
       ...(municipal.error ? [text('窓口一覧','Office list')] : []),
     ],
     retry: () => {
-      if (planning.state==="failed" || (fill?.state === "failed" || !ocean && landUse.state === "failed")) setFillRetry(n=>n+1)
+      if (forest?.state==='failed' || planning.state==="failed" || (fill?.state === "failed" || !ocean && landUse.state === "failed")) setFillRetry(n=>n+1)
       if (site && evaluationFailed) { map.current?.retryTiles(); void runEvaluation(site) }
       if (municipal.error) municipal.retry()
       if (frontage === undefined) void readFrontage()
@@ -875,7 +878,7 @@ export default function App() {
       {choices.merged.reason && <p>{choices.merged.reason[lang]}</p>}
       </div>
     </Modal>}
-    {modal === 'survey' && site && result && <Modal title={(sheetView==='mail' ? text('窓口への問い合わせメール','Office inquiry emails') : sheetView==='screening' ? text('初期スクリーニング報告書','Initial screening report') : sheetView==='form' ? text('用地調査票','Land survey sheet') : text('調査成果表（15項目）','Survey deliverable (15 items)'))[lang]} className="report-dialog" lang={lang} onClose={() => setModal(null)}>
+    {modal === 'survey' && site && result && <Modal title={(sheetView==='maps' ? text('根拠図','Evidence maps') : sheetView==='mail' ? text('窓口への問い合わせメール','Office inquiry emails') : sheetView==='screening' ? text('初期スクリーニング報告書','Initial screening report') : sheetView==='form' ? text('用地調査票','Land survey sheet') : text('調査成果表（15項目）','Survey deliverable (15 items)'))[lang]} className="report-dialog" lang={lang} onClose={() => setModal(null)}>
       <div className="report-document"><SectionBoundary lang={lang}><Suspense fallback={<p className="dialog-content" role="status">{tr('loadingView', lang)}</p>}><Survey state={surveyState} onForm={setSheetView} onInquiry={updateInquiry} assumptions={assumptions} standalone frontage={frontage} site={site} result={result} items={inquiryItems} records={inquiryRecords} lang={lang} open={jumpToInquiry} /></Suspense></SectionBoundary></div>
     </Modal>}
     {modal === 'report' && site && result && <SectionBoundary lang={lang} modalTitle={tr('report', lang)} onClose={() => setModal(null)}><Report key={site.id} updateInquiry={updateInquiry} surveyState={surveyState} frontage={frontage} onInquiry={jumpToInquiry} inquiries={inquiryRecords} municipal={municipal.data} site={site} result={result} evidence={evidence} assumptions={assumptions} onChange={setAssumptions} snapshot={snapshot} lang={lang} initialTab={reportTab} external={external} onClose={() => setModal(null)} /></SectionBoundary>}

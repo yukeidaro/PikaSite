@@ -35,7 +35,7 @@ const notice = text(
   'This sheet reflects public information and office replies available on the survey date. Confirm requirements and complete procedures with the responsible authorities. Local ordinances and guidelines may require additional procedures.',
 )
 type Fields = { cells:Record<string,string>;date:string; number:string; author:string; recipient:string; notes:string; sources:string; checked:number[]}
-type Props = {retry:()=>void;pendingRows:number[];site:Site; result:Evaluation; rows:SurveyRow[]; lang:Lang; assumptions:Assumptions}
+type Props = {retry:()=>void;pendingRows:number[];site:Site; result:Evaluation; rows:SurveyRow[]; lang:Lang; assumptions:Assumptions;locationSheet:(onReady:(ready:boolean)=>void)=>React.ReactNode}
 
 function readFields(key: string): Fields {
   const defaults: Fields = {cells:{},date:'', number:'', author:'', recipient:'', notes:'', sources:'', checked:[]}
@@ -55,7 +55,10 @@ function readFields(key: string): Fields {
   return defaults
 }
 
-export default function SurveyForm({retry,pendingRows,site, result, rows, lang, assumptions}: Props) {
+export default function SurveyForm({retry,pendingRows,site, result, rows, lang, assumptions,locationSheet}: Props) {
+  // The optional print page must not change the user's saved or exported checklist.
+  const [includeMap,setIncludeMap]=useState(false)
+  const [mapReady,setMapReady]=useState(false)
   const key = 'pika:survey:'+site.id
   const [fields,setFields] = useState(() => readFields(key))
   useEffect(() => {
@@ -172,12 +175,14 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
     setMessage(t('用地調査票を書き出しました','Land survey sheet exported'))
   }
 
-  return <article className="land-form">
+  return <><article className="land-form">
     <div className="survey-actions no-print">
-      <button disabled={!!pendingRows.length} className="button secondary" onClick={() => {window.print(); void recordUsage('export',site.id)}}>{t('印刷','Print')}</button>
+      <button disabled={!!pendingRows.length || includeMap && !mapReady} className="button secondary" onClick={() => {window.print(); void recordUsage('export',site.id)}}>{t('印刷','Print')}</button>
+      <label className="button secondary"><input type="checkbox" checked={includeMap} onChange={e=>{setIncludeMap(e.target.checked);setMapReady(false)}}/>{t('印刷に位置図を添付','Append location map to printout')}</label>
       <button disabled={!!pendingRows.length} className="button secondary" onClick={()=>exportSheet()}>{t('Excelで開ける形式で書き出す','Export for Excel')}</button>
       <button disabled={!!pendingRows.length} className="button secondary" onClick={()=>exportSheet(true)}>{t('CSVで書き出す','Export CSV')}</button>
       <span role="status">{message}</span>
+      {includeMap && <button onClick={()=>document.getElementById('location-sheet')?.scrollIntoView()}>{mapReady?t('末尾の位置図を見る','Preview attached map'):t('末尾の位置図を確認してください','Check the location map below')} ↓</button>}
     </div>
     <h1>{titles[0]}</h1>
     <div className="sheet-meta">{metadata.map(({key,label}) => <label key={key}>{label[lang]}
@@ -218,7 +223,7 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
       <p className="print-field sheet-writing">{fields.notes}</p>
       <h2>{titles[4]}</h2>
       <div className="sheet-attachments">{attachments.map((a,i) => <label key={a.ja}>
-        <input type="checkbox" checked={fields.checked.includes(i)} onChange={e => update({checked:e.target.checked
+        <input type="checkbox" disabled={i===0 && includeMap && mapReady} checked={i===0 && includeMap && mapReady || fields.checked.includes(i)} onChange={e => update({checked:e.target.checked
           ? [...fields.checked,i] : fields.checked.filter(n => n !== i)})}/>{a[lang]}
       </label>)}</div>
       <h2>{titles[5]}</h2>
@@ -227,4 +232,6 @@ export default function SurveyForm({retry,pendingRows,site, result, rows, lang, 
       <h2>{titles[6]}</h2><p>{notice[lang]}</p>
     </section>
   </article>
+  {includeMap && <div id="location-sheet" className={mapReady?'':'no-print'}>{locationSheet(setMapReady)}</div>}
+  </>
 }

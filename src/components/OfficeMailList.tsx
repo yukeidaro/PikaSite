@@ -177,6 +177,12 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
         <label>{t('件名', 'Subject')}<input value={m.subject} onChange={e => edit(m.id, { subject: clean(e.target.value).replace(/\n/g, ' ') })} /></label>
         <details><summary>{t('本文を見る・直す', 'View or edit the message')}{m.edited && t('（手直しあり）', ' (edited)')}</summary>
           <textarea rows={18} value={m.body} onChange={e => edit(m.id, { body: clean(e.target.value) })} />
+          <button className="button secondary" onClick={async ()=>{
+            try {
+              await navigator.clipboard.writeText(m.body)
+              setMessage(t('フォーム用に本文をコピーしました。','Copied the message for the form.'))
+            } catch { setMessage(t('本文を選択してコピーしてください。','Select and copy the text manually.')) }
+          }}>{t('問い合わせフォーム用に本文をコピー','Copy body for contact form')}</button>
           {m.edited && <button className="button secondary" onClick={() => edit(m.id, { body: undefined })}>{t('自動の文面に戻す', 'Restore generated text')}</button>}
         </details>
         <p className="survey-actions">

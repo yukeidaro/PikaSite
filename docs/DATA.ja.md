@@ -18,6 +18,18 @@ npm run fetch:zoning
 
 出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)、[ハザードマップポータルサイト](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)、[国土数値情報 用途地域（A29）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A29-v2_1.html)、[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、ODbL 1.0。
 
+## 調査成果表の根拠図
+
+「調査成果表・用地調査票」から「根拠図」を開きます。位置図、用途地域、農地、森林、災害ごとの図は同じ敷地と縮尺を使います。斜線は未取得の部分です。無着色の部分も未収録の可能性があります。提出用の用地調査票では、印刷時だけ位置図を末尾に付けられます。
+
+森林は国土交通省の[国土数値情報 森林地域（A13・2015年度版）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A13-2015.html)を加工しています（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。利用条件により岡山県は除外しています。原図は約5万分の1で、作成年度は地域によって異なります。国有林・地域森林計画対象民有林・保安林を約6 mの許容差で簡略化し、緯度経度0.25度単位に分割しています。窓口の回答を優先し、図形との重なりだけで現行の指定を確定しません。
+
+再生成には次のコマンドを使用します。新しい版を取り込む場合は空のキャッシュと出力先を使い、利用条件と各県の収録状況を再確認してください。末尾に2桁の都道府県コードを追加すると処理対象を絞れます。
+
+```sh
+uv run --with shapely --with pyogrio --with numpy scripts/prepare-forest.py /tmp/pika-a13 public/data/forest
+```
+
 ## デモ地域の追加
 
 1. 安定した地域 ID、範囲、**utilityArea** の方針（`kanto`、`kansai`、`chubu`、`hokkaido`、`kyushu`）を `scripts/regions.mjs` とマーカーのメタデータに追加し、実際の境界・現況の注記を付けた不整形の例示ポリゴンを `public/data/samples.json` に追加します。電圧帯はサンプル ID ではなく電力供給区域のメタデータで決まります。新しい供給区域には、文書化した方針と回帰テストが必要です。

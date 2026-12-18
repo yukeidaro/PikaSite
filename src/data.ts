@@ -345,7 +345,7 @@ export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, al
 }
 
 let zoningPromise: Promise<ZoningData> | undefined
-async function loadZoning(): Promise<ZoningData> {
+export async function loadZoning(): Promise<ZoningData> {
   return zoningPromise ??= Promise.all([
     json<unknown>(dataUrl('zoning.geojson')).then(value => validateGeoJSON(value, 'zoning')),
     json<{ retrievedAt: string; vintage: string; source: string }>(dataUrl('zoning-manifest.json')),

@@ -27,7 +27,7 @@ export const zoneNames: Record<number, Text> = {
 }
 
 // A55 inserts 田園住居地域 at 8. A29 places it after the industrial zones.
-function regionalZoneCode(code: number | undefined) {
+export function regionalZoneCode(code: number | undefined) {
   if (code === undefined || code < 1 || code > 13) return undefined
   return code === 8 ? 13 : code > 8 ? code - 1 : code
 }

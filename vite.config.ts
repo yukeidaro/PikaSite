@@ -45,8 +45,11 @@ export default defineConfig(({ mode, command, isPreview }) => {
       __APP_VERSION__: JSON.stringify(version),
     },
     html: { cspNonce: nonce },
-    // Sign-in and database rows only: see src/backend/unusedSupabase.ts.
-    resolve: { alias: Object.fromEntries(['realtime', 'storage'].map(name => [`@supabase/${name}-js`, resolve(import.meta.dirname, 'src/backend/unusedSupabase.ts')])) },
+    resolve: { alias: {
+      '@turf/jsts': resolve(import.meta.dirname, 'scripts/jsts.mjs'),
+      // Sign-in and database rows only: see src/backend/unusedSupabase.ts.
+      ...Object.fromEntries(['realtime', 'storage'].map(name => [`@supabase/${name}-js`, resolve(import.meta.dirname, 'src/backend/unusedSupabase.ts')])),
+    } },
     plugins: [react(), {
       // Sign-in uses email links and Google only. Supabase's admin API and passkey code would add about 5 kB gzipped,
       // so the build replaces them: the admin client keeps only signOut (used when signing out), and passkeys report

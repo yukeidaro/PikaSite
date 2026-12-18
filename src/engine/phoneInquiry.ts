@@ -19,12 +19,19 @@ export const surveyOffices = {
     text('宅地造成等工事規制区域に入りますか。', 'Is this within a residential land development regulation zone?'),
     text('特定盛土等規制区域に入りますか。', 'Is this within a specific embankment regulation zone?')] },
   services: { topic: text('上下水道・ガスの敷設', 'Water, sewer and gas mains'), office: text('水道担当・下水道担当・ガス事業者', 'Water office, sewer office and gas provider'), questions: [
-    text('水道管の位置と引き込みの可否を教えてください。', 'Where is the water main and can we connect?'),
+    text('前面道路の配水本管の位置・口径（mm）と引き込みの可否を教えてください。管路図を閲覧する方法も伺えますか。', 'Where is the main along the frontage road, what is its diameter in mm, and can we connect? How can we view the mains map?'),
     text('下水道の敷設と接続先を教えてください。', 'Is there a sewer and where can we connect?'),
     text('ガス管の位置と引き込みの可否を教えてください。', 'Where is the gas main and can we connect?')] },
 }
 const offices = {
   ...surveyOffices,
+  services: {
+    topic: surveyOffices.services.topic,
+    questions: [
+      text('水道本管の位置と口径、引き込みの可否を教えてください。', "Where is the main, what's its diameter, and can we connect?"),
+      ...surveyOffices.services.questions.slice(1),
+    ],
+  },
   fire: {
     topic: text('設備の火災対策', 'fire safety'),
     questions: [
