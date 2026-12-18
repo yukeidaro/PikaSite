@@ -1,6 +1,6 @@
 import { area, booleanIntersects, booleanWithin, buffer, centroid, distance, featureCollection, intersect, lineString, polygon, transformRotate, transformTranslate } from '@turf/turf'
 import type { Feature, MultiPolygon, Polygon, Position } from 'geojson'
-import type { Assumptions, LayoutInput, LayoutProperties, TestFit, UtilityArea } from '../types'
+import type { Assumptions, LayoutInput, LayoutProperties, TestFit, Text as Label, UtilityArea } from '../types'
 import { text } from '../types'
 import { localProjection, orientedBounds, scaleParcel } from './geometry'
 import { stableArea } from './features'
@@ -35,7 +35,7 @@ export function receivingVoltages(supplyKw: number, utilityArea?: UtilityArea): 
   return utilityArea === 'hokkaido' ? [187000] : utilityArea === 'kyushu' ? [110000, 220000] : [154000]
 }
 
-function yardGrid(yard: Feature<Polygon>, unitArea: number, reservedArea = 0) {
+function yardGrid(yard: Feature<Polygon>, unitArea: number, reservedArea = 0, yardArea?: number) {
   const [a, b, , d] = yard.geometry.coordinates[0]
   const width = distance(a, b, { units: 'meters' })
   const depth = distance(a, d, { units: 'meters' })
@@ -43,7 +43,7 @@ function yardGrid(yard: Feature<Polygon>, unitArea: number, reservedArea = 0) {
   const sides = [Math.sqrt(unitArea * 2), Math.sqrt(unitArea / 2)]
   const options = [sides, [...sides].reverse()].map(([w, h]) => ({ w, h, columns: Math.floor((width + 1e-6) / w), rows: Math.floor((usableDepth + 1e-6) / h) }))
   const { w, h, columns, rows } = options.sort((a, b) => b.columns * b.rows - a.columns * a.rows)[0]
-  return { a, b, d, width, depth, w, h, columns, count: Math.max(0, Math.min(columns * rows, Math.floor((area(yard) - reservedArea + 1e-6) / unitArea))) }
+  return { a, b, d, width, depth, w, h, columns, count: Math.max(0, Math.min(columns * rows, Math.floor(((yardArea ?? area(yard)) - reservedArea + 1e-6) / unitArea))) }
 }
 
 export function equipmentEnvelopes(yard: Feature<Polygon>, unitArea: number, reservedArea = 0): Feature<Polygon>[] {
@@ -55,21 +55,31 @@ export function equipmentEnvelopes(yard: Feature<Polygon>, unitArea: number, res
   })
 }
 
+/** IT load the racks on this hall floor area could carry (campus and small facilities). */
+function rackMw(a: Assumptions, grossFloorM2: number, halls: number) {
+  return Math.min(a.facilityType === 'small' ? 5 : Infinity, Math.max(0, grossFloorM2 - halls * a.floors * SCREENING.hallCoreM2PerFloor) * a.whiteSpace / 100 / a.rackAreaM2 * a.rackKw / 1000)
+}
+
 function capacity(features: TestFit['features'], a: Assumptions, floorAreaM2?: number) {
   const yards = (role: LayoutProperties['role']) => features.features.filter(f => f.properties.role === role)
   const yardArea = (role: LayoutProperties['role']) => yards(role).reduce((sum, f) => sum + area(f), 0)
   const halls = yards('hall')
   const hallFootprintM2 = yardArea('hall')
   const gross = floorAreaM2 ?? hallFootprintM2 * (a.facilityType === 'container' ? 1 : a.floors)
-  const rackPotentialMw = a.facilityType === 'container' ? halls.reduce((sum, f) => sum + (f.properties.itKw ?? 0), 0) / 1000 : Math.min(a.facilityType === 'small' ? 5 : Infinity, Math.max(0, gross - halls.length * a.floors * SCREENING.hallCoreM2PerFloor) * a.whiteSpace / 100 / a.rackAreaM2 * a.rackKw / 1000)
+  const rackPotentialMw = a.facilityType === 'container' ? halls.reduce((sum, f) => sum + (f.properties.itKw ?? 0), 0) / 1000 : rackMw(a, gross, halls.length)
   const generatorSlots = yards('generator').map(yard => yardGrid(yard, a.generatorAreaM2).count)
-  const transformerSlots = (receivingMw: number) => yards('substation').map(yard =>
-    yardGrid(yard, a.transformerAreaM2, receivingMw * a.switchgearM2PerMw * area(yard) / yardArea('substation')).count)
+  const generatorTotal = generatorSlots.reduce((sum, count) => sum + count, 0)
+  // Yard areas are measured once: the search below asks for them about 45 times.
+  const receiving = yards('substation').map(yard => ({ yard, area: area(yard) }))
+  const receivingArea = receiving.reduce((sum, { area }) => sum + area, 0)
+  const coolingArea = yardArea('cooling')
+  const transformerSlots = (receivingMw: number) => receiving.map(({ yard, area }) =>
+    yardGrid(yard, a.transformerAreaM2, receivingMw * a.switchgearM2PerMw * area / receivingArea, area).count)
   const accommodated = (it: number) => {
     const receivingMw = it * a.pue
-    return Math.ceil(receivingMw / a.powerFactor / a.transformerMva) + 1 <= transformerSlots(receivingMw).reduce((sum, count) => sum + count, 0)
-      && Math.ceil(receivingMw / a.generatorMw) + 1 <= generatorSlots.reduce((sum, count) => sum + count, 0)
-      && receivingMw * a.coolingM2PerMw <= yardArea('cooling')
+    return Math.ceil(receivingMw / a.generatorMw) + 1 <= generatorTotal
+      && receivingMw * a.coolingM2PerMw <= coolingArea
+      && Math.ceil(receivingMw / a.powerFactor / a.transformerMva) + 1 <= transformerSlots(receivingMw).reduce((sum, count) => sum + count, 0)
   }
   let low = 0, high = rackPotentialMw
   for (let i = 0; i < 45; i++) {
@@ -99,7 +109,13 @@ function capacity(features: TestFit['features'], a: Assumptions, floorAreaM2?: n
   }
 }
 
-type PackOptions = { available?: Feature<Polygon | MultiPolygon> | null; angleOffset?: number; option?: 'A' | 'B' | 'C'; gridSide?: Position }
+type PackOptions = {
+  available?: Feature<Polygon | MultiPolygon> | null; angleOffset?: number; option?: 'A' | 'B' | 'C'; gridSide?: Position
+  /** Turns a packed layout into the final one (battery / fuel yards, modules, separations). Candidate layouts are tried in turn and the one with the most capacity is kept. */
+  finalize?: (fit: TestFit) => TestFit
+  /** The caller only asks whether the target fits: compact layouts are tried only when the grid gives no capacity, and only halls that could reach the target. */
+  targetOnly?: boolean
+}
 function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage?: number, far?: number, options: PackOptions = {}): TestFit {
   const a = assumptions
   const heights: Record<LayoutProperties['role'], number> = {
@@ -119,7 +135,7 @@ function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage
     targetFits: false, angle: bestAngle, buildable: inner, option: options.option ?? 'A', shapeEfficiency: 0,
     reason: text('12枠の等面積配置と5枠の小規模配置では、道路で全棟を接続した設備一式を確認できません。セットバック・容積率・設備面積を含む概念探索の限界で、物理的・法的な開発不可の証明ではありません。', 'Neither the 12-slot grid nor compact five-module concept found a road-served full-plant layout within setbacks, FAR and plant-area assumptions. This is a concept-search limit, not proof of physical or legal impossibility.'),
   }
-  if (!inner || area(inner) < 100) return base
+  if (!inner || area(inner) < 100) return (options.finalize ?? (fit => fit))(base)
   if (inner.geometry.type === 'MultiPolygon') {
     const best = inner.geometry.coordinates.map(rings => pack(site, a, officialCoverage, far, { ...options, available: polygon(rings) }))
       .sort((left, right) => right.itMw - left.itMw)[0]
@@ -158,6 +174,147 @@ function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage
     }
     return best
   }
+  /**
+   * Fallback for small or irregular parcels: find the largest rectangles that fit inside the buildable area
+   * (a 36×36 grid in the layout frame), lay the five-module plant out inside each one with several proportions,
+   * and keep the variant with the most IT capacity. Option B mirrors it so the hall sits on the other side.
+   */
+  const inscribedCompact = (area_: Feature<Polygon>) => {
+    const rings = area_.geometry.coordinates.map(ring => ring.map(p => rotate(projection.toXY(p), bestAngle)))
+    const inside = (x: number, y: number) => rings.every((ring, index) => {
+      let hit = false
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j]
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit
+      }
+      return index === 0 ? hit : !hit
+    })
+    const n = 36, cw = (xmax - xmin) / n, ch = (ymax - ymin) / n
+    const free = Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) =>
+      [[.02, .02], [.98, .02], [.02, .98], [.98, .98], [.5, .5]].every(([u, v]) => inside(xmin + (i + u) * cw, ymin + (j + v) * ch))))
+    const column = new Array<number>(n).fill(0)
+    const found = new Map<string, Box>()
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) column[i] = free[j][i] ? column[i] + 1 : 0
+      for (let i = 0; i < n; i++) {
+        if (!column[i]) continue
+        let left = i, right = i
+        while (left > 0 && column[left - 1] >= column[i]) left--
+        while (right < n - 1 && column[right + 1] >= column[i]) right++
+        found.set(`${left},${right},${j},${column[i]}`, { x: xmin + left * cw, y: ymin + (j - column[i] + 1) * ch, w: (right - left + 1) * cw, h: column[i] * ch })
+      }
+    }
+    const road = a.roadWidthM
+    /** Depth a yard of this width needs for `count` units of the 2:1 envelope used by yardGrid. */
+    const unitsHeight = (unitArea: number, count: number, width: number, reservedArea = 0) => {
+      let depth = Infinity
+      for (const [w, h] of [[Math.sqrt(unitArea * 2), Math.sqrt(unitArea / 2)], [Math.sqrt(unitArea / 2), Math.sqrt(unitArea * 2)]]) {
+        const columns = Math.floor((width + 1e-6) / w)
+        if (columns) depth = Math.min(depth, Math.max(Math.ceil(count / columns) * h, count * unitArea / width))
+      }
+      return depth * 1.003 + reservedArea / width + .02
+    }
+    const variants: { slots: Feature<Polygon>[]; roads: Feature<Polygon>[]; itMw: number }[] = []
+    for (let r of [...found.values()].filter(r => r.w * r.h >= SCREENING.hallMinFootprintM2 + SCREENING.adminMinFootprintM2).sort((p, q) => q.w * q.h - p.w * p.h).slice(0, 6)) {
+      // Keep 0.3 m clear of the setback line (edges on the line fail containment checks by rounding), and give up one grid cell if still outside.
+      r = { x: r.x + .3, y: r.y + .3, w: r.w - .6, h: r.h - .6 }
+      if (!booleanWithin(makeRectangle(r.x, r.y, r.w, r.h), area_)) r = { x: r.x + cw, y: r.y + ch, w: r.w - 2 * cw, h: r.h - 2 * ch }
+      if (r.w <= road || r.h <= road || !booleanWithin(makeRectangle(r.x, r.y, r.w, r.h), area_)) continue
+      for (const swap of [false, true]) {
+        const W = swap ? r.h : r.w, H = swap ? r.w : r.h
+        const place = (x: number, y: number, w: number, h: number) => {
+          const mx = options.option === 'B' ? W - x - w : x
+          return swap ? makeRectangle(r.x + y, r.y + mx, h, w) : makeRectangle(r.x + mx, r.y + y, w, h)
+        }
+        const adminArea = SCREENING.adminMinFootprintM2 * 1.001
+        const farBudget = far !== undefined ? siteArea * far / 100 - adminArea : Infinity
+        for (const share of [.2, .25, .3, .35, .4, .45, .5, .6]) {
+          const col = (W - road) * share, yardWidth = W - road - col
+          if (yardWidth <= 0) continue
+          // The admin block sits under the hall with its own stub road, across the foot of the hall column on the spine,
+          // or in the yard band so the hall takes the whole depth.
+          for (const adminPlace of ['stub', 'foot', 'yard'] as const) {
+            const adminInYard = adminPlace === 'yard'
+            // Admin blocks keep both sides at least 6 m: a sliver is not a building.
+            const adminWidth = adminPlace === 'foot' ? col : Math.min(col, Math.sqrt(SCREENING.adminMinFootprintM2) * 1.3)
+            const adminDepth = Math.max(adminArea / adminWidth, 6)
+            if (!adminInYard && adminWidth < 6) continue
+            const hallHeight = adminInYard ? H : H - adminDepth - (adminPlace === 'stub' ? road : 0)
+            if (hallHeight <= 0 || col * hallHeight < SCREENING.hallMinFootprintM2) continue
+            const hall = place(0, 0, col, hallHeight)
+            const hallRoads = [place(col, 0, road, H), ...adminPlace === 'stub' ? [place(col - adminWidth, hallHeight, adminWidth, road)] : []]
+            const hallAdmin = place(col - adminWidth, H - adminDepth, adminWidth, adminDepth)
+            // A hall that cannot beat the layouts already kept is not worth sizing yards for. The statutory floor-area budget
+            // caps the hall floor as build() does, and a budget below one minimum hall rejects the layout outright.
+            const hallFloor = Math.min(col * hallHeight * a.floors, farBudget)
+            if (hallFloor < a.floors * SCREENING.hallMinFootprintM2) continue
+            const bound = rackMw(a, hallFloor, 1)
+            if (variants.length >= 8 && bound <= variants[7].itMw || options.targetOnly && bound < a.targetMw) continue
+            // Size the receiving and generator yards for N+1 units (plus switchgear), leave the rest to heat rejection.
+            // More units than the hall could ever use only take space from the other yards.
+            // When only the target matters, just the units the target needs are sized.
+            const sized = options.targetOnly ? Math.min(bound, a.targetMw) : bound
+            const needTransformers = Math.ceil(sized * a.pue / a.powerFactor / a.transformerMva) + 1
+            const needGenerators = Math.ceil(sized * a.pue / a.generatorMw) + 1
+            const upTo = (counts: number[], need: number) => counts.filter((count, i) => options.targetOnly ? count >= need && (i === 0 || counts[i - 1] < need) || i === counts.length - 1 && count < need : i === 0 || counts[i - 1] < need)
+            for (const transformers of upTo([2, 3, 4], needTransformers)) for (const generators of upTo([2, 3, 4, 6, 8, 12], needGenerators)) {
+              const reserve = (generators - 1) * a.generatorMw * a.switchgearM2PerMw
+              const arrangements: { yards: Feature<Polygon>[]; admin: Feature<Polygon>; roads: Feature<Polygon>[] }[] = []
+              // Stacked along the spine, with a cross road in front of the heat-rejection yard for the battery / fuel yards.
+              const yardAdminWidth = Math.min(yardWidth, Math.sqrt(SCREENING.adminMinFootprintM2) * 1.3)
+              const top = adminInYard ? Math.max(adminArea / yardAdminWidth, 6) : 0
+              const receivingH = unitsHeight(a.transformerAreaM2, transformers, yardWidth, reserve)
+              const generatorH = unitsHeight(a.generatorAreaM2, generators, yardWidth)
+              const coolingY = top + receivingH + generatorH + road
+              if (H - coolingY >= 4 && (!adminInYard || yardAdminWidth >= 6)) arrangements.push({
+                yards: [place(col + road, top, yardWidth, receivingH), place(col + road, top + receivingH, yardWidth, generatorH), place(col + road, coolingY, yardWidth, H - coolingY)],
+                admin: adminInYard ? place(col + road, 0, yardAdminWidth, top) : hallAdmin,
+                roads: [place(col + road, top + receivingH + generatorH, yardWidth, road)],
+              })
+              // Side by side along a road at the far edge, for wide and shallow rectangles. Heat rejection sits at the spine corner.
+              const depth = H - road
+              const receivingW = unitsHeight(a.transformerAreaM2, transformers, depth, reserve)
+              const generatorW = unitsHeight(a.generatorAreaM2, generators, depth)
+              const adminW = adminInYard ? Math.sqrt(SCREENING.adminMinFootprintM2) * 1.3 : 0
+              const adminH = Math.min(depth, Math.max(adminArea / Math.max(adminW, 1), 6))
+              const coolingW = yardWidth - receivingW - generatorW - adminW
+              if (depth > 0 && coolingW >= 4) arrangements.push({
+                yards: [place(col + road + coolingW, 0, receivingW, depth), place(col + road + coolingW + receivingW, 0, generatorW, depth), place(col + road, 0, coolingW, depth)],
+                admin: adminInYard ? place(col + road + coolingW + receivingW + generatorW, depth - adminH, adminW, adminH) : hallAdmin,
+                roads: [place(col + road, depth, yardWidth, road)],
+              })
+              // Receiving and heat rejection side by side on the far-edge road, generators behind them along the spine.
+              const generatorRow = unitsHeight(a.generatorAreaM2, generators, yardWidth - adminW)
+              const frontDepth = depth - generatorRow
+              const receivingFront = frontDepth > 0 ? unitsHeight(a.transformerAreaM2, transformers, frontDepth, reserve) : Infinity
+              const coolingFront = yardWidth - adminW - receivingFront
+              if (coolingFront >= 4) arrangements.push({
+                yards: [place(col + road + coolingFront, generatorRow, receivingFront, frontDepth), place(col + road, 0, yardWidth - adminW, generatorRow), place(col + road, generatorRow, coolingFront, frontDepth)],
+                admin: adminInYard ? place(col + road + yardWidth - adminW, depth - adminH, adminW, adminH) : hallAdmin,
+                roads: [place(col + road, depth, yardWidth, road)],
+              })
+              for (const { yards, admin, roads: yardRoads } of arrangements) {
+                const candidates = [hall, ...yards, admin]
+                if (candidates.reduce((sum, f) => sum + area(f), 0) > allowedFootprint) continue
+                const trial: TestFit['features'] = { type: 'FeatureCollection', features: candidates.map((f, i) => {
+                  const role = (['hall', 'substation', 'generator', 'cooling', 'admin'] as const)[i]
+                  return { ...f, properties: { id: `trial-${i}`, role, ...ROLES[role], height: heights[role] } }
+                }) }
+                const itMw = capacity(trial, a).itMw
+                if (options.targetOnly && itMw >= a.targetMw) return [{ itMw, slots: candidates, roads: [...hallRoads, ...yardRoads] }]
+                if (itMw > 0) {
+                  variants.push({ itMw, slots: candidates, roads: [...hallRoads, ...yardRoads] })
+                  variants.sort((p, q) => q.itMw - p.itMw)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    // Best first; the caller finalizes them in turn, since battery / fuel separations are checked only then.
+    return variants.sort((p, q) => q.itMw - p.itMw).slice(0, 8)
+  }
   let slots: Feature<Polygon>[] = []
   let roads: Feature<Polygon>[] = []
   // Disconnected road fragments never justify occupied modules.
@@ -189,9 +346,8 @@ function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage
     if (accessible.slots.length > slots.length) { slots = accessible.slots; roads = accessible.roads }
     if (slots.length === 12) break
   }
-  let compact = false
-  if (slots.length < 5) {
-    compactSearch: for (const scale of [1, .85, .7, .55]) for (const [swap, hallWidthShare] of [[false, .35], [true, .35], [false, .5], [true, .5]] as const) for (const ox of [.5, .25, .75]) for (const oy of [.5, .25, .75]) for (const [receivingShare, generatorShare] of [[.55, .25], [.5, .35]]) {
+  const fixedCompact = () => {
+    for (const scale of [1, .85, .7, .55]) for (const [swap, hallWidthShare] of [[false, .35], [true, .35], [false, .5], [true, .5]] as const) for (const ox of [.5, .25, .75]) for (const oy of [.5, .25, .75]) for (const [receivingShare, generatorShare] of [[.55, .25], [.5, .35]]) {
       const width = (swap ? ymax - ymin : xmax - xmin) * .985 * scale
       const height = (swap ? xmax - xmin : ymax - ymin) * .985 * scale
       const col = (width - a.roadWidthM) * hallWidthShare
@@ -222,17 +378,38 @@ function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage
         return { ...f, properties: { id: `trial-${i}`, role, ...ROLES[role], height: heights[role] } }
       }) }
       if (capacity(trial, a).itMw <= 0) continue
-      slots = candidates; roads = candidateRoads; compact = true; break compactSearch
+      return { slots: candidates, roads: candidateRoads }
     }
+    return null
   }
-  if (slots.length < 5) return base
+  const finalize = options.finalize ?? (fit => fit)
+  let best: TestFit | undefined
+  function* attempts() {
+    if (slots.length >= 5) yield { slots, roads, compact: false }
+    if (options.targetOnly && (best?.itMw ?? 0) > 0) return
+    const fixed = fixedCompact()
+    if (fixed) yield { ...fixed, compact: true }
+    for (const found of inscribedCompact(inner as Feature<Polygon>)) yield { ...found, compact: true }
+  }
+  for (const candidate of attempts()) {
+    const built = build(candidate.slots, candidate.roads, candidate.compact)
+    if (!built) continue
+    const done = finalize(built)
+    // The first layout that reaches the target wins; otherwise the one with the most capacity.
+    if (done.targetFits) return done
+    if (!best || done.itMw > best.itMw) best = done
+  }
+  return best ?? finalize(base)
+
+  function build(slots: Feature<Polygon>[], roads: Feature<Polygon>[], compact: boolean): TestFit | null {
   const features: TestFit['features'] = { type: 'FeatureCollection', features: [] }
   const halls = compact ? 1 : Math.max(1, Math.min(slots.length - 4, Math.floor(slots.length * a.hallShare / 100)))
-  if (options.option === 'C' && options.gridSide) slots.sort((left, right) => distance(centroid(left), options.gridSide!) - distance(centroid(right), options.gridSide!))
+  if (compact) { /* hall, substation, generator, cooling, admin: roles are positional */ }
+  else if (options.option === 'C' && options.gridSide) slots.sort((left, right) => distance(centroid(left), options.gridSide!) - distance(centroid(right), options.gridSide!))
   else if (options.option === 'B') slots.reverse()
   const services: LayoutProperties['role'][] = ['substation', 'generator', 'cooling', 'admin']
   slots.forEach((slot, index) => {
-    const role = options.option === 'C' ? index < slots.length - halls ? services[index % services.length] : 'hall' : index < halls ? 'hall' : services[(index - halls) % services.length]
+    const role = compact ? (['hall', 'substation', 'generator', 'cooling', 'admin'] as const)[index] : options.option === 'C' ? index < slots.length - halls ? services[index % services.length] : 'hall' : index < halls ? 'hall' : services[(index - halls) % services.length]
     features.features.push({ ...slot, properties: { id: `${role}-${index}`, role, ...ROLES[role], height: heights[role] } })
   })
   roads.forEach((road, index) => features.features.push({ ...road, properties: { id: `road-${index}`, role: 'road', ...ROLES.road, height: heights.road } }))
@@ -241,8 +418,8 @@ function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage
   // Keep coordinate rounding from exceeding the actual statutory floor-area budget.
   const floorBudget = far !== undefined ? Math.max(0, siteArea * far / 100 - adminFloorArea - Math.max(1, siteArea * far / 100 * .0001)) : Infinity
   const availableHallFloor = Math.min(rawHallFootprint * a.floors, floorBudget)
-  if (availableHallFloor < halls * a.floors * SCREENING.hallMinFootprintM2) return base
-  if (capacity(features, a, availableHallFloor).itMw <= 0) return base
+  if (availableHallFloor < halls * a.floors * SCREENING.hallMinFootprintM2) return null
+  if (capacity(features, a, availableHallFloor).itMw <= 0) return null
   // Keep viable envelopes instead of shrinking high-density halls into micro-towers.
   const hallScale = Math.sqrt(availableHallFloor / (rawHallFootprint * a.floors))
   const driveways: Feature<Polygon>[] = []
@@ -261,7 +438,8 @@ function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage
     return { ...makeRectangle(x, y, w, h), properties: f.properties }
   })
   driveways.forEach((road, index) => features.features.push({ ...road, properties: { id: `driveway-${index}`, role: 'road', ...ROLES.road, height: heights.road } }))
-  return { ...base, reason: undefined, features, ...capacity(features, a), shapeEfficiency: Math.min(1, features.features.reduce((sum, f) => sum + area(f), 0) / area(inner)) }
+  return { ...base, reason: undefined, features, ...capacity(features, a), shapeEfficiency: Math.min(1, features.features.reduce((sum, f) => sum + area(f), 0) / area(inner!)) }
+  }
 }
 
 function localRect(slot: Feature<Polygon>, x: number, y: number, w: number, h: number) {
@@ -404,9 +582,34 @@ function addProvisionalAccess(site: Feature<Polygon>, assumptions: Assumptions, 
   }
 }
 
+/** Why no concept layout was found, with the buildable area and the smaller setback that would give one, if any. */
+function noLayoutReason(fit: TestFit, a: Assumptions, smaller?: { setbackM: number; itMw: number }): Label {
+  const inner = Math.round(fit.innerAreaM2).toLocaleString('en-US')
+  const hint = smaller ? {
+    ja: `参考：セットバックを${smaller.setbackM} mにすると概念配置が出ます（約${smaller.itMw.toFixed(1)} MW）。必要な離隔は条例・協議で確認してください。`,
+    en: `For reference, a ${smaller.setbackM} m setback gives a concept layout (about ${smaller.itMw.toFixed(1)} MW). Confirm the required setback with the local rules.`,
+  } : { ja: '', en: '' }
+  const others = a.facilityType === 'campus' ? { ja: '、または小規模・コンテナ型で', en: ', or re-evaluate as a small or container facility' } : { ja: 'て', en: '' }
+  return text(
+    `セットバック${a.setbackM} m後の配置可能域は約${inner} m²です。この形では、データホール（${SCREENING.hallMinFootprintM2} m²以上）・管理棟・受電と発電機のN+1ヤード・冷却ヤードを幅${a.roadWidthM} mの構内道路でつなぐ最小構成を収められませんでした。${hint.ja}区画を広げる、セットバック・道路幅を見直す${others.ja}再評価してください。概念探索の限界で、開発不可の証明ではありません。`,
+    `The buildable area after a ${a.setbackM} m setback is about ${inner} m². In this shape the smallest concept plant (a data hall of ${SCREENING.hallMinFootprintM2} m² or more, an admin block, N+1 receiving and generator yards and a heat-rejection yard on a ${a.roadWidthM} m site road) did not fit. ${hint.en}${hint.en ? ' ' : ''}Enlarge the parcel or review the setback or road width${others.en}. This is a concept-search limit, not proof that the site cannot be developed.`,
+  )
+}
+
 export function createTestFit(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage?: number, far?: number, options: PackOptions = {}, edit?: LayoutInput): TestFit {
   const packing = assumptions.facilityType === 'container' ? { ...assumptions, facilityType: 'campus' as const, floors: 1 } : assumptions
-  const fit = practitionerFit(site, assumptions, pack(site, packing, officialCoverage, far, { ...options, option: edit?.option ?? 'A', angleOffset: (edit?.rotation ?? 0) + (edit?.option === 'B' ? 90 : 0) }))
+  const packOptions = (a: Assumptions): PackOptions => ({ ...options, option: edit?.option ?? 'A', angleOffset: (edit?.rotation ?? 0) + (edit?.option === 'B' ? 90 : 0), finalize: packed => practitionerFit(site, a, packed) })
+  const packed = pack(site, packing, officialCoverage, far, packOptions(assumptions))
+  let fit = packed
+  if (!packed.features.features.length && !edit?.features && packed.innerAreaM2 > 0) {
+    // Say whether a smaller setback would give a layout, so the next step is clear.
+    let smaller: { setbackM: number; itMw: number } | undefined
+    for (const setbackM of [5, 3].filter(m => m < assumptions.setbackM)) {
+      const probe = pack(site, { ...packing, setbackM }, officialCoverage, far, packOptions({ ...assumptions, setbackM }))
+      if (probe.itMw > 0) { smaller = { setbackM, itMw: probe.itMw }; break }
+    }
+    fit = { ...packed, reason: noLayoutReason(packed, assumptions, smaller) }
+  }
   if (edit?.features) {
     const features = structuredClone(edit.features)
     const heights: Record<LayoutProperties['role'], number> = { hall: assumptions.facilityType === 'container' ? (assumptions.modules.find(m=>m.id===assumptions.moduleId)?.heightM ?? 3) : assumptions.floors * assumptions.floorHeightM, substation: assumptions.substationHeightM, generator: assumptions.generatorHeightM, cooling: assumptions.coolingHeightM, admin: assumptions.adminHeightM, road: assumptions.roadSurfaceM, battery: 3, fuel: 2 }
@@ -427,7 +630,8 @@ export function createTestFit(site: Feature<Polygon>, assumptions: Assumptions, 
   let high = Math.max(1, Math.sqrt(assumptions.minAreaHa * 10000 / area(site)))
   const test = (scale: number) => {
     const parcel = scaleParcel(site, scale)
-    return area(parcel) >= assumptions.minAreaHa * 10000 && practitionerFit(parcel, assumptions, pack(parcel, packing, officialCoverage, far)).targetFits
+    // Only whether the target fits matters here, which keeps this 40-step search quick.
+    return area(parcel) >= assumptions.minAreaHa * 10000 && pack(parcel, packing, officialCoverage, far, { finalize: packed => practitionerFit(parcel, assumptions, packed), targetOnly: true }).targetFits
   }
   let found = test(high)
   for (let i = 0; i < 24 && !found; i++) {

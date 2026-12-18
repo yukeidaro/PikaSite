@@ -231,6 +231,9 @@ h1, h2, h3, p { margin: 0 }
 .draft-input-editor { border: 1px solid var(--line); padding: 12px; margin: 12px 0; border-radius: var(--radius-sm) }
 .draft-input-editor summary, .local-data-controls summary { cursor: pointer }
 .no-layout { color: #475569; font-size: 12px; line-height: 1.5 }
+.no-layout strong { display: block; color: #1e293b }
+.no-layout p { margin: 4px 0 0; max-height: 9em; overflow-y: auto }
+.discipline-dock.no-layout { width: min(560px, calc(100% - 40px)) }
 .app-notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1000; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; width: max-content; max-width: min(680px, calc(100vw - 24px)); padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; box-shadow: 0 10px 30px #0f172a33; font-size: 14px; line-height: 1.6 }
 .app-notice.feedback-failed { bottom: auto; top: 76px }
 .workspace-recovery { display: grid; justify-content: center; gap: 20px; padding: 80px 30px }
@@ -1206,6 +1209,7 @@ details.account-header {position:relative;display:block;color:var(--ink)}
   .evaluation-panel :is(.metric-label,.metric-detail,.next-actions li,.panel-tabs button,.fit-values,.category-heading small) {font-size:var(--panel-detail)}
   .evaluation-panel :is(.fact-grid small,.score-caption,.top-reasons,.location-line) {font-size:var(--panel-caption)}
   .brief-menu .discipline-card {position:static;transform:none}
+  .brief-menu .discipline-dock.no-layout {position:static;transform:none;width:auto;max-width:none;box-shadow:none;margin:8px 0}
   .brief-menu .discipline-buttons button {flex:none}
   .map-command-row {padding:4px 8px;gap:8px}
 }
