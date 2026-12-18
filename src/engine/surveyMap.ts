@@ -5,6 +5,7 @@ import { ZONING_CATALOG } from '../config'
 import { text, type HazardKey, type Lang, type Site } from '../types'
 import { boundsOverlap } from './lots'
 import { forestNames, type ForestResult } from './forest'
+import { loadFields, type FieldResult } from './fieldMap'
 import { landNames } from './landUseData'
 import { regionalZoneCode, zoneNames } from './planningData'
 import { zoningProperties } from '../validation'
@@ -13,7 +14,7 @@ export const width=1000, height=550
 export type Frame=ReturnType<typeof surveyFrame>
 export const sheetLayers = {
   0:text('位置図','Location'), 1:text('用途地域','Zoning'), 3:text('農地','Agriculture'),
-  4:text('森林','Forest'), 11:text('ハザード','Hazards'),
+  4:text('森林','Forest'), 11:text('ハザード','Hazards'), 15:text('水道台帳の照会用位置図','Water ledger lookup'),
 }
 export const hazardNames = {
   flood:text('洪水（想定最大規模）','Flood (maximum scenario)'), surge:text('高潮','Storm surge'),
@@ -21,7 +22,7 @@ export const hazardNames = {
   steep:text('急傾斜地の崩壊','Steep slope failure'), landslip:text('地すべり','Landslide'),
 }
 export type Swatch = {label:string;color:string}
-export type Surface = {canvas:HTMLCanvasElement;legend:Swatch[];missing:number;count:number;dates:string[];empty?:boolean}
+export type Surface = {canvas:HTMLCanvasElement;legend:Swatch[];missing:number;count:number;dates:string[];empty?:boolean;fields?:FieldResult;regionMissing?:boolean}
 export type Background = 'seamlessphoto'|'pale'
 
 /** One north-up Web Mercator transform for every data source, including holes in the parcel. */
@@ -101,7 +102,9 @@ export async function rasterSurface(frame:Frame,layer:Background|HazardKey,signa
     ctx.stroke()
     ctx.restore()
   }))
-  return {canvas:ctx.canvas,legend:[],missing,count:tiles.length,dates,empty:empty===tiles.length}
+  // Some providers serve fully transparent PNGs even on an HTTP 200 response.
+  const blank=!base && !missing && (empty===tiles.length || !new Uint32Array(ctx.getImageData(0,0,width,height).data.buffer).some(Boolean))
+  return {canvas:ctx.canvas,legend:[],missing,count:tiles.length,dates,empty:blank}
 }
 
 function trace(ctx:CanvasRenderingContext2D,frame:Frame,rings:Position[][]) {
@@ -114,7 +117,7 @@ function trace(ctx:CanvasRenderingContext2D,frame:Frame,rings:Position[][]) {
 
 const zonePalette=['#94a3b8','#2d9965','#7abd5c','#9cdab8','#bed56c','#f6d53d','#ffb738','#e4963d','#fa89c5','#da4a78','#b894fc','#449fe0','#52d6d6','#99bc7d']
 
-export async function vectorSurface(frame:Frame,row:number,lang:Lang,region:string|undefined,city:string|undefined,forest:ForestResult|undefined,regional:boolean):Promise<Surface|null> {
+export async function vectorSurface(frame:Frame,row:number,lang:Lang,region:string|undefined,city:string|undefined,forest:ForestResult|undefined,regional:boolean,site?:Site['polygon'],signal?:AbortSignal):Promise<Surface|null> {
   const ctx=context()
   const legend = new Map<string,string>()
   const viewport=bboxPolygon(frame.bounds as [number,number,number,number])
@@ -134,6 +137,8 @@ export async function vectorSurface(frame:Frame,row:number,lang:Lang,region:stri
     }
   }
   let date=''
+  let fields:FieldResult|undefined
+  let regionMissing=false
   if (row===4) {
     if (forest?.state!=='ready') return null
     date=forest.retrievedAt
@@ -142,12 +147,22 @@ export async function vectorSurface(frame:Frame,row:number,lang:Lang,region:stri
       for (const f of forest.features) if (f.properties.layer===id) paint(f.geometry,forestNames[id][lang],color)
     }
   } else if (row===3) {
-    const data=region && await loadLandUse(region)
-    if (!data) return null
-    date=data.retrievedAt
-    for (const id of [5,6] as const) for (const f of data.features) {
+    const data=region ? await loadLandUse(region).catch(()=>null) : null
+    regionMissing=!data
+    date=data?.retrievedAt??''
+    for (const id of [5,6] as const) for (const f of data?.features??[]) {
       if (f.properties.l===id && boundsOverlap(f.bbox!,frame.bounds)) paint(f.geometry,landNames[id][lang],id===5?'#f9d85b':'#41c694')
     }
+    if(site) {
+      const local=await loadFields(frame.bounds,site,signal).catch(()=>null)
+      signal?.throwIfAborted()
+      fields=local===null?'failed':local?.status??'outside'
+      for(const f of local?.fields??[]) {
+        const rice=f.properties.type===100
+        paint(f.geometry,(rice?text('田','Paddy'):text('畑','Other field'))[lang]+' · 2026',rice?'#4589eb':'#ea8619')
+      }
+    }
+    if(!data && typeof fields!=='object') return null
   } else if (regional) {
     const data=await loadZoning()
     if (data.reason) throw Error(ZONING_CATALOG)
@@ -166,7 +181,7 @@ export async function vectorSurface(frame:Frame,row:number,lang:Lang,region:stri
       paint(f.geometry,code ? zoneNames[code][lang] : f.properties.YoutoName || '—',zonePalette[code??0])
     }
   }
-  return {canvas:ctx.canvas,legend:[...legend].map(([label,color])=>({label,color})),dates:[date],missing:0,count:1,empty:!legend.size}
+  return {canvas:ctx.canvas,legend:[...legend].map(([label,color])=>({label,color})),dates:date?[date]:[],fields,regionMissing,missing:0,count:1,empty:!legend.size}
 }
 
 export function drawSheet(canvas:HTMLCanvasElement,frame:Frame,site:Site,base:Surface,overlay:Surface|null,opacity:number) {
@@ -178,6 +193,10 @@ export function drawSheet(canvas:HTMLCanvasElement,frame:Frame,site:Site,base:Su
     ctx.drawImage(overlay.canvas,0,0)
     ctx.globalAlpha=1
   }
+  drawBoundary(ctx,frame,site,!!overlay)
+}
+
+export function drawBoundary(ctx:CanvasRenderingContext2D,frame:Frame,site:Site,overlay=true) {
   trace(ctx,frame,site.polygon.geometry.coordinates)
   ctx.fillStyle=overlay?'#e11d4814':'#e11d4840'
   ctx.fill('evenodd')

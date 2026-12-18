@@ -92,7 +92,8 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
           const bytes = gzipSync(await readFile(join(options.dir ?? 'dist', file.fileName))).length
           // The lazily loaded 3D seabed viewer (three.js) loads only when opened, so it has its own budget outside the total.
           // three.js and the close-up equipment viewer likewise load only when one of the 3D viewers opens.
-          const own = { SeabedView: 220000, three3d: 190000, FacilityView: 45000 }[file.name]
+          // Comparison and print maps use the same on-demand renderer, loaded only on request.
+          const own = { 'parcel-maps': 13000, SeabedView: 220000, three3d: 190000, FacilityView: 45000 }[file.name]
           if (own) { if (bytes > own) this.error(`${file.name} exceeds its gzip budget: ${bytes} > ${own} bytes`); continue }
           total += bytes
           const limit = file.isEntry ? 250000 : file.name === 'maplibre' ? 300000 : file.name === 'MapView' ? 21000 : Infinity
@@ -147,6 +148,7 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
             if (/[/]components[/](campusModel|officeLens|SiteLens|siteLens|PlantEditor|Orbit|plant)\.(ts|tsx|css)$/.test(id)) return 'site-model'
             if (/[/]components[/](mapFrame|discipline)\.ts$/.test(id) || /[/]components[/](BriefMap|InquiryMapUpdates|InquiryUpdateVisual)\.tsx$/.test(id) || id.endsWith('/engine/inquiryMap.ts') || /[/]components[/]inquiry(Map|Updates)\.css$/.test(id)) return 'map-overlays'
             if (/[/]components[/](LayoutEditor|FacilityEditor|Assumptions)\.tsx$/.test(id)) return 'layout-editors'
+            if (/[/]components[/](ParcelMap|SurveyMaps)\.tsx$/.test(id) || /[/]engine[/](surveyMap|fieldMap|waterDesk)\.ts$/.test(id)) return 'parcel-maps'
             // Keep the survey and comparison views in a shared on-demand bundle.
             if (id.endsWith('/engine/surveyForm.ts') || /[/]components[/](SurveyDeliverable|SurveyForm|Report|DraftEditor|DraftMail|Inquiries|Comparison|InquirySources|InquiryContact|StakeholderPacket|LiveInquiryCall|UtilityFormDraft|UtilityGuidance|InquiryAnswerEvidence)\.tsx$/.test(id)) return 'survey-reports'
             // MapLibre and React both use the CommonJS helper. Keep login independent of the map.

@@ -1,3 +1,4 @@
+import { useMapPicker, type Comparison } from './useMapPicker'
 import { facts, type Section } from './siteBrief'
 import { BriefSection } from './BriefSection'
 import { gsiLineLabel, gsiFailure, gsiEmpty } from '../engine/powerLabels'
@@ -23,9 +24,9 @@ import type { UiKey } from '../i18n'
 import { Icon, Tip } from './ui'
 import { jstDate } from '../format'
 
-export function MetricRow({ metric, lang, children }: { metric: Metric; lang: Lang; children?: React.ReactNode }) {
+export function MetricRow({ metric, lang, children, mapEvents }: { mapEvents?:React.HTMLAttributes<HTMLElement>; metric: Metric; lang: Lang; children?: React.ReactNode }) {
   return <details className="metric-row" data-testid={`metric-${metric.id}`}>
-    <summary><span className={`status-dot ${metric.verdict}`} /><span className="metric-main"><span className="metric-label">{metric.label[lang]}</span><strong>{metric.value[lang]}</strong>{children}</span><Icon name="chevron" size={14} /></summary>
+    <summary {...mapEvents}><span className={`status-dot ${metric.verdict}`} /><span className="metric-main"><span className="metric-label">{metric.label[lang]}</span><strong>{metric.value[lang]}</strong>{children}</span><Icon name="chevron" size={14} /></summary>
     <div className="metric-detail">
       <span className={`badge ${metric.verdict}`}>{METRIC_VERDICTS[metric.verdict][lang]}</span>
       <p>{metric.detail[lang]}</p>
@@ -76,7 +77,7 @@ export function FitDetails({ result, assumptions, lang }: { result: Evaluation; 
   </div>
 }
 
-type Props = { sectionRequest:{section:Section}|null; jump:(section:Section)=>void; evaluationPending:boolean;powerError:boolean; dirty:boolean; isSaved: boolean; onCheckMap: () => void; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
+type Props = { comparison?:Comparison; sectionRequest:{section:Section}|null; jump:(section:Section)=>void; evaluationPending:boolean;powerError:boolean; dirty:boolean; isSaved: boolean; onCheckMap: () => void; onInquiryView: (visible: boolean) => void; records: InquiryRecords; items: Inquiry[]; external: boolean;
   inquiries: (target: { id: string } | null) => React.ReactNode
   needsLotCounts: boolean
   pending: string[]
@@ -96,7 +97,8 @@ function PowerApply({ site, result, assumptions, lang }: { site: Site; result: E
     {opened && <Suspense fallback={<p className="small">{text('読み込み中…', 'Loading…')[lang]}</p>}><UtilityGuidance site={site} result={result} assumptions={assumptions} lang={lang} copy={value => void navigator.clipboard?.writeText(value).catch(() => undefined)} /></Suspense>}
   </details>
 }
-export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerError,dirty,isSaved, onCheckMap, onInquiryView, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onSurvey, onReport, onDraft, onFlood, onAssumptions }: Props) {
+export function EvaluationPanel({ comparison,sectionRequest,jump,evaluationPending,powerError,dirty,isSaved, onCheckMap, onInquiryView, requestedInquiry, onAddress, records, items, external, pending, needsLotCounts, inquiries, inquiryProgress, layoutTools, site, result, assumptions, lang, loading, stages, boundaryEdited, capturing, drawing, onRename, onEvaluate, onSample, onSave, onSurvey, onReport, onDraft, onFlood, onAssumptions }: Props) {
+  const picker=useMapPicker(!drawing && !loading ? comparison : undefined,site,result,lang)
   const [tab, setTab] = useState<'evidence' | 'fit' | 'inquiries'>('evidence')
   useEffect(()=>{
     if (!sectionRequest) return
@@ -161,12 +163,14 @@ export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerErr
       const failed=f.section==='power' && !busy && (result?.powerFailed || powerError)
       const status=failed?'unknown':f.status
       const number = /^(\d+[.]\d+) (ha|km)$/.exec(f.value)
-      return <button key={f.section} title={!busy && f.section === 'hazards' ? f.tooltip : undefined} aria-busy={busy} disabled={!failed && (!result || busy)} onClick={()=>failed?onEvaluate():jump(f.section)}>
+      const link=!busy && !failed ? f.section==='hazards' ? picker.metric(f.hazardId??'flood') ?? picker.handlers(11) : picker.handlers(f.section==='regulation'?1:undefined) : undefined
+      return <button {...link} key={f.section} title={!busy && f.section === 'hazards' ? f.tooltip : undefined} aria-busy={busy} disabled={!failed && (!result || busy)} onClick={()=>{link?.onClick();if(failed)onEvaluate();else jump(f.section)}}>
         <span>{f.title}</span>{busy ? <strong className="fact-skeleton" aria-label={tr('evaluating',lang)}>&nbsp;</strong> : <strong>{failed?text('取得できませんでした','Could not retrieve data')[lang]:!result ? text('未評価','Not evaluated')[lang] :number ? <>{number[1]} <em>{number[2]}</em></> : f.value}</strong>}
         <small>{busy?text('取得中…','Loading…')[lang]:failed?tr('retry',lang):result && f.note}</small>
         {result && !busy && <small><i className={'status-dot '+({estimate:'unknown',office:'caution',unknown:'unknown'}[status])}/>{busy?'…':({estimate:text('目安（公開データ）','Estimate (public data)'),office:text('窓口確認が必要','Office confirmation needed'),unknown:text('不明','Unknown')})[status][lang]}</small>}
       </button>
     })}</div>
+    {picker.controls}
     {loading ? <div className="loading-state" role="status" aria-live="polite">
       <div className="loader-ring" /><h2>{tr('evaluating', lang)}</h2><p>{tr('progressHint', lang)}</p>
       {(['power', 'hazards', 'site', 'regulation', 'fit'] as const).map(stage => <div className={`loading-step ${stages.includes(stage) ? 'complete' : ''}`} key={stage} data-stage={stage}><span>{stages.includes(stage) ? <Icon name="check" size={14} /> : <span className="step-pulse" />}</span>{stage === 'fit' ? tr('fitStage', lang) : CATEGORY_LABELS[stage][lang]}</div>)}
@@ -222,7 +226,7 @@ export function EvaluationPanel({ sectionRequest,jump,evaluationPending,powerErr
             {result.evidenceWarnings.filter(warning => category.id === warning.category).map((warning, i) => <p className="evidence-warning" key={i}>{warning[lang]}</p>)}
             {category.id === 'hazards' && floodBlocker && <button className="text-button flood-evidence-link" onClick={onFlood}>{tr('showFlood', lang)} →</button>}
             {category.id === 'power' && (result.gsiLineKm !== undefined || result.gsiFailed) && <p>{result.gsiLineKm != null && <span className="badge caution">{text('一部確認','Partial')[lang]}</span>} {(result.gsiFailed ? gsiFailure : result.gsiLineKm != null ? gsiLineLabel(result.gsiLineKm) : gsiEmpty)[lang]}</p>}
-            {category.metrics.map(metric => metric.id === 'lots' ? <div key={metric.id} className="lot-summary" data-testid="metric-lots"><strong>{metric.label[lang]}</strong><p>{lotText(result.siteLots)[lang]}</p><p>{lotNote[lang]}</p><p><a href="https://www.moj.go.jp/MINJI/minji05_00494.html" target="_blank" rel="noopener noreferrer">{text('登記所備付地図データ', 'Registry map data')[lang]}</a> · <a href="https://www1.touki.or.jp/service/" target="_blank" rel="noopener noreferrer">{text('登記情報提供サービス（有料）', 'View registry maps (paid service)')[lang]}</a> · <a href="https://www.chiseki.go.jp/map/" target="_blank" rel="noopener noreferrer">{text('地籍調査の進み具合', 'Land survey progress')[lang]}</a></p></div> : <MetricRow key={metric.id} metric={metric} lang={lang}>{metric.id === 'fiber' && <FiberReply record={records.fiber} lang={lang} />}</MetricRow>)}
+            {category.metrics.map(metric => metric.id === 'lots' ? <div key={metric.id} className="lot-summary" data-testid="metric-lots"><strong>{metric.label[lang]}</strong><p>{lotText(result.siteLots)[lang]}</p><p>{lotNote[lang]}</p><p><a href="https://www.moj.go.jp/MINJI/minji05_00494.html" target="_blank" rel="noopener noreferrer">{text('登記所備付地図データ', 'Registry map data')[lang]}</a> · <a href="https://www1.touki.or.jp/service/" target="_blank" rel="noopener noreferrer">{text('登記情報提供サービス（有料）', 'View registry maps (paid service)')[lang]}</a> · <a href="https://www.chiseki.go.jp/map/" target="_blank" rel="noopener noreferrer">{text('地籍調査の進み具合', 'Land survey progress')[lang]}</a></p></div> : <MetricRow mapEvents={picker.metric(metric.id)} key={metric.id} metric={metric} lang={lang}>{metric.id === 'fiber' && <FiberReply record={records.fiber} lang={lang} />}</MetricRow>)}
             {category.id === 'power' && !result.ocean && <RouteCandidates result={result} lang={lang} external={external} />}
             {category.id === 'power' && <button className="text-button" onClick={onAssumptions}>{tr('supplyDate', lang)} / {tr('phasing', lang)} →</button>}
           </BriefSection>)}

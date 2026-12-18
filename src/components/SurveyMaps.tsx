@@ -4,6 +4,8 @@ import { text, type Evaluation, type HazardKey, type Lang, type Site } from '../
 import { coordinates, jstDate } from '../format'
 import { sitePlace } from '../engine/addressLots'
 import { ZONING_CATALOG } from '../config'
+import { waterDesk } from '../engine/waterDesk'
+import { fieldCredit, fieldSource, fieldValue } from '../engine/fieldMap'
 import { landSources, okayamaNote } from '../engine/landUseData'
 import { planningSource } from '../engine/planningData'
 import { eadas, forestCredit, forestSource } from '../engine/forest'
@@ -24,7 +26,7 @@ function dateRange(dates:string[],lang:Lang) {
 }
 
 /** Switch the caption and pixels together. A late response must never illustrate another parcel or layer. */
-function useSurface(request:(signal:AbortSignal)=>Promise<Surface|null>) {
+export function useSurface(request:(signal:AbortSignal)=>Promise<Surface|null>) {
   const [ready,setReady]=useState<{request:typeof request;surface:Surface|null;error?:boolean}>()
   useEffect(()=>{
     const abort=new AbortController()
@@ -42,6 +44,9 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
   const [background,setBackground]=useState<Background>('seamlessphoto')
   const [opacity,setOpacity]=useState(64)
   const [wide,setWide]=useState(false)
+  const [copied,setCopied]=useState('')
+  const water=row===15?waterDesk(site,lang):null
+  const hasOverlay=!!row && !water
   const [revision,retry]=useState(0)
   const target=useRef<HTMLCanvasElement>(null)
   const article=useRef<HTMLElement>(null)
@@ -57,10 +62,10 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
     : row===11 && state.pending.includes('hazards')
   const base=useSurface(useMemo(()=> (signal:AbortSignal)=>rasterSurface(frame,background,signal),[background,frame,revision]))
   const layer=useSurface(useMemo(()=>async (signal:AbortSignal)=>{
-    if (!row || pending) return null
+    if (!row || row===15 || pending) return null
     if (row===11) return rasterSurface(frame,hazard,signal)
-    return vectorSurface(frame,row,lang,prefecture,city,forest,regional)
-  },[frame,row,lang,prefecture,city,forest,regional,hazard,revision,pending]))
+    return vectorSurface(frame,row,lang,prefecture,city,forest,regional,site.polygon,signal)
+  },[frame,row,lang,prefecture,city,forest,regional,hazard,revision,pending,site.polygon]))
   const loading=pending || !base || !layer
   const photo=background==='seamlessphoto'
   const backgroundName=photo?t('航空写真','Aerial photo'):t('淡色地図','Light map')
@@ -70,12 +75,12 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
   const hazardMetric=metrics.find(m=>m.id===hazard)
   const hazardTitle=hazardNames[hazard][lang]
   const title=sheetLayers[row as keyof typeof sheetLayers][lang]+(row===11?' · '+hazardTitle:'')
-  const missing=row!==0 && (!overlay || overlay.missing>0)
+  const missing=hasOverlay && (!overlay || overlay.missing>0)
   const noMap=(row===4 || row===3) && prefecture==='33'
   const source=row===4 ? [forestCredit[lang],forestSource]
     : row===3 ? [t('国土数値情報 農業地域（国土交通省・2015年度版）を加工 · CC BY 4.0','Adapted from MLIT agricultural regions, FY2015 · CC BY 4.0'),landSources[0]]
     : row===1 ? [regional ? t('国土数値情報 用途地域（国土交通省・2019年度）を加工','Adapted from MLIT use zones, FY2019') : t('国土数値情報 都市計画決定情報（国土交通省・2024年度）を加工','Adapted from MLIT city planning decisions, FY2024'),regional?ZONING_CATALOG:planningSource]
-    : row===11 ? [t('重ねるハザードマップ（国土交通省・都道府県等）','Hazard Map Portal (MLIT and prefectures)')+' · '+hazardTitle,portal] : null
+    : row===11 ? [t('ハザードマップポータルサイト（国土交通省・都道府県等）を加工','Hazard Map Portal (MLIT and prefectures)')+' · '+hazardTitle,portal] : null
   const legend=row===11 && ['flood','surge','tsunami'].includes(hazard) ? FLOOD_LEGEND.map(bin=>({
     color:'rgb('+bin.rgb.join(',')+')',label:(bin.upper===null?'≥20':bin.lower+'–'+bin.upper)+' m'
   })) : overlay?.legend
@@ -98,7 +103,7 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
       <div role="group" aria-label={t('根拠図の種類','Map type')}>
         {Object.entries(sheetLayers).map(([id,name])=><button key={id} aria-pressed={row===+id} onClick={()=>select(+id)}>{name[lang]}</button>)}
       </div>
-      <button className="button secondary" disabled={!ready || !!row && (!overlay || overlay.missing===overlay.count)} onClick={()=>window.print()}>{t('この図を印刷','Print this map')}</button>
+      <button className="button secondary" disabled={!ready || hasOverlay && (!overlay || overlay.missing===overlay.count)} onClick={()=>window.print()}>{t('この図を印刷','Print this map')}</button>
     </div>}
     <header><div>
       <h1>{row>0 && <small>№{row} </small>}{title}</h1>
@@ -112,7 +117,7 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
         <option value="seamlessphoto">{t('航空写真','Aerial photo')}</option><option value="pale">{t('淡色地図','Light map')}</option>
       </select>
       <button aria-pressed={wide} onClick={()=>setWide(!wide)}>{wide?t('対象地に戻る','Fit site'):t('周辺も見る','Wider view')}</button>
-      {row!==0 && <label>{t('重ねる濃さ','Opacity')}<input type="range" min="10" max="100" value={opacity} onChange={e=>setOpacity(+e.target.value)}/><output>{opacity}%</output></label>}
+      {hasOverlay && <label>{t('重ねる濃さ','Opacity')}<input type="range" min="10" max="100" value={opacity} onChange={e=>setOpacity(+e.target.value)}/><output>{opacity}%</output></label>}
     </div>
     <div className="evidence-body">
     <div className="evidence-frame" aria-busy={!!loading}>
@@ -127,18 +132,33 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
       <span><i className="evidence-outline"/>{t('対象地','Site boundary')}</span>
       {!loading && legend?.map(({color,label})=><span key={label}><i style={{background:color}}/>{label}</span>)}
     </div>
-    {!loading && (baseMissing || missing || overlay?.empty) && <div role="status" className="evidence-notice">
+    {!loading && (baseMissing || missing || overlay?.empty || overlay?.fields==='failed' || overlay?.regionMissing) && <div role="status" className="evidence-notice">
+      {overlay?.regionMissing && <p>{t('農業地域は未取得です。筆ポリゴンのみを表示します。','Only field polygons are shown. Agricultural regions unavailable.')}</p>}
       {baseMissing && <p>{backgroundName}{t('の斜線部分は未取得です。',' is unavailable in hatched areas.')} {photo && <button className="no-print" onClick={()=>setBackground('pale')}>{t('淡色地図に切替','Use light map')}</button>}</p>}
       {missing ? <p>{noMap?okayamaNote[lang]:overlay?.missing?t('重ね図の斜線部分は未取得です。','Hatching marks missing overlay tiles.'):t('この区域の重ね図は未取得です。対象地の位置だけを示します。','Overlay unavailable. Only the parcel is shown.')}</p>
         : overlay?.empty && <p>{t('表示範囲に着色された図形はありません。未収録の可能性もあります。','No mapped shapes in this view. Coverage may be incomplete.')}</p>}
-      {(baseMissing || missing && !noMap) && <button className="no-print" onClick={()=>{retry(n=>n+1);if(state.failed) state.retry()}}>{t('再試行','Retry')}</button>}
+      {(baseMissing || missing && !noMap || overlay?.fields==='failed' || overlay?.regionMissing) && <button className="no-print" onClick={()=>{retry(n=>n+1);if(state.failed) state.retry()}}>{t('再試行','Retry')}</button>}
     </div>}
     {item && !loading && <div className="evidence-finding">
       <strong>{row!==11 && item.status==='answered'?t('窓口回答','Office reply'):t('調査成果表','Survey results')} · №{row}</strong>
       <p>{detail}</p>
+      {water && <>
+        <p>{t('この図は照会用です。台帳は事業者ごとに閲覧手続きが異なるため、管路・口径は自動表示していません。','This location map is for inquiries. Access varies by provider. Mains and diameters are not shown.')}</p>
+        <p>{water.note}</p>
+        {water.links.map(([label,url])=><p key={url}><a href={url} target="_blank" rel="noreferrer">{label} ↗</a></p>)}
+        <button className="button secondary no-print" onClick={async()=>{
+          const location=[sitePlace(site,lang)||site.name[lang],coordinates(centroid(site.polygon).geometry.coordinates,lang)].join(' · ')
+          try {
+            await navigator.clipboard.writeText(location+'\n'+t('前面道路の水道本管の有無・位置・口径と、引き込み可否の確認方法をご教示ください。','How can we confirm the presence, location and diameter of the frontage water main and the feasibility of a connection?'))
+            setCopied(t('コピーしました','Copied'))
+          } catch {setCopied(t('コピーできません。上部の住所と座標をお使いください。','Copy failed. Use the address and coordinates above.'))}
+        }}>{t('所在地と照会文をコピー','Copy site and inquiry')}</button>
+        <p role="status" className="no-print">{copied}</p>
+      </>}
+      {overlay?.fields && <p>{fieldValue(overlay.fields,lang)} · <a href={fieldSource} target="_blank" rel="noreferrer">{fieldCredit[lang]}</a></p>}
       {row===11 && item.status==='answered' && <p>{t('窓口回答','Office reply')} · {item.value}</p>}
-      {row===4 && <p>{t('原図は約5万分の1です。境界付近は県・市町村に確認してください。','Approximate 1:50,000 map. Confirm boundaries with the forestry office.')} <a href={eadas} target="_blank" rel="noreferrer">EADAS ↗</a></p>}
-      {row===3 && <p>{t('原図は約5万分の1です。地番ごとの農振法区分は農地ナビと農業委員会で確認してください。','Approximate 1:50,000 map. Check each lot in eMAFF and with the agricultural committee.')} <a href="https://map.maff.go.jp/" target="_blank" rel="noreferrer">eMAFF農地ナビ ↗</a></p>}
+      {row===4 && <p>{t('EADASではGISデータを配布していないため、国交省の概略図（約5万分の1）を使用しています。境界付近は県・市町村に確認してください。','Approximate 1:50,000 map. Confirm boundaries with the forestry office.')} <a href={eadas} target="_blank" rel="noreferrer">EADAS ↗</a></p>}
+      {row===3 && <p>{t('農業地域は約5万分の1の概略図です。田畑の形状から農振法区分は判定できません。地番ごとの農振法区分は農地ナビと農業委員会で確認してください。農地ピンAPIには会員認証が必要です。','Approximate 1:50,000 map. Check each lot in eMAFF and with the agricultural committee.')} <a href="https://map.maff.go.jp/" target="_blank" rel="noreferrer">eMAFF農地ナビ ↗</a></p>}
       {row===1 && <p>{t('現在の指定と建蔽率・容積率は都市計画担当に確認してください。','Check current zoning, building coverage and floor area limits with the planning office.')}</p>}
       {row===11 && <p>{t('無着色でも安全とは限りません。市町村の最新のハザードマップも確認してください。','Uncoloured areas may still be at risk. Check the current municipal hazard map.')}</p>}
     </div>}

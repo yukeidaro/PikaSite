@@ -1,0 +1,56 @@
+.map-picker {flex:none;padding:9px 16px 12px;border-bottom:1px solid var(--line);background:#f6f9f8;color:#193d39;font-size:13px}
+.map-picker>div:first-child,.comparison-view header,.comparison-key>div,.comparison-caption {display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}
+.map-picker>div:first-child {justify-content:space-between;margin-bottom:6px;font-size:12px}
+.map-picker>div:first-child strong {font-size:14px}
+.map-picker>div:first-child span {color:#496761}
+.map-picker>div:first-child button,.comparison-view strong button {color:#006451;font-weight:700;background:none;padding:0;border:0;text-decoration:underline}
+.picker-buttons {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.picker-buttons button,.comparison-view header :is(button,select) {font:inherit;display:flex;justify-content:center;align-items:center;gap:5px;min-height:34px;border-radius:7px;background:white;color:#203c3a;font-weight:650;border:1px solid #baccce;padding:4px 2px;cursor:pointer}
+.picker-buttons [data-row="3"] {--key:#d98714}
+.picker-buttons [data-row="4"] {--key:#148563}
+.picker-buttons [data-row="11"] {--key:#b74d49}
+.picker-buttons [data-row="1"] {--key:#7464b4}
+.picker-buttons i,.comparison-view i {display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--key);flex:none}
+.picker-buttons [data-preview=true],.comparison-view header button:hover {border-color:#006659;background:#e0f2ed}
+.picker-buttons button[aria-pressed=true],.comparison-view header [aria-pressed=true] {background:#135e54;color:white;border-color:#135e54}
+.picker-buttons [aria-pressed=true] i {background:none;width:11px;height:6px;border-radius:0;border:solid white;border-width:0 0 2px 2px;transform:rotate(-45deg) translateY(-1px)}
+.comparison-host:empty {display:none}
+.map-stage:has(.comparison-view)>:not(.comparison-host) {visibility:hidden;pointer-events:none}
+.comparison-host {position:absolute;inset:0;z-index:15;background:white;overflow:auto}
+.comparison-view {height:100%;display:flex;flex-direction:column;color:#203c3a;font-size:13px;line-height:1.5}
+.comparison-view header,.comparison-caption {padding:8px 12px;border-block:1px solid var(--line);gap:6px}
+.comparison-view header :is(button,select) {padding-inline:9px;font-size:13px;max-width:100%}
+.comparison-view header button:last-child,.comparison-caption>a {margin-left:auto}
+.comparison-view>.picker-buttons {display:none}
+.comparison-canvas {display:grid;place-items:center;flex:1;min-height:175px;container-type:size;background:#e3ebe9}
+.comparison-stack {position:relative;aspect-ratio:1000 / 550;width:min(100cqw,181.818cqh);background:white;overflow:hidden;isolation:isolate}
+.comparison-stack>div,.comparison-stack canvas {position:absolute;inset:0;width:100%;height:100%}
+.comparison-stack>canvas {z-index:6}
+.comparison-stack>b,.comparison-stack>span {position:absolute;z-index:7;padding:2px 6px;background:#ffffffe6;font-size:12px}
+.comparison-stack>b {right:10px;top:10px}
+.comparison-stack>span {left:10px;bottom:10px;border:solid #203c3a;border-width:0 2px 2px;padding-inline:0;text-align:center;white-space:nowrap}
+.comparison-caption {padding:5px 12px;gap:10px}
+.comparison-caption i {border:2px solid #e11d48}
+.comparison-view i {margin-right:5px}
+.comparison-view a {color:#056459;text-decoration:underline;text-underline-offset:2px}
+.comparison-view strong {color:#903d0a}
+.comparison-list {overflow:auto;flex:0 0 clamp(155px,30%,234px);min-height:98px;scrollbar-width:thin}
+.comparison-key {padding:8px 14px;border-bottom:1px solid var(--line)}
+.comparison-key p {color:#3b5552;margin:4px 0 0;line-height:1.55;font-size:13px;overflow-wrap:anywhere}
+.comparison-key label {display:inline-flex;align-items:center;font-size:12px;gap:4px;min-width:114px}
+.comparison-key input[type=range] {width:78px;accent-color:#136c5c;cursor:pointer;padding:0}
+.comparison-key span {font-size:12px}
+@media(max-width:1023px) {
+  .comparison-view>.picker-buttons {display:grid;padding:5px 7px}
+  .comparison-view header {padding:6px}
+  .comparison-view header :is(button,select) {font-size:12px;padding-inline:5px}
+  .map-picker {padding:8px}
+  .comparison-canvas {min-height:165px}
+  .comparison-list {flex-basis:180px;min-height:140px}
+  .map-picker .mouse-hint {display:none}
+  .comparison-view {min-height:510px}
+}
+@media(max-width:420px) {
+  .picker-buttons button {font-size:12px;gap:3px}
+  .comparison-caption {font-size:11px;padding:4px;gap:4px}
+}

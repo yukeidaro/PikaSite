@@ -44,7 +44,7 @@ function overviewPoints(evaluation?: Evaluation | null) {
 export type DrawMode = 'none' | 'polygon' | 'rectangle' | 'edit' | 'block'
 export type Layers = { registry:boolean; landUseZones:boolean;planningZones:boolean;fillZones:boolean; lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
 export type MapHandle = { capture: () => Promise<string | null>; center: () => Position; zoom: () => number; focus: (site?: Site) => void; retryTiles: () => void; resetJapan: () => void }
-type Props = { registryResults:import('../engine/lotSearch').RegistryLot[];selectedLots:string[];onRegistryClick:(p:Record<string,string>,center:Position)=>void; displayTools:React.ReactNode;layoutTools:React.ReactNode;jump:(section:Section)=>void;onBrief:()=>void;
+type Props = { compareHost?:React.Ref<HTMLDivElement>; registryResults:import('../engine/lotSearch').RegistryLot[];selectedLots:string[];onRegistryClick:(p:Record<string,string>,center:Position)=>void; displayTools:React.ReactNode;layoutTools:React.ReactNode;jump:(section:Section)=>void;onBrief:()=>void;
   fillPrefecture?:string;fillRetry:number
   lotsInView:boolean; onLotCoverage:(visible:boolean)=>void
   items: import('../engine/inquiries').Inquiry[]
@@ -994,6 +994,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       <button onClick={() => props.onOffice()}>{text('窓口の進捗','Office progress')[props.lang]}</button>
     </div>}
     </div>
+    <div className="comparison-host" ref={props.compareHost}/>
     <div className="map-viewport">
     <div ref={container} className={`map-canvas ${overview ? 'overview' : ''} ${tilted ? '' : 'flat'}`} data-testid="map" />
     {ready && mapRef.current && brief && props.site && <BriefMap map={mapRef.current} site={props.site} items={props.evaluation ? briefCallouts(props.evaluation,props.lang,props.flood) : []} jump={props.jump}/>}

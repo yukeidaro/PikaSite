@@ -156,6 +156,7 @@ export default function App() {
   const [searchInput, setSearchInput] = useState('')
   const frontageRequest = useRef<AbortController | null>(null)
   const [roadLoading,setRoadLoading] = useState(false)
+  const [compareHost,setCompareHost] = useState<HTMLDivElement|null>(null)
   const [sheetView,setSheetView] = useState<import('./components/SurveyDeliverable').SurveyTab>('results')
   // The screen a signed-in person is looking at: a dialog if one is open, else the AI home, the map or a site.
   const screen = modal === 'survey' ? 'survey:' + sheetView : modal ?? (agent ? 'agent' : view === 'site' ? 'site' : 'map')
@@ -679,7 +680,7 @@ export default function App() {
   }
   const evaluationFailed = !!(result?.powerFailed || evaluationError || evidence?.power.gsiFailed || evidence?.zoning.reason
     || evidence && Object.values(evidence.hazards).some(h=>h.state === 'error') || roadExtras?.parcel === parcel && roadExtras?.failed)
-  const forest = useSurveyForest(!ocean && (modal==='survey' || modal==='report') ? parcel : undefined,pp,fillRetry)
+  const forest = useSurveyForest(!ocean && (modal==='survey' || modal==='report' || !!result && !agent) ? parcel : undefined,pp,fillRetry)
   const surveyState = {
     forest, prefecture:pp, allLoading:loading, roadLoading, offline:!external,
     pending:[...(forest?.state==='loading'?['forest']:[]),...(!ocean && result && landUse.state==="loading"?["landUse"]:[]),...(!ocean && planning.state==="loading"?["planning"]:[]),...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
@@ -746,7 +747,7 @@ export default function App() {
       setLang(next)
       try { writeLanguage(next) } catch { setNotice('languageSaveFailed') }
     }}><Icon name="globe" size={15} /><span className={lang === 'ja' ? 'active' : ''}>JA</span><span className="language-separator">/</span><span className={lang === 'en' ? 'active' : ''}>EN</span></button>{!agent && <Feedback lang={lang} />}</div></header>
-    <div className={`workspace-grid ${site ? 'has-site' : 'map-first'}`} inert={agent || undefined} style={agent ? { display: 'none' } : undefined}>
+    <div className={`workspace-grid ${site ? 'has-site' : 'map-first'}`} aria-hidden={modal==='survey'||modal==='report'||undefined} inert={agent || modal==='survey'||modal==='report'|| undefined} style={agent ? { display: 'none' } : undefined}>
       {drawerOpen && <Modal title={tr(leftTab === 'sites' ? 'sites' : 'layers', lang)} lang={lang} onClose={() => setDrawerOpen(false)} className="site-drawer">
       <aside className="sidebar">
         <div className="tabs sidebar-tabs"><button className={leftTab === 'sites' ? 'active' : ''} onClick={() => setLeftTab('sites')}><Icon name="pin" size={15} />{tr('sites', lang)}</button><button className={leftTab === 'layers' ? 'active' : ''} onClick={() => setLeftTab('layers')}><Icon name="layers" size={15} />{tr('layers', lang)}</button></div>
@@ -816,7 +817,7 @@ export default function App() {
         }}/></Suspense></SectionBoundary>}
         </div>
         <SectionBoundary lang={lang}><Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
-        {!agent && <MapView items={inquiryItems} onPlant={setAssumptions} change={changeFacility} onOffice={id=>{setProgressTopic(id);setModal('progress')}} onCloseUp={()=>setModal('facility')} registryResults={lotResults} selectedLots={selectedLots} onRegistryClick={(props,center)=>{
+        {!agent && <MapView compareHost={setCompareHost} items={inquiryItems} onPlant={setAssumptions} change={changeFacility} onOffice={id=>{setProgressTopic(id);setModal('progress')}} onCloseUp={()=>setModal('facility')} registryResults={lotResults} selectedLots={selectedLots} onRegistryClick={(props,center)=>{
           void import('./engine/lotSearch').then(({lotKey})=>{
             const key=lotKey(props)
             if(lotResults.some(f=>lotKey(f.properties)===key)){setSelectedLots(keys=>keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]);return}
@@ -867,7 +868,7 @@ export default function App() {
         {capturing && <div className="capture-status" role="status">{tr('snapshotLoading', lang)}</div>}
         </div>
       </div>
-{site && <EvaluationPanel onCheckMap={() => {
+{site && <EvaluationPanel comparison={mode==='none' && !agent && !editingLayout && compareHost ? {host:compareHost,state:surveyState} : undefined} onCheckMap={() => {
           setLayers(previous => ({ ...previous, lots: true }))
           map.current?.focus(site)
           document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()

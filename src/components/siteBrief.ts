@@ -16,7 +16,7 @@ export function facts(r: Evaluation | null, lang: Lang, targetMw?: number) {
   const plan = r?.planning
   return [
     { section:'power', title:t('電力','Power'), value:station ? station.km.toFixed(2)+' km' : unknown, note:[t('最寄り変電所','Nearest substation'),station?.voltage ? station.voltage/1000+' kV' : t('電圧不明','Voltage unknown')].join(' · '), status:station ? 'estimate' : 'unknown' },
-    { section:'hazards', title:t('災害','Hazards'), value:worst?.label[lang] ?? (clear ? t('該当なし','None mapped') : unknown), note:worst?.surveyValue?.[lang].split(' · ')[0] ?? t('公表された想定区域','Published hazard areas'), tooltip:(worst ?? hazards.find(m => m.partial || m.verdict === 'unknown') ?? hazards[0])?.detail[lang], status:worst || clear ? 'estimate' : 'unknown' },
+    { section:'hazards', hazardId:worst?.id, title:t('災害','Hazards'), value:worst?.label[lang] ?? (clear ? t('該当なし','None mapped') : unknown), note:worst?.surveyValue?.[lang].split(' · ')[0] ?? t('公表された想定区域','Published hazard areas'), tooltip:(worst ?? hazards.find(m => m.partial || m.verdict === 'unknown') ?? hazards[0])?.detail[lang], status:worst || clear ? 'estimate' : 'unknown' },
     { section:'regulation', title:t('法規制','Regulation'), value:zone || t('公開データなし','No public data'), note:plan?.state === 'ready' ? planningValue(plan,'classification',lang).split(' / ')[0] : t('都市計画区域は不明','Planning area unknown'), status:zone || plan?.state === 'ready' ? 'office' : 'unknown' },
     { section:'fit', title:t('規模','Size'), value:r ? (r.areaM2/10000).toFixed(2)+' ha' : unknown, note:t('配置案での容量','Layout capacity')+' · '+(r ? r.fit.itMw.toFixed(1)+' MW'+(targetMw ? t(`（目標${targetMw} MW）`,` (target ${targetMw} MW)`) : '') : unknown), status:r ? 'estimate' : 'unknown' },
   ] as const

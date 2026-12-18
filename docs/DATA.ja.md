@@ -34,7 +34,15 @@ uv run --with shapely --with pyogrio --with numpy scripts/prepare-forest.py /tmp
 
 徳島県板野郡板野町の登記所備付地図は、法務省のデータを[AIGIDがGeoJSONへ変換した2026年版](https://www.geospatial.jp/ckan/dataset/aigid-moj-36404)から公共座標の筆を抽出・加工しています（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。再生成は `scripts/moj/registry.py` を参照してください。住所の検索起点は大字・字ごとに生成し、筆の形状には元の座標を使います。
 
-外部データをオフにして「徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2」を検索すると、4筆を選んで調査票を開けます。この例の周辺には地理院タイルの淡色地図と航空写真を同梱しています。同梱範囲外では、外部データの設定と配信状況により地図が欠けることがあります。
+外部データをオフにして「徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2」を検索すると、4筆を選んで調査票を開けます。この例の周辺には地理院タイルの淡色地図と航空写真を同梱しています。同じ周辺の[ハザードマップポータルサイト](https://disaportal.gsi.go.jp/hazardmap/copyright/opendata.html)の6種の配信結果（ズーム16）も記録し、重ね合わせ用に加工しています。斜線は未取得、無着色は表示範囲に着色なしを示します。無着色だけで安全とは判断できません。
+
+### 田畑と指定区域の比較
+
+農林水産省統計部の[筆ポリゴンデータ（2026年版）](https://www.maff.go.jp/j/tokei/census/shuraku_data/2025/mb/index.html)を2026年12月19日に利用し、印西・白井・板野・高知・釧路・石狩周辺の6範囲を抽出・加工しました。対象範囲は `public/data/fields/index.json` で確認できます。市町村全域の収録は保証しません。01・12・36・39の道県ごとに全分割データを連結・展開し、pyogrioとshapely 2を導入した環境で `python scripts/field-map.py 展開先` を実行すると再生成できます。
+
+田・畑の概算は、表示範囲が収録範囲に収まる場合に限り、各筆ポリゴンと敷地との交差面積を耕地別に合計します。農業地域・農用地区域は別資料の国土数値情報（A12）です。登記上の地目・現行の農振法区分・転用の可否は確定できません。[eMAFF農地ナビ](https://map.maff.go.jp/)と農業委員会で地番ごとに照合してください。[WAGRI農地ピンAPI](https://wagri.naro.go.jp/wagri_api/agriculturalland2-searchbylongitudelatitude/)には[会員認証](https://wagri.naro.go.jp/wagri_api/token/)が必要です。公開サイトには認証情報を置きません。[EADASのFAQ](https://eadas.env.go.jp/eiadb/ebidbs/Service/QA)ではGISデータは配布対象外とされており、森林の自動照合には上記A13を使います。
+
+水道台帳の照会用位置図は、市町村に応じて公式の閲覧先・窓口を案内します。たとえば[印西市](https://www.city.inzai.lg.jp/0000000913.html)は事業者が3つあり、[千葉県営の閲覧先](https://www.pref.chiba.lg.jp/suidou/kyuusui/etsuran.html)は県営区域に限られます。[釧路市](https://www.city.kushiro.lg.jp/kurashi/shinseisho/1007230/1007231/1007235.html)では閲覧申込が必要です。本管・口径・引込可否は事業者からの回答を記録するまで未確認です。
 
 ## デモ地域の追加
 

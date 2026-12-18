@@ -58,8 +58,8 @@ if (observed) {
   if (!Array.isArray(observed.tiles)) throw new Error('Observed coverage must contain a tiles array')
   for (const key of observed.tiles) {
     const [layer, z, x, y] = key.split('/')
-    const config = tileLayers.basemaps[layer]
-    if (!config || ![z, x, y].every(n => /^\d+$/.test(n)) || Number(z) > 19 || Number(x) >= 2 ** Number(z) || Number(y) >= 2 ** Number(z)) throw new Error(`Invalid observed tile: ${key}`)
+    const config = tileLayers.basemaps[layer] ?? layers[layer]
+    if (!config || ![z, x, y].every(n => /^\d+$/.test(n)) || Number(z) > (config.z ?? 19) || Number(x) >= 2 ** Number(z) || Number(y) >= 2 ** Number(z)) throw new Error(`Invalid observed tile: ${key}`)
     jobs.set(key, { layer, ...config, z: Number(z), x: Number(x), y: Number(y) })
   }
 }
@@ -89,6 +89,7 @@ async function worker() {
         const path = `tiles/${key}.${extension}`
         await mkdir(`public/data/tiles/${job.layer}/${job.z}/${job.x}`, { recursive: true })
         const bytes = Buffer.from(await response.arrayBuffer())
+        if (layers[job.layer] && bytes.readUInt32BE(0) !== 0x89504e47) throw Error('Invalid PNG for ' + key)
         await writeFile(`public/data/${path}`, bytes)
         record.path = path
         record.bytes = bytes.length

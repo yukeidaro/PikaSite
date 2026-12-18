@@ -34,6 +34,10 @@ uv run --with shapely --with pyogrio --with numpy scripts/prepare-forest.py /tmp
 
 Itano in Tokushima uses the public-coordinate parcels extracted from [AIGID's 2026 GeoJSON conversion of Ministry of Justice registry maps](https://www.geospatial.jp/ckan/dataset/aigid-moj-36404) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See `scripts/moj/registry.py` for the build. Locality coordinates provide search origins only. Boundaries use the registry geometry.
 
+The same Itano window includes six hazard layer responses at z16 from the [Hazard Map Portal](https://disaportal.gsi.go.jp/hazardmap/copyright/opendata.html), adapted for comparison. Hatching indicates missing tiles. An uncoloured area may lack coverage.
+
+The [MAFF 2026 field polygons](https://www.maff.go.jp/j/tokei/census/shuraku_data/2025/mb/index.html) were accessed on 2026-12-19 and processed for six windows around Inzai, Shiroi, Itano, Kochi, Kushiro and Ishikari. See `public/data/fields/index.json` for coverage. Join and unzip all parts for prefectures 01, 12, 36 and 39, then run `python scripts/field-map.py INPUT_FOLDER` with pyogrio and Shapely 2. Reported areas sum intersections of field polygons with the site for fully covered views only. MAFF field type and MLIT A12 regional designations need separate verification against lot records. See [Japanese source notes](DATA.ja.md) for WAGRI, EADAS and local water authority access.
+
 With external services disabled, search for `徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2`, select the four parcels and open the survey. GSI light map and photo tiles are bundled for the immediate vicinity of this example. Coverage elsewhere depends on the data settings and source availability.
 
 ## Adding a demo region
