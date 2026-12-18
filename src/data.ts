@@ -451,6 +451,37 @@ export async function reverseAddress(position: Position, signal: AbortSignal) {
 
 export const bundledDataUrl = dataUrl
 
+/** Registry parcels bundled for lot-number search (scripts/moj/registry.py), in the shape of the registry tiles. */
+export const REGISTRY_SOURCE_PROPERTY = '出典'
+type RegistryManifest = { cells: { file: string; code: string; bbox: number[] }[]; municipalities: Record<string, { name: string; year: string; url: string; source: string }> }
+type RegistryCell = { code: string; city: string; lots: [string, string, string, string, string, string, string, string, Position[][]][] }
+type BundledLot = Feature<Polygon, Record<string, string>>
+let registryManifest: Promise<RegistryManifest> | undefined
+const registryCells = new Map<string, Promise<BundledLot[]>>()
+export async function loadRegistryLots(bounds: number[], signal?: AbortSignal): Promise<BundledLot[] | null> {
+  registryManifest ??= json<RegistryManifest>(dataUrl('registry/manifest.json'), signal).catch(error => { registryManifest = undefined; throw error })
+  const { cells, municipalities } = await registryManifest
+  const selected = cells.filter(cell => boundsOverlap(bounds, cell.bbox))
+  if (!selected.length) return null
+  const parts = await Promise.all(selected.map(({ file, code }) => {
+    let request = registryCells.get(file)
+    if (!request) {
+      const source = municipalities[code]
+      request = json<RegistryCell>(dataUrl(file), signal).then(cell => cell.lots.map(([oazaCode, oaza, chomeCode, azaCode, aza, spare, lot, accuracy, rings]) => ({
+        type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: rings },
+        properties: {
+          市区町村コード: cell.code, 市区町村名: cell.city, 大字コード: oazaCode, 大字名: oaza, 丁目コード: chomeCode,
+          小字コード: azaCode, 小字名: aza, 予備コード: spare, 地番: lot, 精度区分: accuracy,
+          [REGISTRY_SOURCE_PROPERTY]: source ? `${source.source}|${source.url}` : '',
+        },
+      }))).catch(error => { registryCells.delete(file); throw error })
+      registryCells.set(file, request)
+    }
+    return request
+  }))
+  return parts.flat()
+}
+
 type LotManifest = { cells: { file: string; bbox: number[] }[] }
 let lotManifest: Promise<LotManifest> | undefined
 const lotCells = new Map<string, Promise<Lot[]>>()

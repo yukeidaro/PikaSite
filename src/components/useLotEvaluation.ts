@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { bbox, lineString } from '@turf/turf'
 import type { Feature, Polygon, LineString } from 'geojson'
-import { loadLotCells } from '../data'
+import { loadLotCells, REGISTRY_SOURCE_PROPERTY } from '../data'
 import { isInzai } from '../engine/inquiryState'
 import { countLots, lotText, noLots, lotCredit, lotSourceUrl } from '../engine/lots'
 import type { Evaluation, Site } from '../types'
@@ -25,7 +25,7 @@ export function useLotEvaluation(site: Site | null, base: Evaluation | null) {
     const routes = base.candidates ?? []
     void Promise.all([site.registryParts?.length ? {state:'counted' as const,lots:site.registryParts.length,coveredShare:1,names:site.registryParts.map(f=>f.properties.地番)} : measure(site.polygon), ...routes.map(r => r.road ? measure(lineString(r.road)) : noLots)]).then(([siteLots, ...routeLots]) => {
       if (!active) return
-      const source = site.registryParts ? {source:site.boundaryBasis ?? {ja:"登記所備付地図",en:"Registry map"},sourceUrl:'https://habs.rad.naro.go.jp',retrievedAt:site.registryRetrievedAt || base.evaluatedAt} : siteLots.state === 'no-data' ? {} : {
+      const source = site.registryParts ? {source:site.boundaryBasis ?? {ja:"登記所備付地図",en:"Registry map"},sourceUrl:site.registryParts[0]?.properties[REGISTRY_SOURCE_PROPERTY]?.split('|')[1] || 'https://habs.rad.naro.go.jp',retrievedAt:site.registryRetrievedAt || base.evaluatedAt} : siteLots.state === 'no-data' ? {} : {
         source: lotCredit, sourceUrl: lotSourceUrl, retrievedAt: '2026-12-06',
       }
       const categories = base.categories.map(category => {
