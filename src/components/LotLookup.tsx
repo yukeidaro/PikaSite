@@ -7,6 +7,7 @@ import { lotKey,normalizeLot,uncheckedAza,parseLotQuery,type RegistryLot } from 
 import { layoutLots,MAX_GAP_METRES,type LotLayout } from '../engine/lotGroups'
 import { geocoderLocality } from '../engine/addressLots'
 import { searchTiles } from '../engine/lotTiles'
+import { REGISTRY_SOURCE_PROPERTY } from '../data'
 
 export type LotSeed={addressText:string;lotText:string;center?:Position;municipalityCode?:string;start?:boolean}
 export function MissingLotMessages({missing,suggestions,lang}:{missing:string[];suggestions:RegistryLot[];lang:Lang}) {
@@ -85,7 +86,10 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
     const info=parts.map(({properties:p})=>p.地番+' '+(p.精度区分||'—')+' / 1:'+(p.縮尺分母||'—')).join(', ')
     const name=parts[0].properties.大字名 || address
     const lots=parts.length===selected.length?numbers:parts.map(f=>f.properties.地番).join(',')
-    onApply(shape,{name:text(name,name),addressText:address,lotText:lots,registryParts:parts,registryRetrievedAt:new Date().toISOString(),boundaryBasis:text('登記所備付地図データ（法務省・amx-project）。地番・精度区分／縮尺 '+info+'。'+(extra?.ja??'')+'測量した境界ではありません。筆界は現地と一致しないことがあります。','Registry map (MOJ / amx-project). Lot, accuracy / scale '+info+'. '+(extra?.en??'')+'Map boundaries may differ on the ground. This is not a survey.')})
+    // Lots from the bundled registry cells name their own source (data.ts); the rest come from the amx-project tiles.
+    const bundled=parts.every(f=>f.properties[REGISTRY_SOURCE_PROPERTY])
+    const [ja,en]=bundled?[parts[0].properties[REGISTRY_SOURCE_PROPERTY].split('|')[0],'Registry map (MOJ, AIGID GeoJSON conversion)']:['登記所備付地図データ（法務省・amx-project）','Registry map (MOJ / amx-project)']
+    onApply(shape,{name:text(name,name),addressText:address,lotText:lots,registryParts:parts,registryRetrievedAt:new Date().toISOString(),boundaryBasis:text(ja+'。地番・精度区分／縮尺 '+info+'。'+(extra?.ja??'')+'測量した境界ではありません。筆界は現地と一致しないことがあります。',en+'. Lot, accuracy / scale '+info+'. '+(extra?.en??'')+'Map boundaries may differ on the ground. This is not a survey.')})
   }
   function apply() {
     const parts=[...result!.matches,...result!.suggestions].filter(f=>selected.includes(lotKey(f.properties)))

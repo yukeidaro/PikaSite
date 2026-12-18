@@ -118,7 +118,7 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
         server.middlewares.use(async (request, response, next) => {
           for (const [header, value] of Object.entries(securityHeaders)) response.setHeader(header, value)
           const path = request.url?.split('?')[0]
-          if (!path || !/^\/data\/(?:(?:roads|features|lots|fill|landuse)\/)?[a-z0-9-]+\.(geo)?json$/.test(path)) return next()
+          if (!path || !/^\/data\/(?:(?:roads|features|lots|registry|fill|landuse)\/)?[a-z0-9-]+\.(geo)?json$/.test(path)) return next()
           response.setHeader('Vary', 'Accept-Encoding')
           if (!request.headers['accept-encoding']?.includes('gzip')) return next()
           try {

@@ -1,0 +1,46 @@
+"""Bundle registry-map parcels for lot-number search. Run from the repo root:
+
+    python3 -I scripts/moj/registry.py <aigid-geojson> <source-url> <year>
+
+Input: the AIGID conversion of the Ministry of Justice registry map XML for one municipality
+(public coordinates only), e.g. 36404_板野郡板野町_公共座標4系_筆R_2026.geojson from
+https://www.geospatial.jp/ckan/dataset/aigid-moj-36404 (CC BY 4.0, source data: 法務省 登記所備付地図データ).
+Output: public/data/registry/<code>-<x>-<y>.json cells of about 2 km, and public/data/registry/manifest.json.
+Each lot is [大字コード, 大字名, 丁目コード, 小字コード, 小字名, 予備コード, 地番, 精度区分, rings].
+"""
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+source, url, year = sys.argv[1], sys.argv[2], sys.argv[3]
+out = Path('public/data/registry')
+out.mkdir(parents=True, exist_ok=True)
+features = json.loads(Path(source).read_text())['features']
+first = features[0]['properties']
+code, city = first['市区町村C'], first['市区町村名']
+cells = defaultdict(list)
+for feature in features:
+    p = feature['properties']
+    assert p['市区町村C'] == code and feature['geometry']['type'] == 'Polygon'
+    rings = [[[round(x, 6), round(y, 6)] for x, y in ring] for ring in feature['geometry']['coordinates']]
+    lon, lat = rings[0][0]
+    cells[(math.floor(lon * 50), math.floor(lat * 50))].append(
+        [p['大字コード'], p.get('大字名') or '', p['丁目コード'], p['小字コード'], p.get('小字名') or '', p['予備コード'], p['地番'], p.get('精度区分') or '', rings])
+
+manifest_path = out / 'manifest.json'
+manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {'cells': [], 'municipalities': {}}
+manifest['cells'] = [cell for cell in manifest['cells'] if cell['code'] != code]
+for (x, y), lots in sorted(cells.items()):
+    name = f'{code}-{x}-{y}.json'
+    (out / name).write_text(json.dumps({'code': code, 'city': city, 'lots': lots}, ensure_ascii=False, separators=(',', ':')))
+    # Actual geometry bounds include lots reaching into neighbouring cells.
+    xs, ys = zip(*(point for lot in lots for ring in lot[-1] for point in ring))
+    manifest['cells'].append({'file': 'registry/' + name, 'code': code, 'bbox': [min(xs), min(ys), max(xs), max(ys)], 'count': len(lots)})
+manifest['municipalities'][code] = {
+    'name': city, 'lots': len(features), 'year': year, 'url': url,
+    'source': f'登記所備付地図データ（法務省）{year}年版 · AIGIDによるGeoJSON変換（公共座標の筆のみ）を加工して作成',
+}
+manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
+print(code, city, len(features), 'lots in', len(cells), 'cells')

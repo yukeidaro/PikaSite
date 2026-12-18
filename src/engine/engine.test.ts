@@ -405,7 +405,8 @@ describe('evidence-led evaluation', () => {
     expect(evaluate(site, DEFAULTS, base).knockouts).toHaveLength(0)
   })
   it('never promotes a no-interior or service-unplaceable parcel regardless of its screening score', () => {
-    for (const parcel of [rectangle([140.138, 35.801], 15, 400), rectangle([140.138, 35.801], 71, 71)]) {
+    // 36 × 150 m (0.54 ha): a 16 m strip inside the 10 m setback, too narrow for a hall, its road and N+1 yards.
+    for (const parcel of [rectangle([140.138, 35.801], 15, 400), rectangle([140.138, 35.801], 36, 150)]) {
       const result = evaluate(parcel, DEFAULTS, evidence())
       expect(result.fit.itMw).toBe(0)
       expect(result.verdict).toBe('caution')
@@ -704,7 +705,13 @@ describe('contained, disjoint test-fit', () => {
     expect(compact.features.features.filter(f => f.properties.role === 'hall')).toHaveLength(1)
     expect(compact.features.features.every(feature => booleanWithin(feature, feature.properties.id === 'provisional-access' ? parcel : buffer(parcel, -DEFAULTS.setbackM, { units: 'meters', steps: 4 })!))).toBe(true)
     checkRoadAccess(compact)
-    const rejected = createTestFit(rectangle([140.133, 35.811], 180, 140), { ...DEFAULTS, floors: 6 }, 60, 60)
+    // FAR 60 % now leaves room for a shrunken six-storey hall: its floors must stay inside the budget.
+    const parcelFar = rectangle([140.133, 35.811], 180, 140)
+    const limited = createTestFit(parcelFar, { ...DEFAULTS, floors: 6 }, 60, 60)
+    const floors = limited.features.features.reduce((sum, f) => sum + area(f) * (f.properties.role === 'hall' ? 6 : f.properties.role === 'admin' ? 1 : 0), 0)
+    expect(floors).toBeLessThanOrEqual(area(parcelFar) * .6 + .5)
+    // A 5 % FAR cannot hold even one minimum six-storey hall, so nothing is drawn.
+    const rejected = createTestFit(parcelFar, { ...DEFAULTS, floors: 6 }, 60, 5)
     expect(rejected.itMw).toBe(0)
     expect(rejected.features.features).toHaveLength(0)
     expect(rejected.reason?.en).toContain('concept-search limit')

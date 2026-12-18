@@ -1,6 +1,7 @@
-import { bbox } from '@turf/turf'
+import { bbox, distance } from '@turf/turf'
 import type { Position } from 'geojson'
 import { confidence, omittedAza, lotKey, matchLots, normalizeLot, type RegistryLot, type parseLotQuery } from './lotSearch'
+import { loadRegistryLots } from '../data'
 
 export const LOT_URL = import.meta.env.VITE_LOT_TILES_URL || 'https://habs.rad.naro.go.jp/spatial_data/amx/a.pmtiles'
 
@@ -42,8 +43,36 @@ function touchedTiles(lot:RegistryLot,z:number) {
   return keys
 }
 
-export async function searchTiles(center:Position,radius:number,query:ReturnType<typeof parseLotQuery>,cancel:AbortSignal,progress:(done:number,total:number)=>void) {
+/** Bounds of a circle in degrees, for picking bundled registry cells. */
+export function circleBounds([lon,lat]:Position,radius:number) {
+  const dy = radius/110540, dx = radius/(111320*Math.cos(lat*Math.PI/180))
+  return [lon-dx,lat-dy,lon+dx,lat+dy]
+}
+
+/**
+ * Find lots by number near a point. Registry parcels bundled with the app (whole lots, scripts/moj/registry.py)
+ * are read first; the national registry tiles are read only for numbers the bundle does not settle.
+ */
+export async function searchTiles(center:Position,radius:number,query:ReturnType<typeof parseLotQuery>,cancel:AbortSignal,progress:(done:number,total:number)=>void,
+  bundledLots:(bounds:number[],signal:AbortSignal)=>Promise<RegistryLot[]|null> = loadRegistryLots) {
   const signal = AbortSignal.any([cancel,AbortSignal.timeout(45000)])
+  const parcels = new Map<string, RegistryLot[]>()
+  const pending = new Set(query.lots)
+  if (cancel.aborted) return {ok:false as const,error:'cancelled' as const}
+  try {
+    const bundled = (await bundledLots(circleBounds(center,radius),signal).catch(()=>null)) ?? []
+    // The same radius as the tile search, so lots far across the municipality are not offered as suggestions.
+    const near = (lot:RegistryLot) => { const [west,south,east,north] = bbox(lot); return distance(center,[(west+east)/2,(south+north)/2],{units:'meters'})<=radius }
+    for (const lot of bundled) if (pending.has(normalizeLot(lot.properties.地番)) && near(lot)) parcels.set(lotKey(lot.properties),[lot])
+    const exact = [...parcels.values()].map(group=>group[0]).filter(f=>confidence(f.properties,query)==='exact')
+    for (const number of [...pending]) {
+      const candidates = exact.filter(f=>normalizeLot(f.properties.地番)===number)
+      // A number typed without its 字 can sit in several 字: the bundle holds the whole municipality, so all of them are here.
+      if (candidates.length) pending.delete(number)
+    }
+  } catch { /* fall back to the registry tiles */ }
+  const found = (badTiles:number) => ({ok:true as const,badTiles,...matchLots([...parcels.values()].flat(),query)})
+  if (!pending.size) return found(0)
   try {
     const {PMTiles,FetchSource} = await import('pmtiles')
     const source = new FetchSource(LOT_URL)
@@ -52,8 +81,6 @@ export async function searchTiles(center:Position,radius:number,query:ReturnType
       getKey:()=>source.getKey(),
       getBytes:(offset,length,_signal,etag)=>source.getBytes(offset,length,signal,etag)
     })
-    const parcels = new Map<string, RegistryLot[]>()
-    const pending = new Set(query.lots)
     let readTiles = 0
     let done = 0, badTiles = 0
     for(const z of [16,15,14]) {
@@ -116,9 +143,10 @@ export async function searchTiles(center:Position,radius:number,query:ReturnType
       if (!pending.size) break
     }
     signal.throwIfAborted()
-    if(!readTiles || badTiles*2>done) return {ok:false as const,error:'network' as const,badTiles}
-    return {ok:true as const,badTiles,...matchLots([...parcels.values()].flat(),query)}
+    if((!readTiles || badTiles*2>done) && !parcels.size) return {ok:false as const,error:'network' as const,badTiles}
+    return found(badTiles)
   } catch {
+    if (!cancel.aborted && parcels.size) return found(0)
     return {ok:false as const,error:cancel.aborted?'cancelled' as const:signal.aborted?'timeout' as const:'network' as const}
   }
 }
