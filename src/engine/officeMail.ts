@@ -1,3 +1,5 @@
+import { waterQuestion } from './mapCheck'
+import { surveyOffices } from './phoneInquiry'
 import { centroid } from '@turf/turf'
 import { hasRecordedAnswer, remaining } from './inquiryAnswers'
 import { sitePlace } from './addressLots'
@@ -77,6 +79,13 @@ export function officeMails(site: Site, result: Evaluation, rows: SurveyRow[], i
     const asked = remaining(item, record)
     // A partly answered office is asked again for what is left: open survey rows, or questions it has not answered.
     if (!open.length && asked === item) continue
+    const water = item.id==='services' && record?.mapCheck?.water
+    const questions = water ? asked.questions.flatMap(q=>{
+      if (q.ja!==surveyOffices.services.questions[0].ja) return [q]
+      const ja = waterQuestion(water,'ja')
+      return ja ? [text(ja,waterQuestion(water,'en'))] : []
+    }) : asked.questions
+    if (!questions.length) continue
     const mailRows = open.map(r => ({ no: r.no, label: r.label, status: r.status }))
     const printed = printedContact(item.official, 'email')
     mails.push({
@@ -89,7 +98,7 @@ export function officeMails(site: Site, result: Evaluation, rows: SurveyRow[], i
       toSource: printed?.source.url,
       officePage: item.official?.url,
       subject: officeMailSubject(item, site, lang),
-      body: officeMailBody(asked, mailRows, site, result, sender, lang, followUp),
+      body: officeMailBody({...asked,questions}, mailRows, site, result, sender, lang, followUp),
     })
   }
   return mails

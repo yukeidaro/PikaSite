@@ -1,6 +1,8 @@
 .map-picker {flex:none;padding:9px 16px 12px;border-bottom:1px solid var(--line);background:#f6f9f8;color:#193d39;font-size:13px}
 .map-picker>div:first-child,.comparison-view header,.comparison-key>div,.comparison-caption {display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}
 .map-picker>div:first-child {justify-content:space-between;margin-bottom:6px;font-size:12px}
+.picker-checks {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin-top:7px;color:#496761;font-size:12px}
+.picker-checks button {padding:3px 0;border:0;background:none;color:#006451;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .map-picker>div:first-child strong {font-size:14px}
 .map-picker>div:first-child span {color:#496761}
 .map-picker>div:first-child button,.comparison-view strong button {color:#006451;font-weight:700;background:none;padding:0;border:0;text-decoration:underline}

@@ -220,7 +220,16 @@ export type InquiryEvent = { at: string; kind: 'email' | 'call' | 'reply' | 'rec
 /** One question put to an office and what it said. An empty answer means the office has not answered that question yet. */
 export type QuestionReply = { q: string; a: string }
 export type InquiryMail = { replyAt?: string; to: string; subject: string; body: string }
-export type InquiryRecord = { mailAgent?: boolean; mailDraft?: InquiryMail; sentMail?: InquiryMail; askedDate?: string; replies?: QuestionReply[]; /** When a follow-up for the unanswered questions went out. Cleared once more of the reply is recorded. */ reAskedAt?: string; outcome?: InquiryOutcome; nextAction?: string; dueDate?: string; prefecture?: LevelReply; history?: InquiryEvent[]; sentRecipient?: string; mailThreadId?: string; mailMessageId?: string; mailFrom?: string; mailReply?: { at: string; from: string; snippet: string }; mailBounced?: boolean; mailCheckedAt?: string; registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
+export type WaterCheck = {
+  supplier: string
+  main: '' | 'yes' | 'no'
+  position: string
+  diameter: string
+  connection: '' | 'yes' | 'no' | 'conditional'
+}
+/** Manually checked sources, independent of any office reply or suitability score. */
+export type MapCheck = { date: string; source: string; memo: string; water?: WaterCheck }
+export type InquiryRecord = { mapCheck?: MapCheck; mailAgent?: boolean; mailDraft?: InquiryMail; sentMail?: InquiryMail; askedDate?: string; replies?: QuestionReply[]; /** When a follow-up for the unanswered questions went out. Cleared once more of the reply is recorded. */ reAskedAt?: string; outcome?: InquiryOutcome; nextAction?: string; dueDate?: string; prefecture?: LevelReply; history?: InquiryEvent[]; sentRecipient?: string; mailThreadId?: string; mailMessageId?: string; mailFrom?: string; mailReply?: { at: string; from: string; snippet: string }; mailBounced?: boolean; mailCheckedAt?: string; registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
 export type InquiryRecords = Record<string, InquiryRecord>
 export type RegulatorySource = { url: string; title: string; section: string; quotes: string[]; retrievedAt: string }
 export type MunicipalRule = { id: string; topic: string; excerpt: Text; sources: RegulatorySource[] }

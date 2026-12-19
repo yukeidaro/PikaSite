@@ -17,12 +17,12 @@ const SurveyMaps = lazyRetry(() => import('./SurveyMaps'))
 export type SurveyTab = 'results' | 'form' | 'screening' | 'mail' | 'maps'
 const SurveyForm = lazyRetry(() => import("./SurveyForm"))
 export type SurveyState = {forest?:import('../engine/forest').ForestResult;prefecture?:string;offline?:boolean;allLoading:boolean;pending:string[];roadLoading:boolean;failed:boolean;failedParts?:import('../types').Text[];retry:()=>void}
-export function SurveyDeliverable({ state,onForm,onInquiry,assumptions, standalone, frontage, site, result, records, items, lang, open }: {state:SurveyState; onForm?:(active:SurveyTab)=>void; onInquiry?:(id:string,record:InquiryRecord)=>void; assumptions:Assumptions; standalone?: boolean; frontage?: import('../engine/frontage').Frontage; site: Site; result: Evaluation; records: InquiryRecords; items: Inquiry[]; lang: Lang; open: (id: string) => void}) {
+export function SurveyDeliverable({ initialMap, state,onForm,onInquiry,assumptions, standalone, frontage, site, result, records, items, lang, open }: {initialMap?:number;state:SurveyState; onForm?:(active:SurveyTab)=>void; onInquiry?:(id:string,record:InquiryRecord)=>void; assumptions:Assumptions; standalone?: boolean; frontage?: import('../engine/frontage').Frontage; site: Site; result: Evaluation; records: InquiryRecords; items: Inquiry[]; lang: Lang; open: (id: string) => void}) {
   const rows = deliverableRows(site, result, records, {items, frontage, forest:state.forest}, lang)
   const [feedback, setFeedback] = useState('')
   const t = (ja: string, en: string) => text(ja, en)[lang]
-  const [form,setForm] = useState<SurveyTab>('results')
-  const [mapRow,setMapRow] = useState(0)
+  const [form,setForm] = useState<SurveyTab>(initialMap?'maps':'results')
+  const [mapRow,setMapRow] = useState(initialMap??0)
   const sources:Record<string,number[]> = {forest:[4],landUse:[3,8],planning:[1,9],fill:[6],route:[12],offices:rows.map(r=>r.no),power:[3,12,13],roads:[3,10,12],hazards:[11],regulation:[1,9],site:[10]}
   const pendingRows = (state.allLoading ? rows.map(r=>r.no) : [...(state.roadLoading ? [10] : []),...state.pending.flatMap(s=>sources[s] ?? [])]).filter(no=>rows[no-1].status !== 'answered')
   const counts = (Object.keys(statuses) as (keyof typeof statuses)[]).map(status => ({status, count: rows.filter(r => !pendingRows.includes(r.no) && r.status === status).length}))
@@ -41,7 +41,7 @@ export function SurveyDeliverable({ state,onForm,onInquiry,assumptions, standalo
     <button aria-pressed={form==='mail'} onClick={()=>changeForm('mail')}>{t('窓口への問い合わせメール','Office inquiry emails')}</button>
   </nav>
   if (form==='maps') return <>{tabs}<SectionBoundary lang={lang}><Suspense fallback={<p>{t('読み込み中','Loading')}</p>}>
-    <SurveyMaps key={site.id} site={site} result={result} rows={rows} lang={lang} state={state} row={mapRow} select={setMapRow}/>
+    <SurveyMaps key={site.id} site={site} result={result} rows={rows} lang={lang} state={state} row={mapRow} select={setMapRow} records={records} onInquiry={onInquiry}/>
   </Suspense></SectionBoundary></>
   if (form==='screening') return <>{tabs}{status}<SectionBoundary lang={lang}><Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><ScreeningReport key={site.id} site={site} result={result} rows={rows} lang={lang} busy={busy}/></Suspense></SectionBoundary></>
   if (form==='mail') return <>{tabs}{status}<SectionBoundary lang={lang}><Suspense fallback={<p>{t('読み込み中','Loading')}</p>}><OfficeMailList key={site.id} site={site} result={result} rows={rows} items={items} records={records} lang={lang} onRecord={onInquiry}/></Suspense></SectionBoundary></>

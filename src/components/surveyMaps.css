@@ -32,6 +32,27 @@
 .evidence-finding strong {font-size:12px;color:#475569}
 .evidence-finding p {margin-top:3px}
 .evidence-map footer {color:#475569;font-size:11px;margin-top:12px}
+.check-note {font-size:12px;white-space:pre-wrap}
+.public-check {margin-top:16px;padding:16px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#334155}
+.check-links,.check-actions,.check-draft {display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.check-links h2 {margin:0 auto 0 0;font-size:15px;font-weight:650;color:#0f172a}
+.check-links p {flex-basis:100%}
+.public-check form {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;margin-top:14px}
+.public-check label {display:grid;align-content:start;gap:4px;min-width:0;color:#334155;font-size:12px;font-weight:550}
+.public-check input,.public-check select {appearance:auto;width:100%;min-width:0;height:36px;padding:5px 8px;background:white;color:#0f172a;border:1px solid #cbd5e1;font-size:14px;font-weight:400;border-radius:6px}
+.public-check [role=alert] {color:#b45309}
+.public-check [role=status]:not(:empty) {margin-top:10px;color:#075985}
+.check-actions {grid-column:1/-1}
+.check-double {grid-column:span 2}
+.check-draft {justify-content:space-between;border-top:1px solid #cbd5e1;padding-top:12px;margin-top:14px}
+.check-draft div {flex:1 1 360px}
+.check-draft p {white-space:pre-wrap;font-size:12px}
+@media screen and (max-width:720px) {
+ .public-check {padding:12px}
+ .public-check form {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .public-check input,.public-check select {font-size:16px}
+ .check-double {grid-column:1/-1}
+}
 @media screen {
  .report-dialog:has(.evidence-map) {width:min(1100px,calc(100vw - 32px))}
  .report-document:has(>.evidence-map) {padding:0}

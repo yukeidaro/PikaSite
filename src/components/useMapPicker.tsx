@@ -11,7 +11,7 @@ const options=[
   [3,text('農地','Farm')],[4,text('森林','Forest')],[11,text('ハザード','Hazard')],[1,text('用途地域','Zoning')],
 ] as const
 export type Row=typeof options[number][0]
-export type Comparison={host:HTMLElement;state:SurveyState}
+export type Comparison={host:HTMLElement;state:SurveyState;open:(row:4|15)=>void}
 type Selection={parcel?:Site['polygon'];pins:Row[];preview?:Row;hazard:HazardKey;peek?:HazardKey}
 const empty:Selection={pins:[],hazard:'flood'}
 
@@ -70,6 +70,11 @@ export function useMapPicker(comparison:Comparison|undefined,site:Site|null,resu
       : <span><span className="mouse-hint">{text('ホバーで確認 · ','Hover to preview · ')[lang]}</span>{text('複数選択可','Select multiple')[lang]}</span>}
     </div>
     {buttons}
+    <div className="picker-checks">
+      <span>{text('原典を照合','Check sources')[lang]}</span>
+      <button onClick={()=>comparison.open(4)}>{text('森林（EADAS）','Forest (EADAS)')[lang]}</button>
+      <button onClick={()=>comparison.open(15)}>{text('水道台帳','Water ledger')[lang]}</button>
+    </div>
     {!!active.length && createPortal(<div className="comparison-view">
       <SectionBoundary lang={lang}><Suspense fallback={<p role="status">…</p>}>
         <ParcelMap site={site} result={result} state={comparison.state} lang={lang} active={active} preview={preview}

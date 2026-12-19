@@ -1,3 +1,4 @@
+import { mapCheckNote } from './mapCheck'
 import { landBasis, landSources, landValue } from './landUseData'
 import { eadas, forestCredit, forestSource, forestValue, type ForestResult } from './forest'
 import { planningBasis,planningValue,planningSource } from './planningData'
@@ -254,6 +255,10 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     r.note = undefined
     r.applies = undefined
     r.status = 'answered'
+  }
+  for (const row of rows) {
+    const check = row.no===4 ? records.forest?.mapCheck : row.no===15 ? records.services?.mapCheck : undefined
+    if (check) row.note = [row.note,mapCheckNote(check,lang)].filter(Boolean).join('\n')
   }
   const hazardRow = rows.find(r => r.no === 11)
   if (hazardRow && hazardRow.status !== 'answered' && hazards.some(m=>m?.knownFraction && (m.knownVerdict === 'caution' || m.knownVerdict === 'fail'))) hazardRow.applies = true

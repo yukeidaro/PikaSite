@@ -38,6 +38,8 @@ The same Itano window includes six hazard layer responses at z16 from the [Hazar
 
 The [MAFF 2026 field polygons](https://www.maff.go.jp/j/tokei/census/shuraku_data/2025/mb/index.html) were accessed on 2026-12-19 and processed for six windows around Inzai, Shiroi, Itano, Kochi, Kushiro and Ishikari. See `public/data/fields/index.json` for coverage. Join and unzip all parts for prefectures 01, 12, 36 and 39, then run `python scripts/field-map.py INPUT_FOLDER` with pyogrio and Shapely 2. Reported areas sum intersections of field polygons with the site for fully covered views only. MAFF field type and MLIT A12 regional designations need separate verification against lot records. See [Japanese source notes](DATA.ja.md) for WAGRI, EADAS and local water authority access.
 
+Under **Check sources**, download only the parcel geometry for [EADAS import](https://eadas.env.go.jp/eiadb/ebidbs/contents/gisbackmanual.pdf#page=39), or check the water service area and ledger through local links and the [J-LIS directory](https://www.j-lis.go.jp/spd/map-search/cms_1069.html). Never infer absence from missing map data. The water inquiry preview lists remaining questions for manual copying. Applying either check adds notes to the survey and CSV. Save the candidate to keep the entry. Boundary edits invalidate these checks. A manual check does not change the score or count as an office reply.
+
 With external services disabled, search for `徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2`, select the four parcels and open the survey. GSI light map and photo tiles are bundled for the immediate vicinity of this example. Coverage elsewhere depends on the data settings and source availability.
 
 ## Adding a demo region

@@ -41,6 +41,7 @@ describe('validRecipients', () => {
   })
 })
 
+import { surveyOffices } from './phoneInquiry'
 import { officeMails } from './officeMail'
 import type { SurveyRow } from './deliverable'
 import { emptyRecord, type Inquiry } from './inquiries'
@@ -53,6 +54,18 @@ describe('officeMails', () => {
   const item = (id: string, office: string, email?: string) => ({ id, office: { ja: office, en: office }, topic: { ja: id, en: id }, questions: [{ ja: id + 'の質問ですか。', en: 'Q?' }],
     official: email ? { id, name: office, division: '', url: 'https://example.invalid/office', email, sources: [{ url: 'https://example.invalid/office', title: '', section: '', quotes: ['連絡先 ' + email], retrievedAt: '' }] } : undefined } as unknown as Inquiry)
   const sender = { company: '架空株式会社', name: '架空 太郎', phone: '' }
+  it('keeps sewer and gas questions after checking water details',()=>{
+    const service={...item('services','設備担当'),questions:surveyOffices.services.questions}
+    const water={supplier:'架空町',main:'yes' as const,position:'北側',diameter:'',connection:'yes' as const}
+    const services={...emptyRecord(),mapCheck:{date:'2026-12-19',memo:'',source:'台帳',water}}
+    const body=()=>officeMails(site,result,[row(15,'services','ask')],[service],{services},sender,'ja')[0].body
+    expect(body()).toContain('口径')
+    expect(body()).not.toContain('本管の位置')
+    water.diameter='150'
+    expect(body()).not.toContain('口径')
+    expect(body()).toContain('下水道の敷設')
+    expect(body()).toContain('ガス管の位置')
+  })
   it('groups rows per office, skips answered ones and prefills only published addresses', () => {
     const rows = [row(1, 'planning', 'estimate'), row(2, 'planning', 'ask'), row(7, 'heritage', 'ask'), row(11, 'hazards', 'estimate'), row(14, 'fiber', 'answered')]
     const items = [item('planning', '架空町 都市計画担当', 'toshi@example.invalid'), item('heritage', '架空町 教育委員会'), item('hazards', '架空町 防災担当'), item('fiber', '通信事業者')]

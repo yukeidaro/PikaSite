@@ -47,7 +47,10 @@ export function hasRecordedUtilityValues(record?: InquiryRecord) {
 export function boundaryRecords(saved: Pick<SavedSite, 'site' | 'inquiries'> | undefined, site: Site | null) {
   const records = saved?.inquiries ?? {}
   if (!saved || saved.site.polygon === site?.polygon || JSON.stringify(saved.site.polygon.geometry) === JSON.stringify(site?.polygon.geometry)) return records
-  return Object.fromEntries(Object.entries(records).map(([id, record]) => [id, hasRecordedAnswer(record) ? { ...record, beforeBoundary: true } : record]))
+  return Object.fromEntries(Object.entries(records).map(([id, record]) => {
+    const next = record.mapCheck ? { ...record, mapCheck: undefined } : record
+    return [id, hasRecordedAnswer(record) ? { ...next, beforeBoundary: true } : next]
+  }))
 }
 
 const PREFECTURE_TOPICS = ['planning', 'building', 'development', 'earthwork', 'fill', 'forest', 'farmland', 'river', 'heritage', 'ordinance']

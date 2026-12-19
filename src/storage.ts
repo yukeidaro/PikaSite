@@ -167,10 +167,18 @@ function isAssumptions(assumptions: unknown): assumptions is SavedSite['assumpti
     && ['batteryKwh', 'fuelLitres', 'cutHeightM', 'fillHeightM'].every(key => assumptions[key] === undefined || finite(assumptions[key]) && assumptions[key] >= 0)
 }
 const isOutcome = (value: unknown) => value === 'ok' || value === 'conditional' || value === 'ng'
+function isMapCheck(value: unknown) {
+  if (!isRecord(value) || !['date','source','memo'].every(k=>typeof value[k] === 'string')) return false
+  const w=value.water
+  return w===undefined || isRecord(w) && ['supplier','position','diameter','main','connection'].every(k=>typeof w[k] === 'string')
+    && ['','yes','no'].includes(String(w.main)) && ['','yes','no','conditional'].includes(String(w.connection))
+    && /^(?:[1-9]\d{0,3})?$/.test(String(w.diameter))
+}
 function isInquiries(records: unknown): records is NonNullable<SavedSite['inquiries']> {
   return isRecord(records) && Object.values(records).every(record =>
       isRecord(record) && ['not-asked', 'asked', 'answered', 'blocked'].includes(String(record.status))
       && (record.appliesTo === undefined || Array.isArray(record.appliesTo) && record.appliesTo.every(n => Number.isInteger(n) && n >= 1 && n <= 15))
+      && (record.mapCheck === undefined || isMapCheck(record.mapCheck))
       && (record.beforeBoundary === undefined || typeof record.beforeBoundary === 'boolean')
       && (record.mailAgent === undefined || typeof record.mailAgent === 'boolean')
       && [record.mailDraft, record.sentMail].every(mail => mail === undefined || isRecord(mail)

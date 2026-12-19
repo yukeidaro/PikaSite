@@ -42,7 +42,18 @@ uv run --with shapely --with pyogrio --with numpy scripts/prepare-forest.py /tmp
 
 田・畑の概算は、表示範囲が収録範囲に収まる場合に限り、各筆ポリゴンと敷地との交差面積を耕地別に合計します。農業地域・農用地区域は別資料の国土数値情報（A12）です。登記上の地目・現行の農振法区分・転用の可否は確定できません。[eMAFF農地ナビ](https://map.maff.go.jp/)と農業委員会で地番ごとに照合してください。[WAGRI農地ピンAPI](https://wagri.naro.go.jp/wagri_api/agriculturalland2-searchbylongitudelatitude/)には[会員認証](https://wagri.naro.go.jp/wagri_api/token/)が必要です。公開サイトには認証情報を置きません。[EADASのFAQ](https://eadas.env.go.jp/eiadb/ebidbs/Service/QA)ではGISデータは配布対象外とされており、森林の自動照合には上記A13を使います。
 
-水道台帳の照会用位置図は、市町村に応じて公式の閲覧先・窓口を案内します。たとえば[印西市](https://www.city.inzai.lg.jp/0000000913.html)は事業者が3つあり、[千葉県営の閲覧先](https://www.pref.chiba.lg.jp/suidou/kyuusui/etsuran.html)は県営区域に限られます。[釧路市](https://www.city.kushiro.lg.jp/kurashi/shinseisho/1007230/1007231/1007235.html)では閲覧申込が必要です。本管・口径・引込可否は事業者からの回答を記録するまで未確認です。
+水道台帳の照会用位置図は、市町村に応じて公式の閲覧先・窓口を案内します。たとえば[印西市](https://www.city.inzai.lg.jp/0000000913.html)は事業者が3つあり、[千葉県営の閲覧先](https://www.pref.chiba.lg.jp/suidou/kyuusui/etsuran.html)は県営区域に限られます。[釧路市](https://www.city.kushiro.lg.jp/kurashi/shinseisho/1007230/1007231/1007235.html)では閲覧申込が必要です。事業者の案内が未登録の地域では、[J-LISの自治体一覧](https://www.j-lis.go.jp/spd/map-search/cms_1069.html)から給水区域や台帳の公開状況を確認します。[国土数値情報の給水区域（P21）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P21.html)は2010年度時点の非商用データなので、管轄判定には使用しません。
+
+### 原典を照合
+
+右側の「地図に重ねる」の下から選択します。
+
+- **水道台帳**　給水事業者が不明な間は管轄と閲覧先を確認する文面が表示されます。給水区域を確認して事業者名を入力し、本管の有無・位置・口径・引き込みの可否を記録します。照会文には未確認項目だけが残ります。資料に記載がない場合は「未確認」のままにします。「なし」は本管がないと確認できた場合に選びます。照会文はコピー用で、自動送信はありません。
+- **森林（EADAS）**　「境界をGeoJSONで保存」で敷地の形状のみを書き出します。EADASの利用条件を確認後、[作図メモの読込方法](https://eadas.env.go.jp/eiadb/ebidbs/contents/gisbackmanual.pdf#page=39)に従い、森林地域の各区分と見比べます。確認日と照合メモを入力し、必要に応じて[URL出力](https://eadas.env.go.jp/eiadb/ebidbs/contents/addfunc.pdf#page=7)のリンクを添えます。図形を再表示する必要がある場合はGeoJSONも保持してください。
+
+「調査成果表に反映」を押すと、備考に記録され、CSVにも含まれます。候補地を保存すると比較リストから再度開けます。照合メモは窓口回答、点数、地図上の図形を変更しません。境界を変更した場合、新しい範囲で再照合してください。
+
+水道の案内の更新時は `public/data/water-directory.json` の都道府県コード順を保ち、自治体コード、名称、公式ページを確認してください。政令市に限り、複数の行政区を表すコード先頭4桁も使用します。
 
 ## デモ地域の追加
 

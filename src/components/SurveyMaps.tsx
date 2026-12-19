@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazyRetry } from '../lazyRetry'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { centroid } from '@turf/turf'
-import { text, type Evaluation, type HazardKey, type Lang, type Site } from '../types'
+import { text, type Evaluation, type InquiryRecord, type InquiryRecords, type HazardKey, type Lang, type Site } from '../types'
 import { coordinates, jstDate } from '../format'
 import { sitePlace } from '../engine/addressLots'
 import { ZONING_CATALOG } from '../config'
@@ -15,7 +16,8 @@ import type { SurveyRow } from '../engine/deliverable'
 import type { SurveyState } from './SurveyDeliverable'
 import './surveyMaps.css'
 
-type Props = {site:Site; result:Evaluation; state:SurveyState; rows:SurveyRow[]; lang:Lang} &
+const PublicCheck = lazyRetry(()=>import('./PublicCheck'))
+type Props = {records?:InquiryRecords;onInquiry?:(id:string,record:InquiryRecord)=>void;site:Site; result:Evaluation; state:SurveyState; rows:SurveyRow[]; lang:Lang} &
   ({row:number;select:(row:number)=>void;onReady?:never} | {row:0;select?:never;onReady:(ready:boolean)=>void})
 const gsi='https://maps.gsi.go.jp/development/ichiran.html'
 const portal='https://disaportal.gsi.go.jp/hazardmap/copyright/opendata.html'
@@ -38,13 +40,13 @@ export function useSurface(request:(signal:AbortSignal)=>Promise<Surface|null>) 
   return ready?.request===request ? ready : undefined
 }
 
-export default function SurveyMaps({site,lang,row,select,state,result,rows,onReady}:Props) {
+export default function SurveyMaps({site,lang,row,select,state,result,rows,onReady,records,onInquiry}:Props) {
   const t=(ja:string,en:string)=>text(ja,en)[lang]
   const [hazard,setHazard]=useState<HazardKey>('flood')
   const [background,setBackground]=useState<Background>('seamlessphoto')
   const [opacity,setOpacity]=useState(64)
   const [wide,setWide]=useState(false)
-  const [copied,setCopied]=useState('')
+  const checkId=row===4?'forest':row===15?'services':''
   const water=row===15?waterDesk(site,lang):null
   const hasOverlay=!!row && !water
   const [revision,retry]=useState(0)
@@ -139,21 +141,13 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
         : overlay?.empty && <p>{t('表示範囲に着色された図形はありません。未収録の可能性もあります。','No mapped shapes in this view. Coverage may be incomplete.')}</p>}
       {(baseMissing || missing && !noMap || overlay?.fields==='failed' || overlay?.regionMissing) && <button className="no-print" onClick={()=>{retry(n=>n+1);if(state.failed) state.retry()}}>{t('再試行','Retry')}</button>}
     </div>}
-    {item && !loading && <div className="evidence-finding">
+    {item && (!loading || water) && <div className="evidence-finding">
       <strong>{row!==11 && item.status==='answered'?t('窓口回答','Office reply'):t('調査成果表','Survey results')} · №{row}</strong>
       <p>{detail}</p>
       {water && <>
         <p>{t('この図は照会用です。台帳は事業者ごとに閲覧手続きが異なるため、管路・口径は自動表示していません。','This location map is for inquiries. Access varies by provider. Mains and diameters are not shown.')}</p>
         <p>{water.note}</p>
         {water.links.map(([label,url])=><p key={url}><a href={url} target="_blank" rel="noreferrer">{label} ↗</a></p>)}
-        <button className="button secondary no-print" onClick={async()=>{
-          const location=[sitePlace(site,lang)||site.name[lang],coordinates(centroid(site.polygon).geometry.coordinates,lang)].join(' · ')
-          try {
-            await navigator.clipboard.writeText(location+'\n'+t('前面道路の水道本管の有無・位置・口径と、引き込み可否の確認方法をご教示ください。','How can we confirm the presence, location and diameter of the frontage water main and the feasibility of a connection?'))
-            setCopied(t('コピーしました','Copied'))
-          } catch {setCopied(t('コピーできません。上部の住所と座標をお使いください。','Copy failed. Use the address and coordinates above.'))}
-        }}>{t('所在地と照会文をコピー','Copy site and inquiry')}</button>
-        <p role="status" className="no-print">{copied}</p>
       </>}
       {overlay?.fields && <p>{fieldValue(overlay.fields,lang)} · <a href={fieldSource} target="_blank" rel="noreferrer">{fieldCredit[lang]}</a></p>}
       {row===11 && item.status==='answered' && <p>{t('窓口回答','Office reply')} · {item.value}</p>}
@@ -164,6 +158,11 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
     </div>}
     </aside>
     </div>
+    {checkId && <>
+      {records?.[checkId]?.mapCheck && <p className="check-note">{item.note}</p>}
+      <Suspense fallback={null}><PublicCheck key={checkId} site={site} lang={lang} water={water}
+        record={records?.[checkId]} onRecord={onInquiry && (record=>onInquiry(checkId,record))}/></Suspense>
+    </>}
     <footer>
       <p>{site.boundaryBasis?.[lang] || t('対象地は地図上の概略範囲です。測量した境界ではありません。','Approximate map boundary, not a survey.')}</p>
       <p><a href={gsi} target="_blank" rel="noreferrer">{t('国土地理院 地理院タイル','GSI tiles')} · {backgroundName}</a>{!!base?.surface?.dates.length && ' · '+t('取得日 ','Retrieved ')+dateRange(base.surface.dates,lang)}</p>

@@ -24,6 +24,14 @@ function valid(): SavedSite {
   }
 }
 afterEach(() => vi.unstubAllGlobals())
+it('keeps manual evidence with a saved candidate and rejects malformed water fields',()=>{
+  const water={supplier:'町営',main:'yes' as const,position:'南側',diameter:'100',connection:'yes' as const}
+  const services={...emptyRecord(),mapCheck:{source:'公開台帳',date:'2026-12-19',memo:'',water}}
+  const saved={...valid(),inquiries:{services}}
+  expect(isSaved(JSON.parse(JSON.stringify(saved)))).toBe(true)
+  water.diameter='-15'
+  expect(isSaved(saved)).toBe(false)
+})
 describe('external service preference', () => {
   it('defaults to Japanese and persists the chosen interface language separately', () => {
     const store = new Map<string, string>()
