@@ -93,7 +93,9 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
           // The lazily loaded 3D seabed viewer (three.js) loads only when opened, so it has its own budget outside the total.
           // three.js and the close-up equipment viewer likewise load only when one of the 3D viewers opens.
           // Comparison and print maps use the same on-demand renderer, loaded only on request.
-          const own = { 'parcel-maps': 13000, SeabedView: 220000, three3d: 190000, FacilityView: 45000 }[file.name]
+          // Reserve 4 kB of the existing viewer allowance for the optional ledger/EADAS form.
+          // It loads only from those two evidence maps. Keep the combined viewer cap unchanged.
+          const own = { 'parcel-maps': 13000, PublicCheck: 4000, SeabedView: 216000, three3d: 190000, FacilityView: 45000 }[file.name]
           if (own) { if (bytes > own) this.error(`${file.name} exceeds its gzip budget: ${bytes} > ${own} bytes`); continue }
           total += bytes
           const limit = file.isEntry ? 250000 : file.name === 'maplibre' ? 300000 : file.name === 'MapView' ? 21000 : Infinity
@@ -141,6 +143,8 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
       terserOptions: { ecma: 2020, compress: { passes: 3 }, format: { comments: false } },
       rollupOptions: {
         output: {
+          // Vite preloads dependencies. Avoid repeating transitive side-effect imports in each lazy entry.
+          hoistTransitiveImports: false,
           onlyExplicitManualChunks: true,
           manualChunks(id) {
             if (/[/]node_modules[/]three[/]/.test(id)) return 'three3d'
