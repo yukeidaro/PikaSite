@@ -23,6 +23,7 @@ import { DraftEditor, draftHeading } from './DraftEditor'
 import { DraftMail } from './DraftMail'
 import { projectRead, projectWrite } from '../backend/cloudStore'
 import { draftBody, draftFacts } from '../engine/draft'
+import { powerAnswerSummary } from '../engine/powerAnswer'
 import { reportMetrics } from '../engine/evaluate'
 import { reverseAddress } from '../data'
 import { Icon, Modal } from './ui'
@@ -52,7 +53,7 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
   const decision = projectDecision(result, assumptions, inquiries, lang)
   const fit = result.fit
   const facts = draftFacts(site, result, assumptions, lang, address, addressState === 'ok')
-  const generated = draftBody(facts, lang)
+  const generated = draftBody(facts, lang, site.powerAnswer && powerAnswerSummary(site.powerAnswer, assumptions.powerAnswerMaxMonths, lang))
   const key = 'pika:draft:' + site.id
   const edited = useSyncExternalStore(subscribeDraft, () => projectRead(key, localStorage), () => null)
   const draft = edited ?? generated

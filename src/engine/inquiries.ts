@@ -1,6 +1,7 @@
 import { farmHint } from './landUseData'
 import { fillKinds } from './fillRegulation'
 import { utilitySubject } from './powerLabels'
+import { answerOnFile, powerAnswerSummary, reconfirmPower } from './powerAnswer'
 import { demand } from './project'
 import { lotNote } from './lots'
 import { fiberQuestions, surveyOffices, phoneInquiry, type PhoneOffice } from './phoneInquiry'
@@ -29,7 +30,7 @@ export const STATUS_LABELS = {
   answered: text('回答済み', 'Answered'), blocked: text('保留', 'Blocked'),
 }
 export const emptyRecord = (): InquiryRecord => ({ status: 'not-asked', date: '', who: '', answer: '', gap: '', capacityKva: '', energizationDate: '', contributionYen: '' })
-export type Inquiry = { id: PhoneOffice; topic: Text; office: Text; official?: MunicipalOffice; relatedOffices?: MunicipalOffice[]; why: Text; questions: Text[]; documents: Text[]; law: Text; rules: MunicipalRule[] }
+export type Inquiry = { id: PhoneOffice; topic: Text; office: Text; official?: MunicipalOffice; relatedOffices?: MunicipalOffice[]; why: Text; questions: Text[]; documents: Text[]; law: Text; rules: MunicipalRule[]; answerOnFile?: Text }
 export const conceptGrossFloorArea = (result: Evaluation) => result.fit.floorAreaM2 + result.fit.features.features.filter(f => f.properties.role === 'admin').reduce((sum, f) => sum + area(f), 0)
 export const municipalOfficeIds = {fire:'fire-0',water:'utilities-O01',planning:'development-O02'}
 export function officialOfficeName(official:MunicipalData['offices'][number],role:Text) {
@@ -62,7 +63,8 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
       text(city.ja+' '+second.division.ja, city.en+' '+second.division.en))
     const secondary = secondaryRole && (other ? officialOfficeName(other,secondaryRole) : secondaryRole)
     const addressees = secondary ? text(office.ja+'・'+secondary.ja, office.en+' and '+secondary.en) : office
-    items.push({ id, topic, office: addressees, relatedOffices: other ? [other] : [], official, why, questions, law, documents: [sheet, drawing], rules: local?.rules.filter(r => ruleIds.includes(r.id)) ?? [] })
+    items.push({ id, topic, office: addressees, relatedOffices: other ? [other] : [], official, why, questions, law, documents: [sheet, drawing], rules: local?.rules.filter(r => ruleIds.includes(r.id)) ?? [],
+      ...(id === 'utility' && site.powerAnswer && { answerOnFile }) })
   }
   if (flags.fire) {
     add('fire', text('消防一次確認・設備配置', 'Fire preliminary check / equipment siting'), text('消防本部 予防課', 'Fire HQ / prevention division'),
@@ -111,7 +113,9 @@ export function generateInquiries(site: Site, result: Evaluation, a: Assumptions
       text('農業振興担当へ：ここは農用地区域（農業に使うため定めた区域）ですか。区域から除外できますか。申請の受付時期を教えてください。', 'For the agricultural promotion section: is this land in an area set aside for farming? Is exclusion possible and when are applications accepted?')],
     text('農地法', 'Agricultural Land Act'), 'development-O09', ['development-R33', 'development-R34', 'development-R35'], { id: 'development-O12', division: text('農業振興担当', 'agricultural promotion section') })
   add('utility', text('電力の供給側接続事前検討', 'Utility demand-side pre-consultation'), text('', ''), INQUIRY_UI.power,
-    [requested.kva <= 0 ? text("受電できる容量の目安と時期を教えてください。","What capacity can you supply, and when?") : text(`希望受電は${requested.kva}kVA・${Math.round(requested.kw)}kW・${requested.voltage}です。受電可能容量、送電開始日、工事費負担金の概算・内訳・算定根拠を教えてください。`, `For ${requested.kva}kVA / ${Math.round(requested.kw)}kW / ${requested.voltage}, please reply with offered capacity, energization date and contribution charge estimate / breakdown / basis.`),
+    [site.powerAnswer
+      ? reconfirmPower
+      : requested.kva <= 0 ? text("受電できる容量の目安と時期を教えてください。","What capacity can you supply, and when?") : text(`希望受電は${requested.kva}kVA・${Math.round(requested.kw)}kW・${requested.voltage}です。受電可能容量、送電開始日、工事費負担金の概算・内訳・算定根拠を教えてください。`, `For ${requested.kva}kVA / ${Math.round(requested.kw)}kW / ${requested.voltage}, please reply with offered capacity, energization date and contribution charge estimate / breakdown / basis.`),
       text('最寄りの変電所名、鉄塔の位置、敷地からの距離を教えてください。', 'Please confirm the nearest substation name, tower location and distances to the site.'),
       text('正式申込の経路、供給ルート（本線・予備線）、段階増設、非常用発電機の非並列・並列に必要な追加検討を教えてください。', 'Confirm formal application route, supply / reserve circuits, phased growth and additional studies for non-parallel / parallel standby generation.')],
     text('電気事業法', 'Electricity Business Act'), 'utilities-O11', ['utilities-E03', 'utilities-M01', 'utilities-M02'])
@@ -163,6 +167,7 @@ export function inquiryDraft(item: Inquiry, site: Site, result: Evaluation, a: A
     t('所在地：','Location: ') + place + ' / ' + locality,
     t('敷地：','Parcel: ') + result.areaM2.toFixed(0) + 'm² / ' + scale,
     item.id === "utility" && requested.kva > 0 && t(`希望受電：${requested.kva}kVA（${Math.round(requested.kw)}kW）、${requested.voltage}`, `Requested supply: ${requested.kva}kVA (${Math.round(requested.kw)}kW), ${requested.voltage}`),
+    item.id === 'utility' && site.powerAnswer && powerAnswerSummary(site.powerAnswer, a.powerAnswerMaxMonths, lang),
     requested.itMw > 0 && (!requested.stated || requested.itMw === result.fit.itMw) && t('設備：','Equipment: ') + quantities,
     item.id === "utility" && t('希望受電時期：','Requested energization: ') + (a.supplyDate || t('未定','Undecided')),
     a.phasing && t('増設：','Phasing: ') + a.phasing,

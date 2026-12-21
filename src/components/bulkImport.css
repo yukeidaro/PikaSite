@@ -1,0 +1,25 @@
+.bulk-dialog .dialog-content { display: grid; gap: 12px }
+.bulk-dialog h3, .bulk-dialog p { margin: 0 }
+.bulk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
+.bulk-tools > :last-child:not(label) { margin-inline-start: auto }
+.bulk-file, .bulk-input { display: grid; gap: 4px }
+.bulk-dialog textarea { width: 100%; padding: 8px 10px; resize: vertical }
+.bulk-dialog input[type="number"] { width: 76px }
+.bulk-dialog input[type="search"] { width: 250px }
+.bulk-dialog input:not([type="checkbox"], [type="file"]), .bulk-dialog select { padding: 5px 8px }
+.bulk-settings .bulk-tools { padding-block: 8px }
+.bulk-table-wrap { overflow: auto; max-height: 52vh; border: 1px solid var(--border); border-radius: 8px }
+.bulk-dialog table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 960px; font-size: 12px; text-align: left }
+.bulk-dialog th, .bulk-dialog td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere }
+.bulk-dialog thead th { position: sticky; top: 0; z-index: 1; background: var(--secondary); font-weight: 600 }
+.bulk-dialog .bulk-saved th, .bulk-dialog td:last-child { min-width: 108px }
+.bulk-dialog th:first-child { padding-inline-start: 12px }
+.bulk-results td:is(:nth-child(7), :nth-child(9)), .bulk-preview td:is(:nth-child(4), :nth-child(6), :nth-child(8)) { white-space: nowrap }
+.bulk-dialog table button { text-align: left; background: transparent; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer }
+.bulk-dialog tbody button { text-decoration: underline; text-underline-offset: 2px }
+.bulk-dialog small { display: block; color: var(--muted); margin-top: 2px }
+.bulk-dialog .bulk-error { color: var(--destructive) }
+.bulk-dialog .bulk-saved { cursor: pointer }
+.bulk-dialog .bulk-saved:hover { background: var(--secondary) }
+.bulk-verdict { display: inline-block; white-space: nowrap }
+.bulk-dialog progress { width: 100%; accent-color: var(--primary) }

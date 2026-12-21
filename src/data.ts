@@ -372,7 +372,7 @@ async function evaluatedPower(site: Feature<Polygon>, signal: AbortSignal, allow
   }
 }
 
-export async function collectEvidence(site: Feature<Polygon>, onProgress: (stage: string) => void, signal: AbortSignal, allowLive = externalServices, onLate?: (evidence: Evidence) => void): Promise<Evidence> {
+export async function collectEvidence(site: Feature<Polygon>, onProgress: (stage: string) => void, signal: AbortSignal, allowLive = externalServices, onLate?: (evidence: Evidence) => void, waitForAll = false): Promise<Evidence> {
   const grids = new Map([...new Set(HAZARD_KEYS.map(key => tileLayers.hazards[key].z))].map(z => [z, rasterCells(site, z)]))
   const cells = Object.fromEntries(HAZARD_KEYS.map(key => [key, grids.get(tileLayers.hazards[key].z)!])) as Record<HazardKey, ReturnType<typeof rasterCells>>
   const rasterSignal = AbortSignal.any([signal, AbortSignal.timeout(6500)])
@@ -401,7 +401,7 @@ export async function collectEvidence(site: Feature<Polygon>, onProgress: (stage
   ])
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    await waitFor(Promise.race([done, new Promise<void>(resolve => { timer = setTimeout(resolve, SCREENING.evaluationBudgetMs) })]), signal)
+    await waitFor(waitForAll ? done : Promise.race([done, new Promise<void>(resolve => { timer = setTimeout(resolve, SCREENING.evaluationBudgetMs) })]), signal)
     published = true
     return current
   } finally { clearTimeout(timer) }
@@ -479,14 +479,14 @@ export async function registryCenter(address:string,signal:AbortSignal) {
   }
 }
 export async function loadRegistryLots(bounds: number[], signal?: AbortSignal): Promise<BundledLot[] | null> {
-  const { cells, municipalities } = await registryIndex()
+  const { cells, municipalities } = await (signal ? waitFor(registryIndex(), signal) : registryIndex())
   const selected = cells.filter(cell => boundsOverlap(bounds, cell.bbox))
   if (!selected.length) return null
   const parts = await Promise.all(selected.map(({ file, code }) => {
     let request = registryCells.get(file)
     if (!request) {
       const source = municipalities[code]
-      request = json<RegistryCell>(dataUrl(file), signal).then(cell => cell.lots.map(([oazaCode, oaza, chomeCode, azaCode, aza, spare, lot, accuracy, rings, chome = '']) => ({
+      request = json<RegistryCell>(dataUrl(file)).then(cell => cell.lots.map(([oazaCode, oaza, chomeCode, azaCode, aza, spare, lot, accuracy, rings, chome = '']) => ({
         type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: rings },
         properties: {
           市区町村コード: cell.code, 市区町村名: cell.city, 大字コード: oazaCode, 大字名: oaza, 丁目コード: chomeCode, 丁目名: chome,
@@ -496,7 +496,7 @@ export async function loadRegistryLots(bounds: number[], signal?: AbortSignal): 
       }))).catch(error => { registryCells.delete(file); throw error })
       registryCells.set(file, request)
     }
-    return request
+    return signal ? waitFor(request, signal) : request
   }))
   return parts.flat()
 }

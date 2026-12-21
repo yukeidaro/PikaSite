@@ -18,7 +18,7 @@ export type SurveyTab = 'results' | 'form' | 'screening' | 'mail' | 'maps'
 const SurveyForm = lazyRetry(() => import("./SurveyForm"))
 export type SurveyState = {forest?:import('../engine/forest').ForestResult;prefecture?:string;offline?:boolean;allLoading:boolean;pending:string[];roadLoading:boolean;failed:boolean;failedParts?:import('../types').Text[];retry:()=>void}
 export function SurveyDeliverable({ initialMap, state,onForm,onInquiry,assumptions, standalone, frontage, site, result, records, items, lang, open }: {initialMap?:number;state:SurveyState; onForm?:(active:SurveyTab)=>void; onInquiry?:(id:string,record:InquiryRecord)=>void; assumptions:Assumptions; standalone?: boolean; frontage?: import('../engine/frontage').Frontage; site: Site; result: Evaluation; records: InquiryRecords; items: Inquiry[]; lang: Lang; open: (id: string) => void}) {
-  const rows = deliverableRows(site, result, records, {items, frontage, forest:state.forest}, lang)
+  const rows = deliverableRows(site, result, records, {items, frontage, forest:state.forest, powerAnswerMaxMonths: assumptions.powerAnswerMaxMonths}, lang)
   const [feedback, setFeedback] = useState('')
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const [form,setForm] = useState<SurveyTab>(initialMap?'maps':'results')

@@ -8,6 +8,7 @@ import { boundaryRecords, openQuestions, remaining } from './inquiryAnswers'
 import { capacityNote, demand, projectDecision, shortSupply, targetMiss, lateSupply } from './project'
 import { fiveQuestions } from './diligence'
 import { exportRows, fallbackNotice, formDraft, type Forms } from './utilitySheet'
+import { consultationDraft } from './draft'
 import { inquiryIds, utilityRegion } from './inquiryState'
 import { regionalSources, utilitySources } from '../data/utilitySources'
 import { describe, expect, it } from 'vitest'
@@ -178,6 +179,18 @@ describe('site-specific inquiry work list', () => {
     // Kyushu's official HTTPS URLs contain /var/. Check filesystem paths separately.
     expect(normalized.replace(/https?:\/\/[^\s"]+/g, '')).not.toMatch(/localPath|file:\/\/|\/(?:private|tmp|Users|home|var)\/|[A-Z]:\\/i)
     expect(Object.values(forms.utilities).every(f => f.files.every(file => 'readStatus' in file))).toBe(true)
+  })
+  it('includes pole tags by line and asks for the missing tag without changing official fields', () => {
+    const candidate = { ...site, powerAnswer: { lines: 2 as const, capacityKw: 2400 }, poleNumbers: { line1: 'A-1' } }
+    const props = { site: candidate, result: result(), assumptions: BASE_DEFAULTS, lang: 'en' as const }
+    const { rows, supplement } = formDraft(forms, props)
+    expect([...rows, ...supplement]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ value: 'A-1', status: 'filled' }),
+      { label: 'Pole number (line 2)', value: 'Check the pole tag on site or in street imagery.', status: 'missing' },
+    ]))
+    expect(supplement.find(row => row.label === 'Utility answer on file (reference)')?.value).toContain('2,400 kW')
+    expect(consultationDraft(candidate, props.result, BASE_DEFAULTS, 'en', null, false)).toContain('Please reconfirm whether the previously offered capacity')
+    expect(generateInquiries(candidate, props.result, BASE_DEFAULTS).find(item => item.id === 'utility')?.answerOnFile?.en).toBe('Answer on file — reconfirm')
   })
   it('produces a carrier inquiry', () => {
     const evaluation = result()

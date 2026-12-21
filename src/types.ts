@@ -6,11 +6,15 @@ export type Text = { ja: string; en: string }
 export const text = (ja: string, en: string): Text => ({ ja, en })
 export type Verdict = 'pass' | 'caution' | 'fail' | 'unknown'
 export type Confidence = 'measured' | 'estimated' | 'unknown'
-export type Site = { registryRetrievedAt?:string; registryParts?: import('./engine/lotSearch').RegistryLot[]; addressFromFile?: boolean; addressText?: string; lotText?: string; id: string; name: Text; location: Text; polygon: Feature<Polygon>; parentSiteId?: string; boundaryBasis?: Text; municipality?: Text; municipalityCode?: string; localityVerified?: boolean; reverseLocality?: string; utilityArea?: UtilityArea; ocean?: boolean }
+export type PowerAnswer = { capacityKw?: number; energizationDate?: string; utility?: string; answeredOn?: string; lines?: 1 | 2; beforeBoundary?: boolean }
+export type PoleNumbers = { line1?: string; line2?: string }
+export type Site = { registryRetrievedAt?:string; registryParts?: import('./engine/lotSearch').RegistryLot[]; addressFromFile?: boolean; addressText?: string; lotText?: string; id: string; name: Text; location: Text; polygon: Feature<Polygon>; parentSiteId?: string; boundaryBasis?: Text; municipality?: Text; municipalityCode?: string; localityVerified?: boolean; reverseLocality?: string; utilityArea?: UtilityArea; ocean?: boolean; powerAnswer?: PowerAnswer; poleNumbers?: PoleNumbers; importNotes?: string }
 export type FacilityType = 'campus' | 'small' | 'container'
 export type ModuleSpec = { heightM?: number; manufacturer?: string; model?: string; id: string; name: Text; lengthM: number; widthM: number; itKw: number; clearanceM: number; cooling: 'air' | 'water' }
 export type Sample = { id: string; region: string; center: number[]; width: number; height: number; ja: string; en: string; locationJa: string; locationEn: string; coordinates?: Position[]; rings?: Position[][]; boundaryBasis?: string; roadCrossing?: boolean; kind?: string }
 export type Assumptions = {
+  powerAnswerMaxMonths?: number
+  residenceSeparationM?: number
   scoringPriority?: 'standard' | 'power' | 'hazards'
   facilityType: FacilityType
   modules: ModuleSpec[]
@@ -166,6 +170,8 @@ export type ExistingFeatures = {
   reason?: Text
 }
 export type Evaluation = {
+  powerAnswer?: PowerAnswer
+  separation?: { minimumM: number; nearestM: number | null; verdict: Verdict; source?: 'zoning' | 'osm' }
   zoningNames?: Text
   planning?: import("./engine/planningData").PlanningResult
   landUse?: import("./engine/landUseData").LandResult

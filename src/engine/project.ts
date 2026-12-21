@@ -3,11 +3,25 @@ import { evaluate } from './evaluate'
 import { VERDICTS } from '../i18n'
 import { receivingVoltageMin, receivingVoltages } from './layout'
 import { hasRecordedUtilityValues, overallOutcome } from './inquiryAnswers'
+import { answerAge, answerOnFile, powerAnswerLabel, powerAnswerValues, separationTitle } from './powerAnswer'
+import { residenceSeparation } from './residenceSeparation'
 import { text, type Assumptions, type Evaluation, type InquiryRecord, type InquiryRecords, type Lang, type Site, type Evidence, type LayoutInput, type Assets, type UtilityArea } from '../types'
 
-export function evaluateSite(site: Pick<Site, 'id' | 'ocean' | 'polygon'>, a: Assumptions, evidence: Evidence, layout?: LayoutInput, roads?: Assets) {
+export function evaluateSite(site: Pick<Site, 'id' | 'ocean' | 'polygon' | 'powerAnswer'>, a: Assumptions, evidence: Evidence, layout?: LayoutInput, roads?: Assets): Evaluation {
   // Old saved custom parcels could carry an ocean flag inferred from elevation.
-  return site.ocean && !site.id.startsWith('parcel-') ? evaluateOcean(site.polygon, a, evidence) : evaluate(site.polygon, a, evidence, layout, roads)
+  if (site.ocean && !site.id.startsWith('parcel-')) return evaluateOcean(site.polygon, a, evidence)
+  const result = evaluate(site.polygon, a, evidence, layout, roads)
+  const answer = site.powerAnswer
+  if (answer) {
+    result.powerAnswer = answer
+    const metric = result.categories.find(c => c.id === 'power')?.metrics.find(m => m.id === 'gridCapacity')
+    if (metric) Object.assign(metric, {
+      value: text(powerAnswerValues(answer, 'ja'), powerAnswerValues(answer, 'en')),
+      detail: answerOnFile, source: text(powerAnswerLabel(answer, 'ja'), powerAnswerLabel(answer, 'en')), sourceUrl: '', retrievedAt: '',
+    })
+  }
+  if (a.residenceSeparationM) result.separation = residenceSeparation(site.polygon, a.residenceSeparationM, evidence)
+  return result
 }
 
 export function demand(fit: Evaluation['fit'], a: Assumptions, area?: UtilityArea) {
@@ -67,12 +81,24 @@ export function fittingTarget(r: Evaluation, a: Assumptions, lang: Lang) {
  */
 export function projectDecision(r: Evaluation, a: Assumptions, records: InquiryRecords | undefined, lang: Lang) {
   const record = records?.utility
-  const required = demand(r.fit, a).kva
-  const short = shortSupply(record, required)?.[lang]
-  const late = lateSupply(record, a.supplyDate)?.[lang]
+  const { kva: required, kw } = demand(r.fit, a)
+  const answer = r.powerAnswer
+  const age = answer && answerAge(answer.answeredOn, a.powerAnswerMaxMonths)
+  const importedCurrent = answer && !answer.beforeBoundary && age && age.months !== null && !age.stale
+  const recordedCapacity = offeredKva(record)
+  const recordedDate = record && hasRecordedUtilityValues(record) && !record.beforeBoundary && record.energizationDate
+  const confirmationNeeded = answer && ((recordedCapacity === null && (!importedCurrent || answer.capacityKw == null)) || (!recordedDate && (!importedCurrent || !answer.energizationDate)))
+  const short = shortSupply(record, required)?.[lang] || (recordedCapacity === null && importedCurrent && a.targetStated && answer.capacityKw != null && answer.capacityKw < kw
+    ? text(`回答容量 ${answer.capacityKw} kW は希望受電 ${Math.round(kw)} kW に不足`, `Offered ${answer.capacityKw} kW is below requested ${Math.round(kw)} kW`)[lang] : undefined)
+  const offeredDate = answer?.energizationDate
+  // A month-only reply is certainly late only if its whole month is later than the requested date.
+  const late = lateSupply(record, a.supplyDate)?.[lang] || (importedCurrent && !recordedDate
+    && a.supplyDate && offeredDate && offeredDate > a.supplyDate
+    ? text(`回答の受電時期 ${offeredDate} は希望 ${a.supplyDate} より遅い`, `Offered energization ${offeredDate} is later than requested ${a.supplyDate}`)[lang] : undefined)
   const refused = refusedTopics(records ?? {}).length
   const miss = targetMiss(r,a.targetStated ? a.targetMw : undefined,lang)
-  const verdict = short || miss || refused ? 'fail' : late && r.verdict === 'pass' ? 'caution' : r.verdict
-  const label = [miss, short, late, refused && text(`窓口が不可と回答（${refused}件）`, `Refused by an office (${refused})`)[lang]].filter(Boolean).join(' · ') || VERDICTS[r.verdict][lang]
+  const separationFailed = r.separation?.verdict === 'fail'
+  const verdict = short || miss || refused || separationFailed ? 'fail' : (late || confirmationNeeded || r.separation?.verdict === 'unknown') && r.verdict === 'pass' ? 'caution' : r.verdict
+  const label = [miss, short, late, separationFailed && separationTitle[lang], refused && text(`窓口が不可と回答（${refused}件）`, `Refused by an office (${refused})`)[lang]].filter(Boolean).join(' · ') || VERDICTS[verdict][lang]
   return { required, short, late, refused, verdict, label }
 }

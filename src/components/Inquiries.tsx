@@ -16,6 +16,7 @@ import { jstDate } from '../format'
 import type { InquiryMapUpdate } from '../engine/inquiryMap'
 import { countProgress, emptyLevel, eventLabel, hasPrefectureRow, isOutcome, itemProgress, OUTCOME_LABELS } from '../engine/officeProgress'
 import { OutcomeChip } from './OutcomeChip'
+import { powerAnswerSummary } from '../engine/powerAnswer'
 
 type Props = { target: { id: string } | null; site: Site; result: Evaluation; assumptions: Assumptions; records: InquiryRecords; saved: SavedSite[]; lang: Lang; data: MunicipalData | null; sourceError: boolean; voiceService: VoiceService | null | undefined; probeVoice: () => void; onSupplyDate: (date: string) => void; onChange: (id: string, record: InquiryRecord) => boolean; onMapUpdate: (update: InquiryMapUpdate | null) => void; onProgress?: () => void }
 export function Inquiries({ target, site, result, assumptions, records, saved, lang, data, sourceError, voiceService, probeVoice, onSupplyDate, onChange, onMapUpdate, onProgress }: Props) {
@@ -64,11 +65,13 @@ export function Inquiries({ target, site, result, assumptions, records, saved, l
       const update = (patch: Partial<InquiryRecord>) => onChange(item.id, { ...record, ...patch })
       const state = progress.find(entry => entry.item.id === item.id)
       const prefecture = hasPrefectureRow(item.id) ? record.prefecture : undefined
+      const imported = item.id === 'utility' && site.powerAnswer
       return <Fragment key={item.id}>
         {index === 0 && <h3>{text('まず連絡', 'Contact first')[lang]}</h3>}
         {index === 2 && <h3>{text('その他の確認先', 'Other contacts')[lang]}</h3>}
         <details className="inquiry-card" id={`inquiry-${item.id}`} data-testid={`inquiry-${item.id}`} open={item.id === 'fire'}>
-        <summary><strong>{index + 1}. {item.topic[lang]}<small className="office-name">{item.office[lang]}</small></strong><small className="contact-chip">{printedContact(item.official, 'phone') ? text('番号あり','Number listed')[lang] : text('窓口未確認','Contact unverified')[lang]}</small>{state?.overdue && <span className="outcome-chip ng">{text('期日超過', 'Overdue')[lang]}</span>}<OutcomeChip outcome={state?.outcome} lang={lang} /><span className={'reply-status '+(record.beforeBoundary ? 'blocked' : record.status)}>{STATUS_LABELS[record.status][lang]}</span></summary>
+        <summary><strong>{index + 1}. {item.topic[lang]}<small className="office-name">{item.office[lang]}</small></strong><small className="contact-chip">{printedContact(item.official, 'phone') ? text('番号あり','Number listed')[lang] : text('窓口未確認','Contact unverified')[lang]}</small>{state?.overdue && <span className="outcome-chip ng">{text('期日超過', 'Overdue')[lang]}</span>}<OutcomeChip outcome={state?.outcome} lang={lang} /><span className={'reply-status '+(record.beforeBoundary ? 'blocked' : record.status)}>{((record.status === 'not-asked' && item.answerOnFile) || STATUS_LABELS[record.status])[lang]}</span></summary>
+        {imported && <p className="small">{powerAnswerSummary(imported, assumptions.powerAnswerMaxMonths, lang)}</p>}
         {(record.nextAction || record.dueDate) && <p className="next-action" data-testid={`next-action-${item.id}`}><strong>{text('次にやること', 'Next action')[lang]}</strong> {record.nextAction || '—'}{record.dueDate && <> · {text('期日 ', 'Due ')[lang]}{record.dueDate}</>}</p>}
         {prefecture && (prefecture.outcome || prefecture.note || prefecture.who) && <p className="next-action"><strong>{text('県の窓口', 'Prefecture office')[lang]}</strong> <OutcomeChip outcome={prefecture.outcome} lang={lang} /> {[prefecture.date, prefecture.who, prefecture.note].filter(Boolean).join(' · ')}</p>}
         {record.beforeBoundary && <button onClick={() => update({ beforeBoundary: false })}>{text('新しい境界にも適用を確認済み', 'Confirm reply applies to new boundary')[lang]}</button>}

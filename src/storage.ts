@@ -7,6 +7,8 @@ import { ASSUMPTION_FIELDS, DEFAULTS, WEIGHTS } from './config'
 import { polygonFromVertices } from './engine/geometry'
 import { capCategoryScore } from './engine/evaluate'
 import { isCallRecord, isComparison } from './engine/inquiryAnswers'
+import { answerDate, defaultAnswerMonths } from './engine/powerAnswer'
+import { maxSeparationM } from './engine/residenceSeparation'
 
 export function snapshotDiffers(saved: SavedSite, working: Omit<SavedSite,'savedAt'>) {
   return (['site','assumptions','evaluation','layout','inquiries'] as const).some(key => {
@@ -18,6 +20,19 @@ export function snapshotDiffers(saved: SavedSite, working: Omit<SavedSite,'saved
 const KEY = 'sitecheck:shortlist:v1'
 const EXTERNAL_KEY = 'sitecheck:external-services:v1'
 const LANGUAGE_KEY = 'sitecheck:language:v1'
+const BULK_KEY = 'sitecheck:bulk-preferences:v1'
+export function readBulkPreferences(): { months: number; minimum?: number; error: boolean } {
+  try {
+    const raw = localStorage.getItem(BULK_KEY)
+    if (raw === null) return { months: defaultAnswerMonths, error: false }
+    const value: unknown = JSON.parse(raw)
+    if (!isRecord(value) || !answerMonths(value.months) || value.minimum !== undefined && !separationMetres(value.minimum)) throw Error('Invalid bulk preferences')
+    return { months: value.months, minimum: value.minimum, error: false }
+  } catch { return { months: defaultAnswerMonths, error: true } }
+}
+export function writeBulkPreferences(months: number, minimum?: number) {
+  localStorage.setItem(BULK_KEY, JSON.stringify({ months, minimum }))
+}
 // Follow the visitor's browser: Japanese browsers get Japanese, everyone else English.
 function browserLanguage(): Lang {
   const list = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]
@@ -98,6 +113,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'
 }
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const answerMonths = (value: unknown): value is number => finite(value) && Number.isInteger(value) && value >= 0 && value <= 120
+const separationMetres = (value: unknown): value is number => finite(value) && Number.isInteger(value) && value >= 1 && value <= maxSeparationM
+function isPowerAnswer(value: unknown) {
+  return isRecord(value) && (value.capacityKw === undefined || finite(value.capacityKw) && value.capacityKw >= 0)
+    && (value.energizationDate === undefined || typeof value.energizationDate === 'string' && answerDate(value.energizationDate, true) === value.energizationDate)
+    && (value.answeredOn === undefined || typeof value.answeredOn === 'string' && answerDate(value.answeredOn) === value.answeredOn)
+    && (value.lines === undefined || value.lines === 1 || value.lines === 2)
+    && (value.utility === undefined || typeof value.utility === 'string')
+    && (value.beforeBoundary === undefined || typeof value.beforeBoundary === 'boolean')
+}
 const isText = (value: unknown) => isRecord(value) && typeof value.ja === 'string' && typeof value.en === 'string'
 const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
 const isVerdict = (value: unknown) => ['pass', 'caution', 'fail', 'unknown'].includes(String(value))
@@ -145,11 +170,16 @@ function isWorkingSite(site: unknown): site is Site {
     && (site.localityVerified === undefined || typeof site.localityVerified === 'boolean')
     && (site.reverseLocality === undefined || typeof site.reverseLocality === 'string')
     && (site.utilityArea === undefined || Object.hasOwn(UTILITIES, String(site.utilityArea)))
+    && (site.powerAnswer === undefined || isPowerAnswer(site.powerAnswer))
+    && (site.poleNumbers === undefined || isRecord(site.poleNumbers) && [site.poleNumbers.line1, site.poleNumbers.line2].every(n => n === undefined || typeof n === 'string'))
+    && (site.importNotes === undefined || typeof site.importNotes === 'string')
 }
 function isAssumptions(assumptions: unknown): assumptions is SavedSite['assumptions'] {
   return isRecord(assumptions) &&
     ASSUMPTION_FIELDS.every(field => { const n = assumptions[field.key]; return finite(n) && n >= field.min && n <= field.max })
     && (assumptions.scoringPriority === undefined || ['standard','power','hazards'].includes(String(assumptions.scoringPriority)))
+    && (assumptions.powerAnswerMaxMonths === undefined || answerMonths(assumptions.powerAnswerMaxMonths))
+    && (assumptions.residenceSeparationM === undefined || separationMetres(assumptions.residenceSeparationM))
     && (assumptions.targetStated === undefined || typeof assumptions.targetStated === 'boolean')
     && typeof assumptions.supplyDate === 'string' && typeof assumptions.phasing === 'string'
     && ['campus', 'small', 'container'].includes(String(assumptions.facilityType))
@@ -209,6 +239,10 @@ export function isSaved(value: unknown): value is SavedSite {
   return isWorkingSite(site)
     && ['score', 'completeness', 'hazardCompleteness', 'areaM2'].every(key => finite(evaluation[key]) && evaluation[key] >= 0)
     && isVerdict(evaluation.verdict) && isDate(evaluation.evaluatedAt) && isDate(value.savedAt)
+    && (evaluation.powerAnswer === undefined || isPowerAnswer(evaluation.powerAnswer))
+    && (evaluation.separation === undefined || isRecord(evaluation.separation) && separationMetres(evaluation.separation.minimumM)
+      && (evaluation.separation.nearestM === null || finite(evaluation.separation.nearestM) && evaluation.separation.nearestM >= 0)
+      && isVerdict(evaluation.separation.verdict) && (evaluation.separation.source === undefined || evaluation.separation.source === 'zoning' || evaluation.separation.source === 'osm'))
     && Array.isArray(evaluation.knockouts) && evaluation.knockouts.every(value => isText(value) && isRecord(value) && (value.summary === undefined || isText(value.summary)))
     && Array.isArray(evaluation.evidenceWarnings) && evaluation.evidenceWarnings.every(value => isText(value) && isRecord(value) && (value.summary === undefined || isText(value.summary)))
     && Array.isArray(evaluation.categories) && Object.keys(WEIGHTS).every(id => evaluation.categories instanceof Array && evaluation.categories.some(c => isRecord(c) && c.id === id))

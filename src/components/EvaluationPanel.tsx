@@ -23,6 +23,8 @@ import { SCORING_EXPLANATION } from '../engine/evaluate'
 import type { UiKey } from '../i18n'
 import { Icon, Tip } from './ui'
 import { jstDate } from '../format'
+import { answerOnFile, powerAnswerSummary, separationTitle } from '../engine/powerAnswer'
+import { separationValue } from '../engine/residenceSeparation'
 
 export function MetricRow({ metric, lang, children, mapEvents }: { mapEvents?:React.HTMLAttributes<HTMLElement>; metric: Metric; lang: Lang; children?: React.ReactNode }) {
   return <details className="metric-row" data-testid={`metric-${metric.id}`}>
@@ -130,7 +132,7 @@ export function EvaluationPanel({ comparison,sectionRequest,jump,evaluationPendi
   const cards = {
     short: [[decision?.short, text('電力会社に再照会', 'Ask the utility again')[lang]].filter(Boolean).join(' · '), 'openReplies', 'power', () => openInquiry('utility')],
     lots: [lang === 'ja' ? '筆数・地権者を登記で確認' : 'Check lots and landowners in the registry', 'registryCheck', 'regulation', () => openInquiry('lots')],
-    draft: [tr('nextPower', lang), 'makeDraft', 'power', onDraft],
+    draft: [result?.powerAnswer ? answerOnFile[lang] : tr('nextPower', lang), 'makeDraft', 'power', onDraft],
     planning: [tr('nextPlanning', lang), 'openPlanning', 'regulation', () => openInquiry('planning')],
     contact: [`${tr('contactOffices', lang)} · ${inquiryProgress}`, 'aiContact', 'list', () => openInquiry()],
     done: [tr('nextDone', lang), 'openReplies', 'check', () => openInquiry()],
@@ -177,6 +179,9 @@ export function EvaluationPanel({ comparison,sectionRequest,jump,evaluationPendi
     </div> : !result || !decision ? <div className="not-evaluated"><Icon name="draw" size={36} /><h2>{tr(boundaryEdited ? 'boundaryChanged' : 'parcelReady', lang)}</h2>{drawing && <button className="button primary wide" onClick={onEvaluate}>{tr('evaluate', lang)}<Icon name="arrow" /></button>}</div> : <>
         <div className={`result-overview ${decision.verdict}`} data-testid="evaluation-result" data-verdict={decision.verdict}>
           <div className="result-line" title={`${tr('evaluated', lang)} · ${jstDate(result.evaluatedAt, lang)} JST`}><span className={`verdict-label ${decision.verdict}`}><span className="status-dot" />{[decision.label, fittingTarget(result, assumptions, lang), capacityNote(result, lang)].filter(Boolean).join(' · ')}</span></div>
+          {result.powerAnswer && <p className="small" data-testid="imported-power-answer">{powerAnswerSummary(result.powerAnswer, assumptions.powerAnswerMaxMonths, lang)}</p>}
+          {result.separation && <p className="small"><strong>{separationTitle[lang]}</strong> · {separationValue(result.separation, lang)}</p>}
+          {site.importNotes && <p className="small"><strong>{text('取込メモ', 'Import notes')[lang]}</strong> · {site.importNotes}</p>}
           {result.knockouts.length > 0 && <p className="knockout-reason" title={result.knockouts[0][lang]}>{reasons[0].label}</p>}
           <div className={`score-line ${result.knockouts.length ? 'reference-score' : ''}`}><div className="score-number"><strong data-testid="score">{result.score}</strong><span>/ 100</span></div><div className="score-caption">{tr(result.knockouts.length ? 'referenceScore' : 'score', lang)}</div></div>
           <BriefSection id="reasons" heading={tr('results',lang)}><div className="top-reasons" data-testid="top-reasons">

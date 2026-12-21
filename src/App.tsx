@@ -7,7 +7,7 @@ import { Account, AccountHeader } from './backend/account'
 import { useLotEvaluation } from './components/useLotEvaluation'
 import { lotCaption, LotSource } from './components/LotSource'
 import { Suspense, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { area, booleanPointInPolygon, centroid } from '@turf/turf'
+import { area, centroid } from '@turf/turf'
 import type { Position } from 'geojson'
 import { DEFAULTS, HAZARD_CATALOG } from './config'
 import { usePlanningEvaluation } from './components/usePlanningEvaluation'
@@ -18,13 +18,14 @@ import { landNames, landBasis, landSources, okayamaNote } from './engine/landUse
 import { useFillEvaluation } from './components/useFillEvaluation'
 import { fillBasis, fillKinds, fillSource } from './engine/fillRegulation'
 import { combinedAddressName, importedAddress, addressLots, geocoderLocality, lotSearchPlaceLabel, sitePlace } from './engine/addressLots'
-import { collectEvidence, GSI_POWER_SOURCE, dataUrl, loadPower, mergeAssets, REGIONS, reverseAddress, samplePolygon, registryCenter, loadRegistryLots, REGISTRY_SOURCE_PROPERTY, searchAddress, setExternalServices, SAMPLES } from './data'
+import { collectEvidence, GSI_POWER_SOURCE, dataUrl, loadPower, mergeAssets, REGIONS, reverseAddress, samplePolygon, registryCenter, REGISTRY_SOURCE_PROPERTY, searchAddress, setExternalServices, SAMPLES } from './data'
 import { jstDate } from './format'
 import { intersectZoning } from './engine/evaluate'
 import { evaluateSite, projectDecision } from './engine/project'
 import { bathyStats } from './bathymetry'
 import { editLayout, validateLayout, type LayoutAction } from './engine/layout'
 import { pickBlock } from './engine/features'
+import { addressBoundary, bundledAddressLot } from './engine/addressBoundary'
 import { polygonFromVertices, rectangle, revisedSite } from './engine/geometry'
 import { sampleShortName, tr } from './i18n'
 import type { UiKey } from './i18n'
@@ -57,6 +58,7 @@ const FacilityEditor = lazyRetry(() => import('./components/FacilityEditor').the
 const AssumptionsEditor = lazyRetry(() => import('./components/Assumptions').then(module => ({ default: module.AssumptionsEditor })))
 const OfficeProgress = lazyRetry(() => import('./components/OfficeProgress').then(module => ({ default: module.OfficeProgress })))
 const Comparison = lazyRetry(() => import('./components/Comparison').then(module => ({ default: module.Comparison })))
+const BulkImport = lazyRetry(() => import('./components/BulkImport'))
 const Survey = lazyRetry(() => import('./components/SurveyDeliverable').then(m => ({ default: m.SurveyDeliverable })))
 const Report = lazyRetry(() => import('./components/Report').then(module => ({ default: module.Report })))
 const FacilityView = lazyRetry(() => import('./components/FacilityView').then(module => ({ default: module.FacilityView })))
@@ -106,7 +108,8 @@ export default function App() {
   const [discipline, setDiscipline] = useState<Discipline>('all')
   const [progressTopic,setProgressTopic]=useState<string>()
   const [facilityPick, setFacilityPick] = useState<string | null>(null)
-  const [modal, setModal] = useState<'assumptions' | 'compare' | 'survey' | 'report' | 'sources' | 'answers' | 'progress' | 'seabed' | 'facility' | null>(null)
+  const [modal, setModal] = useState<'assumptions' | 'compare' | 'bulk' | 'survey' | 'report' | 'sources' | 'answers' | 'progress' | 'seabed' | 'facility' | null>(null)
+  const [bulkOpened, setBulkOpened] = useState(false)
   const [snapshot, setSnapshot] = useState<string | null>(null)
   const [capturing, setCapturing] = useState(false)
   const [inquiriesOpen, setInquiriesOpen] = useState(false)
@@ -177,7 +180,7 @@ export default function App() {
   const [roadExtras, setRoadExtras] = useState<{ parcel: Site['polygon']; roads?: Assets; failed?:boolean }>()
   const parcel = site?.polygon
   const routeAssets = external && parcel === roadExtras?.parcel ? roadExtras?.roads : undefined
-  const siteId = site?.id, ocean = site?.ocean
+  const siteId = site?.id, ocean = site?.ocean, powerAnswer = site?.powerAnswer
   const [fillRetry,setFillRetry] = useState(0)
   const [localityAttempt,setLocalityAttempt]=useState<{parcel:Site['polygon'];retry:number}>()
   const localityCached = !!(site?.localityVerified && site.municipalityCode && site.municipality && site.reverseLocality)
@@ -197,10 +200,10 @@ export default function App() {
     }).finally(()=>{if (!abort.signal.aborted) setLocalityAttempt({parcel,retry:fillRetry})})
     return () => abort.abort()
   }, [external,siteId,parcel,mode,localityCached,fillRetry])
-  const planning = usePlanningEvaluation(ocean ? null : site,fillRetry,external && mode==='none' && !localityCached && (localityAttempt?.parcel!==parcel || localityAttempt?.retry!==fillRetry))
+  const planning = usePlanningEvaluation(ocean ? null : site,fillRetry,external && mode==='none' && !localityCached && (localityAttempt?.parcel!==parcel || localityAttempt?.retry!==fillRetry), !!assumptions.residenceSeparationM)
   const baseEvaluation = useMemo(() => siteId && parcel && evidence
-    ? evaluateSite({id:siteId, polygon:parcel, ocean}, assumptions, {...evidence,planning}, layout, routeAssets)
-    : null, [siteId, parcel, ocean, assumptions, evidence, planning, layout, routeAssets])
+    ? evaluateSite({id:siteId, polygon:parcel, ocean, powerAnswer}, assumptions, {...evidence,planning}, layout, routeAssets)
+    : null, [siteId, parcel, ocean, powerAnswer, assumptions, evidence, planning, layout, routeAssets])
   const evaluated = useLotEvaluation(site, baseEvaluation)
   const {pp,fill} = useFillEvaluation(site,!!evaluated && !ocean,fillRetry)
   const landUse = useLandUseEvaluation(evaluated && !ocean ? site : null,pp,fillRetry)
@@ -538,32 +541,20 @@ export default function App() {
       setBoundaryEdited(false); setMode('none'); setVertices([]); invalidate(next); setBlockMessage(message)
       map.current?.focus(next); void runEvaluation(next)
     }
-    const square = (why?: Text) => {
-      const width = Math.sqrt(rectangleHa * 10000 * 1.25)
-      finish(rectangle(position, width, width / 1.25),
-        text('住所の位置に置いた仮の矩形。地籍・所有境界ではありません。', 'Provisional rectangle on the address. Not cadastral or ownership boundaries.'),
-        text(`道路ブロックを取れなかったため${why ? `（${why.ja}）` : ''}、住所の位置に ${rectangleHa} ha の矩形を置いて評価しました。「区画を指定」から描き直せます。`,
-          `No road block${why ? ` (${why.en})` : ''}, so a ${rectangleHa} ha rectangle was placed on the address and evaluated. Redraw it from "Select parcel".`))
-    }
-    const block = () => loadPower(rectangle(position, 100, 100), undefined, external).then(data => {
-      const proposed = data.state === 'unavailable' || data.featuresUnknown ? { polygon: null, reason: data.featureReason ?? data.reason } : pickBlock(position, data.assets)
-      if (proposed.polygon) finish(proposed.polygon,
-        text('OSM道路・水路・鉄道で囲まれたブロック。地籍ではありません。筆界は登記所で確認します。', 'Road / waterway / railway-bounded OSM block, not cadastral. Check lot boundaries in the registry.'),
-        text('住所を含む道路ブロックを仮の敷地にして評価しました。地籍ではありません。「区画を指定」から調整できます。', 'Evaluated the road block that holds the address as a provisional site. Not cadastral; adjust it from "Select parcel".'))
-      else square(proposed.reason)
-    }).catch(() => square())
+    const block = () => addressBoundary(position, rectangleHa, external).then(({ polygon, basis, kind, reason }) => {
+      finish(polygon, basis, kind === 'block'
+        ? text('住所を含む道路ブロックを仮の敷地にして評価しました。地籍ではありません。「区画を指定」から調整できます。', 'Evaluated the road block that holds the address as a provisional site. Not cadastral; adjust it from "Select parcel".')
+        : text(`道路ブロックを取れなかったため${reason ? `（${reason.ja}）` : ''}、住所の位置に ${rectangleHa} ha の矩形を置いて評価しました。「区画を指定」から描き直せます。`,
+          `No road block${reason ? ` (${reason.en})` : ''}, so a ${rectangleHa} ha rectangle was placed on the address and evaluated. Redraw it from "Select parcel".`))
+    }).catch(() => {
+      if (request.current === id) setNotice('evaluateError')
+    })
     // Where the registry map is bundled, the lot itself is the site: the typed lot number in the typed locality,
     // or else the lot under the address point when it is large enough to matter (1,000 m², JR's smallest site).
     const registryLot = async () => {
-      const d = 0.015
-      const lots = await loadRegistryLots([position[0] - d, position[1] - d, position[0] + d, position[1] + d]).catch(() => null)
-      if (!lots?.length) return
-      const { confidence, normalizeLot, parseLotQuery } = await import('./engine/lotSearch')
-      const query = parseLotQuery(`${seed.addressText} ${seed.lotText}`.trim())
-      const away = (f: (typeof lots)[number]) => { const [x, y] = f.geometry.coordinates[0][0]; return (x - position[0]) ** 2 + (y - position[1]) ** 2 }
-      const named = query.lots[0] && lots.filter(f => normalizeLot(f.properties.地番) === query.lots[0] && confidence(f.properties, query) === 'exact').sort((a, b) => away(a) - away(b))[0]
-      const here = named || lots.find(f => booleanPointInPolygon(position, f))
-      if (!here || (!named && area(here) < 1000)) return
+      const match = await bundledAddressLot(position, undefined, `${seed.addressText} ${seed.lotText}`)
+      if (!match) return
+      const { here, named } = match
       const p = here.properties
       const place = [p.大字名, p.丁目名, p.小字名].filter(Boolean).join('')
       const source = p[REGISTRY_SOURCE_PROPERTY].split('|')[0]
@@ -652,6 +643,15 @@ export default function App() {
   const persist = (next: SavedSite[]) => {
     try { writeSaved(next,saved); setSaved(next); setNotice(previous => previous === 'saveFailed' ? null : previous); return true }
     catch { setNotice('saveFailed'); return false }
+  }
+  const saveBatchSite = (entry: SavedSite) => {
+    const { sites } = readSaved()
+    try {
+      const next = [...sites, entry]
+      writeSaved(next, sites)
+      setSaved(next)
+      return true
+    } catch { return false }
   }
   const changeExternal = (enabled: boolean) => {
     setExternalServices(enabled)
@@ -853,7 +853,7 @@ export default function App() {
             </div>)}</div>{layers.landslide && !layers.flood && !layers.surge && !layers.tsunami && <p className="sidebar-hint">{tr('hazardLegend', lang)}</p>}
           </>}
         </div>
-<div className="drawer-actions"><button className="text-button" onClick={() => { setDrawerOpen(false); setModal('assumptions') }}><Icon name="settings" />{tr('assumptions', lang)}</button><button className="text-button" onClick={() => { setDrawerOpen(false); setModal('compare') }}><Icon name="compare" />{tr('compare', lang)} ({saved.length})</button></div>
+<div className="drawer-actions"><button className="text-button" onClick={() => { setDrawerOpen(false); setModal('assumptions') }}><Icon name="settings" />{tr('assumptions', lang)}</button><button className="text-button" onClick={() => { setDrawerOpen(false); setModal('compare') }}><Icon name="compare" />{tr('compare', lang)} ({saved.length})</button><button className="text-button" onClick={() => { setDrawerOpen(false); setBulkOpened(true); setModal('bulk') }}><Icon name="list" />{tr('bulkImport', lang)}</button></div>
         <div className="sidebar-footer">
           <div className="privacy-disclosure"><label><input type="checkbox" checked={external} onChange={event => changeExternal(event.target.checked)} />{tr('externalServices', lang)}</label><Tip label={tr('aboutExternal', lang)} placement="up end">{external ? <><p><b>{tr('externalSummary', lang)}</b></p><p>{tr('externalNotice', lang)}</p></> : <p>{tr('bundledOnly', lang)}</p>}</Tip></div>
           <button className="text-button" data-testid="open-office-progress" onClick={() => { setDrawerOpen(false); setProgressTopic(undefined); setModal('progress') }}><Icon name="report" size={15} />{PROGRESS_TITLE[lang]}<Icon name="arrow" size={13} /></button>
@@ -941,6 +941,7 @@ export default function App() {
     <Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
     {modal === 'assumptions' && <SectionBoundary lang={lang} modalTitle={tr('assumptions', lang)} onClose={() => setModal(null)}><Suspense fallback={null}><AssumptionsEditor values={assumptions} result={result} onChange={setAssumptions} onClose={() => setModal(null)} lang={lang} /></Suspense></SectionBoundary>}
     {modal === 'compare' && <RecoveryBoundary lang={lang} onClose={() => setModal(null)}><Comparison saved={saved} onOpen={openSaved} onRemove={id => { if (site?.id === id) setWorkingReplies({site, inquiries: inquiryRecords}); persist(saved.filter(s => s.site.id !== id)) }} onClose={() => setModal(null)} lang={lang} /></RecoveryBoundary>}
+    {bulkOpened && <SectionBoundary lang={lang} modalTitle={tr('bulkImport', lang)} onClose={() => { setModal(null); setBulkOpened(false) }}><Suspense fallback={modal === 'bulk' && <Modal title={tr('bulkImport', lang)} lang={lang} onClose={() => setModal(null)}><p className="dialog-content">{tr('loadingView', lang)}</p></Modal>}><BulkImport open={modal === 'bulk'} lang={lang} assumptions={assumptions} external={external} rectangleHa={rectangleHa} onSave={saveBatchSite} onOpen={entry => openSaved(entry, false)} onClose={() => setModal(null)} /></Suspense></SectionBoundary>}
     {modal === 'seabed' && site && result && <Modal title={lang === 'ja' ? `海底3Dビュー · ${site.name.ja}` : `Seabed 3D · ${site.name.en}`} lang={lang} className="seabed-dialog" onClose={() => setModal(null)}><SectionBoundary lang={lang}><Suspense fallback={<div className="seabed-status">…</div>}><SeabedView site={site} evaluation={result} lang={lang} /></Suspense></SectionBoundary></Modal>}
     {modal === 'facility' && site && result && <Modal title={lang === 'ja' ? `設備3Dクローズアップ · ${site.name.ja}` : `Equipment close-up 3D · ${site.name.en}`} lang={lang} className="seabed-dialog facility-dialog" onClose={() => setModal(null)}><SectionBoundary lang={lang}><Suspense fallback={<div className="facility-status">…</div>}><FacilityView site={site} result={result} assumptions={assumptions} lang={lang} selected={facilityPick ?? undefined} onSelect={setFacilityPick} /></Suspense></SectionBoundary></Modal>}
     {choices && <Modal title={text(`区画を選択（${choices.entries.length}件）`, `Choose a parcel (${choices.entries.length})`)[lang]} onClose={() => setChoices(null)} lang={lang}>
