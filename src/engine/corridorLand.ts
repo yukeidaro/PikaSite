@@ -1,14 +1,13 @@
-import { area, bbox, booleanIntersects, difference, featureCollection, intersect, lineString } from '@turf/turf'
+import { area, bbox, booleanIntersects, difference, featureCollection, lineString } from '@turf/turf'
 import type { Feature, Polygon } from 'geojson'
 import { REGISTRY_SOURCE_PROPERTY, loadRegistryLots } from '../data'
 import type { Assets } from '../types'
 import { minimumPieces, type Shape } from './corridor'
 import { PROPOSAL } from './corridorRank'
-import { checkExistingFeatures, mergeAreas } from './features'
+import { checkExistingFeatures, mergeAreas, siteClipper } from './features'
 import { boundaryDistanceKm } from './frontage'
 import { boundsOverlap } from './lots'
 
-const intersectArea = (a: Shape, b: Shape) => intersect(featureCollection([a, b]))
 const largest = (shape: Shape | null) => minimumPieces(shape, 0).reduce((max, piece) => Math.max(max, piece.areaM2), 0)
 
 export function currentUseDetails(site: Feature<Polygon>, features: Assets['features'] | null) {
@@ -16,12 +15,13 @@ export function currentUseDetails(site: Feature<Polygon>, features: Assets['feat
     parkingShare: null, roadTrackShare: null, mostlyTraffic: null }
   if (!features) return { land: unknown, existing: undefined }
   const total = area(site)
+  const clip = siteClipper(site)
   const existing = checkExistingFeatures(site, { state: 'bundled', retrievedAt: '', assets: featureCollection(
     features.filter(f => f.properties.building || f.properties.highway || f.properties.railway),
-  ) })
+  ) }, clip)
   const parking = mergeAreas(features.flatMap(f => {
     if (f.properties.amenity !== 'parking' || (f.geometry.type !== 'Polygon' && f.geometry.type !== 'MultiPolygon')) return []
-    return intersectArea(site, { ...f, geometry: f.geometry }) ?? []
+    return clip({ ...f, geometry: f.geometry }) ?? []
   }))
   const buildings = mergeAreas(existing.buildings.features.flatMap(f => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'
     ? [{ ...f, geometry: f.geometry }] : []))
@@ -68,10 +68,11 @@ type Lots = NonNullable<Awaited<ReturnType<typeof loadRegistryLots>>>
 export function matchRegistry(site: Feature<Polygon>, lots: Lots | null) {
   const total = area(site)
   const bounds = bbox(site)
+  const clip = siteClipper(site)
   const matches = new Map<string, { shapes: Shape[]; parts: Lots; source: string; date: string }>()
   for (const lot of lots ?? []) {
     if (!boundsOverlap(bounds, bbox(lot))) continue
-    const overlap = intersectArea(site, lot)
+    const overlap = clip(lot)
     if (!overlap || area(overlap) <= 1) continue
     const p = lot.properties
     const id = [p.市区町村コード, p.大字コード, p.丁目コード, p.小字コード, p.予備コード, p.地番].map(value => value || '-').join('/')

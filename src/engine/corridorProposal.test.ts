@@ -1,4 +1,4 @@
-import { bboxPolygon, lineString } from '@turf/turf'
+import { area, bboxPolygon, lineString, polygon } from '@turf/turf'
 import { describe, expect, it } from 'vitest'
 import { scanCorridor, type Candidate, type RailwayLand } from './corridor'
 import { currentUse, matchRegistry, roadAccess } from './corridorLand'
@@ -55,6 +55,14 @@ describe('railway proposal evidence', () => {
     expect(partial.ids).toEqual(['22138/-/-/-/-/1'])
     expect(partial.areaM2).toBeGreaterThan(1000)
     expect(partial.snap).toBeNull()
+  })
+
+  it('preserves split lot areas across cached clipping windows and excludes holes', () => {
+    const bottom = Array.from({ length: 301 }, (_, i) => [137.698 + i * .00002, 34.698])
+    const hole = bboxPolygon([137.69985, 34.69985, 137.70015, 34.70015])
+    const cut = polygon([[...bottom, [137.704, 34.704], [137.698, 34.704], bottom[0]], hole.geometry.coordinates[0]])
+    const lot = { ...bboxPolygon([137.6997, 34.6997, 137.7003, 34.7003]), properties: { 地番: '1' } }
+    expect(matchRegistry(cut, [lot]).areaM2).toBeCloseTo(area(lot) - area(hole), 3)
   })
 
   it('distinguishes mapped proximity, tagged width and actual road access', () => {

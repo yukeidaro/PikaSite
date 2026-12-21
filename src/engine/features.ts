@@ -1,4 +1,4 @@
-import { area, bbox, booleanPointInPolygon, buffer, difference, featureCollection, intersect, length, lineIntersect, lineString, midpoint, multiPolygon, point, polygon, polygonize, truncate, union } from '@turf/turf'
+import { area, bbox, bboxPolygon, booleanPointInPolygon, buffer, difference, featureCollection, geojsonRbush, intersect, length, lineIntersect, lineSegment, lineString, midpoint, multiPolygon, point, polygon, polygonize, truncate, union } from '@turf/turf'
 import type { Feature, LineString, MultiPolygon, Polygon, Position } from 'geojson'
 import type { Assets, ExistingFeatures, PowerData, Text } from '../types'
 import { text } from '../types'
@@ -19,13 +19,14 @@ function lineParts(asset: Assets['features'][number]): Feature<LineString>[] {
     : g.type === 'MultiLineString' ? g.coordinates.map(coordinates => lineString(coordinates, asset.properties)) : []
 }
 
-function insideLength(line: Feature<LineString>, site: Feature<Polygon>, interior: ReturnType<typeof buffer>): number {
+function insideLength(line: Feature<LineString>, interior: ReturnType<typeof buffer>,
+  cutsAt: (segment: Feature<LineString>) => Position[]): number {
   if (!interior || interior.type !== 'Feature') return 0
   let meters = 0
   for (let i = 1; i < line.geometry.coordinates.length; i++) {
     const a = line.geometry.coordinates[i - 1], b = line.geometry.coordinates[i]
     const segment = lineString([a, b])
-    const cuts = [a, ...lineIntersect(segment, site).features.map(f => f.geometry.coordinates), b]
+    const cuts = [a, ...cutsAt(segment), b]
       .sort((p, q) => (p[0] - a[0]) ** 2 + (p[1] - a[1]) ** 2 - ((q[0] - a[0]) ** 2 + (q[1] - a[1]) ** 2))
     for (let j = 1; j < cuts.length; j++) {
       if (booleanPointInPolygon(midpoint(cuts[j - 1], cuts[j]), interior, { ignoreBoundary: true }))
@@ -67,7 +68,32 @@ export function mergeAreas(parts: Feature<Polygon | MultiPolygon>[]): Feature<Po
   }
 }
 
-export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData): ExistingFeatures {
+type Shape = Feature<Polygon | MultiPolygon>
+export function siteClipper(site: Shape) {
+  const cache = new Map<string, Shape | null>()
+  const polygons = site.geometry.type === 'Polygon' ? [site.geometry.coordinates] : site.geometry.coordinates
+  const complex = polygons.reduce((sum, rings) => sum + rings.reduce((n, ring) => n + ring.length, 0), 0) >= 300
+  return (feature: Shape): Shape | null => {
+    const [w, s, e, n] = bbox(feature)
+    const step = .002
+    // Cache small windows of complex outlines so thousands of lots/buildings don't reclip the whole site.
+    if (!complex || e - w >= step || n - s >= step)
+      return intersect(featureCollection([site, feature]))
+    const parts: Shape[] = []
+    for (let x = Math.floor(w / step); x <= Math.floor(e / step); x++) {
+      for (let y = Math.floor(s / step); y <= Math.floor(n / step); y++) {
+        const key = `${x}/${y}`
+        if (!cache.has(key)) cache.set(key, intersect(featureCollection([site, bboxPolygon([x * step, y * step, (x + 1) * step, (y + 1) * step])])))
+        const window = cache.get(key)
+        const part = window && intersect(featureCollection([window, feature]))
+        if (part) parts.push(part)
+      }
+    }
+    return parts.length > 1 ? union(featureCollection(parts)) : parts[0] ?? null
+  }
+}
+
+export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData, clip = (feature: Shape) => intersect(featureCollection([site, feature]))): ExistingFeatures {
   const result: ExistingFeatures = {
     state: power.state === 'unavailable' || power.featuresUnknown ? 'unknown' : 'known',
     crossings: [], buildings: { type: 'FeatureCollection', features: [] }, buildingAreaM2: 0,
@@ -78,28 +104,30 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData):
   const exclusions: Feature<Polygon | MultiPolygon>[] = []
   const corridors: Feature<Polygon | MultiPolygon>[] = []
   const interior = buffer(site, -.2, { units: 'meters', steps: 2 })
+  const edges = geojsonRbush<LineString>().load(lineSegment(site))
   for (const asset of power.assets.features) {
     const b = bbox(asset)
     if (b[0] > e || b[2] < w || b[1] > n || b[3] < s) continue
     const p = asset.properties
     if (p.building && p.building !== 'no' && ['Polygon', 'MultiPolygon'].includes(asset.geometry.type)) {
-      const clip = intersect(featureCollection([site, asset as Feature<Polygon | MultiPolygon>]))
-      if (clip && area(clip) > 1) {
-        result.buildings.features.push({ ...clip, properties: p, id: asset.id })
-        exclusions.push(clip)
+      const overlap = clip(asset as Shape)
+      if (overlap && area(overlap) > 1) {
+        result.buildings.features.push({ ...overlap, properties: p, id: asset.id })
+        exclusions.push(overlap)
       }
     }
     const kind = p.highway ? 'road' : p.railway && !['abandoned', 'disused', 'proposed'].includes(String(p.railway)) ? 'railway' : p.waterway ? 'waterway' : null
     if (!kind) continue
     for (const line of lineParts(asset)) {
-      const meters = insideLength(line, site, interior)
+      const meters = insideLength(line, interior, segment =>
+        edges.search(segment).features.flatMap(edge => lineIntersect(segment, edge).features.map(f => f.geometry.coordinates)))
       if (meters <= 1) continue
       const cls = String(p.highway ?? p.railway ?? p.waterway)
       const widthM = CORRIDOR_WIDTHS[cls] ?? CORRIDOR_WIDTHS[kind] ?? 8
       result.crossings.push({ id: String(asset.id ?? p.id ?? ''), kind, class: cls, lengthM: meters, widthM })
       const band = buffer(line, widthM / 2, { units: 'meters', steps: 4 })
-      const clip = band ? intersect(featureCollection([site, band])) : null
-      if (clip) { corridors.push(clip); exclusions.push(clip) }
+      const overlap = band ? clip(band) : null
+      if (overlap) { corridors.push(overlap); exclusions.push(overlap) }
     }
   }
   result.corridors = mergeAreas(corridors)

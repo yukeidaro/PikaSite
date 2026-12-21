@@ -116,6 +116,15 @@ type PackOptions = {
   /** The caller only asks whether the target fits: compact layouts are tried only when the grid gives no capacity, and only halls that could reach the target. */
   targetOnly?: boolean
 }
+export function emptyTestFit(angle = 0, buildable: TestFit['buildable'] = null, option: TestFit['option'] = 'A'): TestFit {
+  return {
+    features: { type: 'FeatureCollection', features: [] }, hallFootprintM2: 0, floorAreaM2: 0, footprintM2: 0,
+    innerAreaM2: buildable ? area(buildable) : 0, itMw: 0, mva: 0, supplyKw: 0, voltage: indicativeVoltage(0), transformers: 0,
+    generators: 0, requiredAreaM2: null, requiredParcel: null, rackPotentialMw: 0, equipmentLimitMw: 0,
+    targetFits: false, angle, buildable, option, shapeEfficiency: 0,
+  }
+}
+
 function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage?: number, far?: number, options: PackOptions = {}): TestFit {
   const a = assumptions
   const heights: Record<LayoutProperties['role'], number> = {
@@ -129,10 +138,7 @@ function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage
   const inset = a.setbackM === 0 ? site : buffer(site, -a.setbackM, { units: 'meters', steps: 4 })
   const inner = stableArea(inset && options.available !== null ? options.available ? intersect(featureCollection([inset, options.available])) : inset : null)
   const base: TestFit = {
-    features: { type: 'FeatureCollection', features: [] }, hallFootprintM2: 0, floorAreaM2: 0, footprintM2: 0, innerAreaM2: inner ? area(inner) : 0,
-    itMw: 0, mva: 0, supplyKw: 0, voltage: indicativeVoltage(0), transformers: 0, generators: 0,
-    requiredAreaM2: null, requiredParcel: null, rackPotentialMw: 0, equipmentLimitMw: 0,
-    targetFits: false, angle: bestAngle, buildable: inner, option: options.option ?? 'A', shapeEfficiency: 0,
+    ...emptyTestFit(bestAngle, inner, options.option),
     reason: text('12枠の等面積配置と5枠の小規模配置では、道路で全棟を接続した設備一式を確認できません。セットバック・容積率・設備面積を含む概念探索の限界で、物理的・法的な開発不可の証明ではありません。', 'Neither the 12-slot grid nor compact five-module concept found a road-served full-plant layout within setbacks, FAR and plant-area assumptions. This is a concept-search limit, not proof of physical or legal impossibility.'),
   }
   if (!inner || area(inner) < 100) return (options.finalize ?? (fit => fit))(base)

@@ -7,12 +7,12 @@ import { currentUseAssets, liquefactionData, type CorridorResult } from './corri
 import { currentUseDetails, matchRegistry, roadAccess } from './corridorLand'
 import { type CorridorCity } from './corridorOptions'
 import { PROPOSAL, proposalRank, type HazardFact } from './corridorRank'
+import { evaluate } from './evaluate'
 import { stableArea } from './features'
 import { fetchFrontage } from './gsiTransmission'
 import { receivingVoltages } from './layout'
 import { boundsOverlap } from './lots'
 import { planningData } from './planningData'
-import { evaluateSite } from './project'
 import { nearestResidentialFeature } from './residenceSeparation'
 
 const homeTags = new Set(['residential', 'apartments', 'house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'dormitory'])
@@ -66,7 +66,7 @@ export async function evaluateProposal(candidate: Candidate, scan: ProposalEvide
     featuresUnknown: !existing, roadsUnknown: !roads.some(f => !!f.properties.highway) } }
   const assumptions = { ...DEFAULTS, facilityType: 'small' as const, minAreaHa: minimum / 10000, residenceSeparationM: PROPOSAL.homesM }
   const reference = pointOnFeature(site).geometry.coordinates
-  const result = evaluateSite({ id: 'corridor', polygon: site }, assumptions, evidence, undefined, undefined,
+  const result = evaluate(site, assumptions, evidence, undefined, undefined,
     { receivingKw: PROPOSAL.receivingKw, reference, existing })
   const indicative = receivingVoltages(PROPOSAL.receivingKw, power.region?.utilityArea)
   const supply = result.nearestSupply

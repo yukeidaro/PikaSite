@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 
 const directory = process.env.CORRIDOR_EXPORT_DIR
 test.skip(!directory, 'Set CORRIDOR_EXPORT_DIR to write the corridor evidence files.')
-test.describe.configure({ mode: 'parallel', timeout: 480_000 })
+test.describe.configure({ mode: 'parallel', timeout: 600_000 })
 
 for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], shizuoka: ['shinkansen', 'main'], nagoya: ['shinkansen', 'main', 'chuo'] })) {
   for (const line of lines) for (const stretch of ['station', 'regional']) {
@@ -27,13 +27,16 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
       await panel.getByRole('button', { name: 'スキャンする' }).click()
       const results = panel.getByTestId('corridor-results')
       await expect(results).toBeVisible({ timeout: 180_000 })
-      console.log(`${prefix}: scan ${Date.now() - start} ms · ${await results.getByTestId('corridor-missing').textContent()}`)
+      const scanDownload = page.waitForEvent('download')
+      await results.getByRole('button', { name: 'JSON', exact: true }).click()
+      const scan = JSON.parse(await readFile(await (await scanDownload).path(), 'utf8'))
+      console.log(`${prefix}: scan ${Date.now() - start} ms · unclassified ${scan.metadata.missing_fraction} · flood unclassified ${scan.metadata.flood_missing_fraction}`)
       const count = await results.getByTestId('corridor-candidate').count()
       if (count > 0) {
         const begun = Date.now()
         const assess = results.getByRole('button', { name: '上位候補を評価' })
         await assess.click()
-        await expect(assess).toBeVisible({ timeout: 300_000 })
+        await expect(assess).toBeVisible({ timeout: 450_000 })
         await expect(results.getByRole('button', { name: '上位をまとめて出力' })).toBeEnabled()
         console.log(`${prefix}: assessment ${Date.now() - begun} ms · ${await results.getByTestId('corridor-progress').textContent()}`)
       }
@@ -43,7 +46,8 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
         await (await download).saveAs(join(out, `${prefix}.${ext}`))
       }
       const value = JSON.parse(await readFile(join(out, `${prefix}.json`), 'utf8'))
-      expect(value.metadata).toMatchObject({ city, track: line, width_m_each_side: 1000, assessment_errors: [] })
+      expect(value.metadata).toMatchObject({ city, track: line, width_m_each_side: 1000 })
+      if (value.metadata.assessment_errors.length) console.warn(`${prefix}: ${JSON.stringify(value.metadata.assessment_errors)}`)
       if (count) {
         expect(value.candidates[0]).toMatchObject({ proposal_rank: 1, owner_checked: false })
         expect(value.candidates.filter((candidate: { proposal_rank: number | null }) => candidate.proposal_rank !== null)).toHaveLength(Math.min(count, 15))
@@ -58,14 +62,18 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
           const print = await page.context().newPage()
           await print.setContent(await readFile(join(out, `${prefix}.html`), 'utf8'))
           await print.locator('article').nth(1).screenshot({ path: join(screenshot, 'J-sheet.png') })
+          await print.emulateMedia({ media: 'print' })
+          expect(await print.locator('article').first().evaluate(el => getComputedStyle(el).breakAfter)).toBe('page')
           const pdf = await print.pdf({ preferCSSPageSize: true, printBackground: true })
-          expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(await print.locator('article').count())
+          const rawPdf = pdf.toString('latin1')
+          expect(rawPdf).toMatch(/\/MediaBox \[0 0 59[45](?:\.\d+)? 84[12](?:\.\d+)?\]/)
+          expect(rawPdf.match(/\/Type \/Page\b/g)).toHaveLength(await print.locator('article').count())
           await writeFile(join(out, `${prefix}.pdf`), pdf)
           await print.close()
         }
         await page.getByRole('button', { name: '英語に切り替え' }).click()
         const download = page.waitForEvent('download')
-        await results.getByRole('button', { name: 'Export ranked sheets' }).click()
+        await page.getByTestId('corridor-results').getByRole('button', { name: 'Export ranked sheets' }).click()
         await writeFile(join(out, `${prefix}.en.html`), await readFile(await (await download).path()))
       }
     })

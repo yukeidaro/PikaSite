@@ -8,7 +8,7 @@ import type { Feature, Geometry, MultiPolygon, Polygon, Position } from 'geojson
 import { GSI_DEM_DOC, HAZARD_CATALOG, SCORE_CAP_EXPLANATION, SCREENING, scoringWeights, WEIGHTS, WORST_METRIC_CAP, ZONING_CATALOG, ZONING_POLICY } from '../config'
 import type { Assets, Assumptions, Category, CategoryKey, Evaluation, Evidence, Finding, LayoutInput, Metric, Nearest, RasterStats, Text, Verdict, ZoningData } from '../types'
 import { text } from '../types'
-import { createTestFit, receivingVoltages } from './layout'
+import { createTestFit, emptyTestFit, receivingVoltages } from './layout'
 import { orientedBounds } from './geometry'
 import { zoneNames,planningBasis,planningSource,planningValue } from './planningData'
 import { zoningProperties } from '../validation'
@@ -156,8 +156,9 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const vintage = national ? '2024' : evidence.zoning.vintage
   const nationalValue = national && text(planningValue(national,'zone','ja'),planningValue(national,'zone','en'))
   const existing = screen?.existing ?? checkExistingFeatures(site, power)
-  const fit = createTestFit(site, a, zoning.knownFraction >= .999 ? zoning.coverage : zoning.coverage ? Math.min(a.coverage, zoning.coverage) : undefined, zoning.far,
-    { available: screen ? null : existing.available, gridSide: screen ? undefined : nearestAsset(origin, substations)?.coordinates }, layout)
+  const fit = screen ? emptyTestFit() : createTestFit(site, a,
+    zoning.knownFraction >= .999 ? zoning.coverage : zoning.coverage ? Math.min(a.coverage, zoning.coverage) : undefined, zoning.far,
+    { available: existing.available, gridSide: nearestAsset(origin, substations)?.coordinates }, layout)
   const receivingKw = screen?.receivingKw ?? fit.supplyKw
   const landUnverified = evidence.terrain.count === 0 || evidence.terrain.meanSlope === null || evidence.terrain.count < evidence.terrain.requested / 2
   const platformAdverse = (evidence.terrain.maxSlope ?? 0) > SCREENING.terrainCautionSlope || (evidence.terrain.relief ?? 0) > SCREENING.terrainCautionReliefM

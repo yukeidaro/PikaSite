@@ -93,7 +93,7 @@ function details(row: RankedProposal, lang: Lang, t: Copy) {
 }
 
 export async function proposalHtml(rows: RankedProposal[], lines: Feature<LineString>[], lang: Lang, context: string, osmDate: string, combined: boolean, t: Copy) {
-  const response = await fetch(printStyleUrl, { signal: AbortSignal.timeout(5000) })
+  const response = await fetch(printStyleUrl, { headers: { Accept: 'text/css' }, signal: AbortSignal.timeout(5000) })
   if (!response.ok) throw new Error(`Print style HTTP ${response.status}`)
   const style = await response.text()
   const unknown = t('unknown')
