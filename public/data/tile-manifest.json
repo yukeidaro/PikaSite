@@ -1,5 +1,5 @@
 {
-  "retrievedAt": "2026-12-18T16:49:14.797Z",
+  "retrievedAt": "2026-12-21T10:26:58.849Z",
   "catalog": "https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html",
   "tiles": {
     "flood/16/58278/25779": {
@@ -97258,6 +97258,3728 @@
       "retrievedAt": "2026-12-18T16:49:14.794Z",
       "path": "tiles/steep/16/57245/26148.png",
       "bytes": 1783
+    },
+    "flood/16/57837/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26021.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:27.624Z"
+    },
+    "flood/16/57837/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26022.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:27.627Z"
+    },
+    "flood/16/57837/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:27.628Z",
+      "path": "tiles/flood/16/57837/26023.png",
+      "bytes": 4846
+    },
+    "flood/16/57837/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:27.626Z",
+      "path": "tiles/flood/16/57837/26024.png",
+      "bytes": 1542
+    },
+    "flood/16/57837/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:27.819Z",
+      "path": "tiles/flood/16/57837/26025.png",
+      "bytes": 1607
+    },
+    "flood/16/57837/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.263Z",
+      "path": "tiles/flood/16/57837/26026.png",
+      "bytes": 2835
+    },
+    "flood/16/57837/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.147Z",
+      "path": "tiles/flood/16/57837/26027.png",
+      "bytes": 2083
+    },
+    "flood/16/57838/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26021.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:27.999Z"
+    },
+    "flood/16/57838/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26022.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:27.706Z"
+    },
+    "flood/16/57838/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26023.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:27.820Z"
+    },
+    "flood/16/57838/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26024.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:27.896Z"
+    },
+    "flood/16/57838/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.145Z",
+      "path": "tiles/flood/16/57838/26025.png",
+      "bytes": 1940
+    },
+    "flood/16/57838/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.596Z",
+      "path": "tiles/flood/16/57838/26026.png",
+      "bytes": 2096
+    },
+    "flood/16/57838/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.971Z",
+      "path": "tiles/flood/16/57838/26027.png",
+      "bytes": 4970
+    },
+    "flood/16/57839/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57839/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.382Z",
+      "path": "tiles/flood/16/57839/26021.png",
+      "bytes": 856
+    },
+    "flood/16/57839/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57839/26022.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:28.229Z"
+    },
+    "flood/16/57839/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57839/26023.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:28.341Z"
+    },
+    "flood/16/57839/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57839/26024.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:28.343Z"
+    },
+    "flood/16/57839/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57839/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.035Z",
+      "path": "tiles/flood/16/57839/26025.png",
+      "bytes": 1429
+    },
+    "flood/16/57839/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57839/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.868Z",
+      "path": "tiles/flood/16/57839/26026.png",
+      "bytes": 3089
+    },
+    "flood/16/57839/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57839/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.459Z",
+      "path": "tiles/flood/16/57839/26027.png",
+      "bytes": 6338
+    },
+    "flood/16/57840/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57840/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.886Z",
+      "path": "tiles/flood/16/57840/26021.png",
+      "bytes": 3552
+    },
+    "flood/16/57840/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57840/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.875Z",
+      "path": "tiles/flood/16/57840/26022.png",
+      "bytes": 2411
+    },
+    "flood/16/57840/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57840/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.615Z",
+      "path": "tiles/flood/16/57840/26023.png",
+      "bytes": 2089
+    },
+    "flood/16/57840/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57840/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:28.953Z",
+      "path": "tiles/flood/16/57840/26024.png",
+      "bytes": 1879
+    },
+    "flood/16/57840/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57840/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.296Z",
+      "path": "tiles/flood/16/57840/26025.png",
+      "bytes": 2186
+    },
+    "flood/16/57840/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57840/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.452Z",
+      "path": "tiles/flood/16/57840/26026.png",
+      "bytes": 2307
+    },
+    "flood/16/57840/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57840/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.195Z",
+      "path": "tiles/flood/16/57840/26027.png",
+      "bytes": 2960
+    },
+    "flood/16/57841/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57841/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.246Z",
+      "path": "tiles/flood/16/57841/26021.png",
+      "bytes": 1623
+    },
+    "flood/16/57841/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57841/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.462Z",
+      "path": "tiles/flood/16/57841/26022.png",
+      "bytes": 1574
+    },
+    "flood/16/57841/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57841/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.720Z",
+      "path": "tiles/flood/16/57841/26023.png",
+      "bytes": 1138
+    },
+    "flood/16/57841/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57841/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.978Z",
+      "path": "tiles/flood/16/57841/26024.png",
+      "bytes": 1363
+    },
+    "flood/16/57841/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57841/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.916Z",
+      "path": "tiles/flood/16/57841/26025.png",
+      "bytes": 2559
+    },
+    "flood/16/57841/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57841/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:29.827Z",
+      "path": "tiles/flood/16/57841/26026.png",
+      "bytes": 3366
+    },
+    "flood/16/57841/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57841/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.349Z",
+      "path": "tiles/flood/16/57841/26027.png",
+      "bytes": 3971
+    },
+    "flood/16/57842/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57842/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.245Z",
+      "path": "tiles/flood/16/57842/26021.png",
+      "bytes": 8110
+    },
+    "flood/16/57842/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57842/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.245Z",
+      "path": "tiles/flood/16/57842/26022.png",
+      "bytes": 3636
+    },
+    "flood/16/57842/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57842/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.622Z",
+      "path": "tiles/flood/16/57842/26023.png",
+      "bytes": 1223
+    },
+    "flood/16/57842/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57842/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.596Z",
+      "path": "tiles/flood/16/57842/26024.png",
+      "bytes": 2575
+    },
+    "flood/16/57842/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57842/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.443Z",
+      "path": "tiles/flood/16/57842/26025.png",
+      "bytes": 2849
+    },
+    "flood/16/57842/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57842/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.644Z",
+      "path": "tiles/flood/16/57842/26026.png",
+      "bytes": 2480
+    },
+    "flood/16/57842/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57842/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.438Z",
+      "path": "tiles/flood/16/57842/26027.png",
+      "bytes": 2104
+    },
+    "flood/16/57843/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57843/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.092Z",
+      "path": "tiles/flood/16/57843/26021.png",
+      "bytes": 5879
+    },
+    "flood/16/57843/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57843/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.766Z",
+      "path": "tiles/flood/16/57843/26022.png",
+      "bytes": 7913
+    },
+    "flood/16/57843/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57843/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:30.802Z",
+      "path": "tiles/flood/16/57843/26023.png",
+      "bytes": 6731
+    },
+    "flood/16/57843/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57843/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.066Z",
+      "path": "tiles/flood/16/57843/26024.png",
+      "bytes": 4135
+    },
+    "flood/16/57843/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57843/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.018Z",
+      "path": "tiles/flood/16/57843/26025.png",
+      "bytes": 2759
+    },
+    "flood/16/57843/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57843/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.069Z",
+      "path": "tiles/flood/16/57843/26026.png",
+      "bytes": 3289
+    },
+    "flood/16/57843/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57843/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.075Z",
+      "path": "tiles/flood/16/57843/26027.png",
+      "bytes": 2876
+    },
+    "flood/16/57844/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57844/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.489Z",
+      "path": "tiles/flood/16/57844/26021.png",
+      "bytes": 6616
+    },
+    "flood/16/57844/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57844/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.014Z",
+      "path": "tiles/flood/16/57844/26022.png",
+      "bytes": 7078
+    },
+    "flood/16/57844/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57844/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.417Z",
+      "path": "tiles/flood/16/57844/26023.png",
+      "bytes": 6228
+    },
+    "flood/16/57844/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57844/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.815Z",
+      "path": "tiles/flood/16/57844/26024.png",
+      "bytes": 6057
+    },
+    "flood/16/57844/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57844/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.358Z",
+      "path": "tiles/flood/16/57844/26025.png",
+      "bytes": 6890
+    },
+    "flood/16/57844/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57844/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.697Z",
+      "path": "tiles/flood/16/57844/26026.png",
+      "bytes": 2471
+    },
+    "flood/16/57844/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57844/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.014Z",
+      "path": "tiles/flood/16/57844/26027.png",
+      "bytes": 2918
+    },
+    "flood/16/57845/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57845/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.665Z",
+      "path": "tiles/flood/16/57845/26021.png",
+      "bytes": 7434
+    },
+    "flood/16/57845/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57845/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.417Z",
+      "path": "tiles/flood/16/57845/26022.png",
+      "bytes": 4418
+    },
+    "flood/16/57845/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57845/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:31.881Z",
+      "path": "tiles/flood/16/57845/26023.png",
+      "bytes": 3962
+    },
+    "flood/16/57845/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57845/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.260Z",
+      "path": "tiles/flood/16/57845/26024.png",
+      "bytes": 4445
+    },
+    "flood/16/57845/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57845/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.341Z",
+      "path": "tiles/flood/16/57845/26025.png",
+      "bytes": 7538
+    },
+    "flood/16/57845/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57845/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.198Z",
+      "path": "tiles/flood/16/57845/26026.png",
+      "bytes": 7592
+    },
+    "flood/16/57845/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57845/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.538Z",
+      "path": "tiles/flood/16/57845/26027.png",
+      "bytes": 4846
+    },
+    "flood/16/57846/26021": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57846/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.606Z",
+      "path": "tiles/flood/16/57846/26021.png",
+      "bytes": 3318
+    },
+    "flood/16/57846/26022": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57846/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.536Z",
+      "path": "tiles/flood/16/57846/26022.png",
+      "bytes": 3320
+    },
+    "flood/16/57846/26023": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57846/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.747Z",
+      "path": "tiles/flood/16/57846/26023.png",
+      "bytes": 7224
+    },
+    "flood/16/57846/26024": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57846/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.787Z",
+      "path": "tiles/flood/16/57846/26024.png",
+      "bytes": 5223
+    },
+    "flood/16/57846/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57846/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.066Z",
+      "path": "tiles/flood/16/57846/26025.png",
+      "bytes": 4428
+    },
+    "flood/16/57846/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57846/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.776Z",
+      "path": "tiles/flood/16/57846/26026.png",
+      "bytes": 5857
+    },
+    "flood/16/57846/26027": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57846/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.900Z",
+      "path": "tiles/flood/16/57846/26027.png",
+      "bytes": 6212
+    },
+    "pale/12/3614/1626": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3614/1626.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.869Z",
+      "path": "tiles/pale/12/3614/1626.png",
+      "bytes": 92191
+    },
+    "pale/12/3615/1626": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3615/1626.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.882Z",
+      "path": "tiles/pale/12/3615/1626.png",
+      "bytes": 96667
+    },
+    "pale/13/7229/3252": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7229/3252.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.882Z",
+      "path": "tiles/pale/13/7229/3252.png",
+      "bytes": 82213
+    },
+    "pale/13/7229/3253": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7229/3253.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.894Z",
+      "path": "tiles/pale/13/7229/3253.png",
+      "bytes": 72217
+    },
+    "pale/13/7230/3252": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7230/3252.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.900Z",
+      "path": "tiles/pale/13/7230/3252.png",
+      "bytes": 77693
+    },
+    "pale/13/7230/3253": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7230/3253.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.905Z",
+      "path": "tiles/pale/13/7230/3253.png",
+      "bytes": 77073
+    },
+    "pale/14/14459/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14459/6505.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.907Z",
+      "path": "tiles/pale/14/14459/6505.png",
+      "bytes": 67648
+    },
+    "pale/14/14459/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14459/6506.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.915Z",
+      "path": "tiles/pale/14/14459/6506.png",
+      "bytes": 62551
+    },
+    "pale/14/14460/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14460/6505.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.919Z",
+      "path": "tiles/pale/14/14460/6505.png",
+      "bytes": 65008
+    },
+    "pale/14/14460/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14460/6506.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.919Z",
+      "path": "tiles/pale/14/14460/6506.png",
+      "bytes": 67341
+    },
+    "pale/14/14461/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14461/6505.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.921Z",
+      "path": "tiles/pale/14/14461/6505.png",
+      "bytes": 65148
+    },
+    "pale/14/14461/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14461/6506.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.927Z",
+      "path": "tiles/pale/14/14461/6506.png",
+      "bytes": 66972
+    },
+    "pale/15/28919/13010": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28919/13010.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.952Z",
+      "path": "tiles/pale/15/28919/13010.png",
+      "bytes": 53161
+    },
+    "pale/15/28919/13011": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28919/13011.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.953Z",
+      "path": "tiles/pale/15/28919/13011.png",
+      "bytes": 54286
+    },
+    "pale/15/28919/13012": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28919/13012.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.953Z",
+      "path": "tiles/pale/15/28919/13012.png",
+      "bytes": 48211
+    },
+    "pale/15/28919/13013": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28919/13013.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.955Z",
+      "path": "tiles/pale/15/28919/13013.png",
+      "bytes": 47464
+    },
+    "pale/15/28920/13010": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28920/13010.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.968Z",
+      "path": "tiles/pale/15/28920/13010.png",
+      "bytes": 52283
+    },
+    "pale/15/28920/13011": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28920/13011.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.971Z",
+      "path": "tiles/pale/15/28920/13011.png",
+      "bytes": 49446
+    },
+    "pale/15/28920/13012": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28920/13012.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.971Z",
+      "path": "tiles/pale/15/28920/13012.png",
+      "bytes": 51358
+    },
+    "pale/15/28920/13013": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28920/13013.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.971Z",
+      "path": "tiles/pale/15/28920/13013.png",
+      "bytes": 49323
+    },
+    "pale/15/28921/13010": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28921/13010.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:32.979Z",
+      "path": "tiles/pale/15/28921/13010.png",
+      "bytes": 49434
+    },
+    "pale/15/28921/13011": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28921/13011.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.060Z",
+      "path": "tiles/pale/15/28921/13011.png",
+      "bytes": 42681
+    },
+    "pale/15/28921/13012": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28921/13012.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.060Z",
+      "path": "tiles/pale/15/28921/13012.png",
+      "bytes": 49136
+    },
+    "pale/15/28921/13013": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28921/13013.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.062Z",
+      "path": "tiles/pale/15/28921/13013.png",
+      "bytes": 50440
+    },
+    "pale/15/28922/13010": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28922/13010.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.064Z",
+      "path": "tiles/pale/15/28922/13010.png",
+      "bytes": 49579
+    },
+    "pale/15/28922/13011": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28922/13011.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.080Z",
+      "path": "tiles/pale/15/28922/13011.png",
+      "bytes": 47980
+    },
+    "pale/15/28922/13012": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28922/13012.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.081Z",
+      "path": "tiles/pale/15/28922/13012.png",
+      "bytes": 47665
+    },
+    "pale/15/28922/13013": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28922/13013.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.082Z",
+      "path": "tiles/pale/15/28922/13013.png",
+      "bytes": 44357
+    },
+    "pale/16/57839/26021": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57839/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.144Z",
+      "path": "tiles/pale/16/57839/26021.png",
+      "bytes": 37294
+    },
+    "pale/16/57839/26022": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57839/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.147Z",
+      "path": "tiles/pale/16/57839/26022.png",
+      "bytes": 35150
+    },
+    "pale/16/57839/26023": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57839/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.145Z",
+      "path": "tiles/pale/16/57839/26023.png",
+      "bytes": 36759
+    },
+    "pale/16/57839/26024": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57839/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.148Z",
+      "path": "tiles/pale/16/57839/26024.png",
+      "bytes": 34654
+    },
+    "pale/16/57839/26025": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57839/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.154Z",
+      "path": "tiles/pale/16/57839/26025.png",
+      "bytes": 30164
+    },
+    "pale/16/57839/26026": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57839/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.156Z",
+      "path": "tiles/pale/16/57839/26026.png",
+      "bytes": 30051
+    },
+    "pale/16/57839/26027": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57839/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.161Z",
+      "path": "tiles/pale/16/57839/26027.png",
+      "bytes": 28481
+    },
+    "pale/16/57840/26021": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57840/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.161Z",
+      "path": "tiles/pale/16/57840/26021.png",
+      "bytes": 37383
+    },
+    "pale/16/57840/26022": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57840/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.162Z",
+      "path": "tiles/pale/16/57840/26022.png",
+      "bytes": 33150
+    },
+    "pale/16/57840/26023": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57840/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.166Z",
+      "path": "tiles/pale/16/57840/26023.png",
+      "bytes": 31908
+    },
+    "pale/16/57840/26024": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57840/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.170Z",
+      "path": "tiles/pale/16/57840/26024.png",
+      "bytes": 35558
+    },
+    "pale/16/57840/26025": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57840/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.172Z",
+      "path": "tiles/pale/16/57840/26025.png",
+      "bytes": 32565
+    },
+    "pale/16/57840/26026": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57840/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.172Z",
+      "path": "tiles/pale/16/57840/26026.png",
+      "bytes": 32009
+    },
+    "pale/16/57840/26027": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57840/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.176Z",
+      "path": "tiles/pale/16/57840/26027.png",
+      "bytes": 29028
+    },
+    "pale/16/57841/26021": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57841/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.178Z",
+      "path": "tiles/pale/16/57841/26021.png",
+      "bytes": 31042
+    },
+    "pale/16/57841/26022": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57841/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.182Z",
+      "path": "tiles/pale/16/57841/26022.png",
+      "bytes": 30982
+    },
+    "pale/16/57841/26023": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57841/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.182Z",
+      "path": "tiles/pale/16/57841/26023.png",
+      "bytes": 25996
+    },
+    "pale/16/57841/26024": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57841/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.186Z",
+      "path": "tiles/pale/16/57841/26024.png",
+      "bytes": 24882
+    },
+    "pale/16/57841/26025": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57841/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.190Z",
+      "path": "tiles/pale/16/57841/26025.png",
+      "bytes": 31717
+    },
+    "pale/16/57841/26026": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57841/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.191Z",
+      "path": "tiles/pale/16/57841/26026.png",
+      "bytes": 33043
+    },
+    "pale/16/57841/26027": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57841/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.191Z",
+      "path": "tiles/pale/16/57841/26027.png",
+      "bytes": 28417
+    },
+    "pale/16/57842/26021": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57842/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.197Z",
+      "path": "tiles/pale/16/57842/26021.png",
+      "bytes": 26128
+    },
+    "pale/16/57842/26022": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57842/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.202Z",
+      "path": "tiles/pale/16/57842/26022.png",
+      "bytes": 23707
+    },
+    "pale/16/57842/26023": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57842/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.202Z",
+      "path": "tiles/pale/16/57842/26023.png",
+      "bytes": 15523
+    },
+    "pale/16/57842/26024": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57842/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.207Z",
+      "path": "tiles/pale/16/57842/26024.png",
+      "bytes": 24076
+    },
+    "pale/16/57842/26025": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57842/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.207Z",
+      "path": "tiles/pale/16/57842/26025.png",
+      "bytes": 35391
+    },
+    "pale/16/57842/26026": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57842/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.208Z",
+      "path": "tiles/pale/16/57842/26026.png",
+      "bytes": 33408
+    },
+    "pale/16/57842/26027": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57842/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.218Z",
+      "path": "tiles/pale/16/57842/26027.png",
+      "bytes": 29346
+    },
+    "pale/16/57843/26021": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57843/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.218Z",
+      "path": "tiles/pale/16/57843/26021.png",
+      "bytes": 30694
+    },
+    "pale/16/57843/26022": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57843/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.219Z",
+      "path": "tiles/pale/16/57843/26022.png",
+      "bytes": 29711
+    },
+    "pale/16/57843/26023": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57843/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.221Z",
+      "path": "tiles/pale/16/57843/26023.png",
+      "bytes": 29834
+    },
+    "pale/16/57843/26024": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57843/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.224Z",
+      "path": "tiles/pale/16/57843/26024.png",
+      "bytes": 21727
+    },
+    "pale/16/57843/26025": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57843/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.281Z",
+      "path": "tiles/pale/16/57843/26025.png",
+      "bytes": 30097
+    },
+    "pale/16/57843/26026": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57843/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.231Z",
+      "path": "tiles/pale/16/57843/26026.png",
+      "bytes": 30907
+    },
+    "pale/16/57843/26027": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57843/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.234Z",
+      "path": "tiles/pale/16/57843/26027.png",
+      "bytes": 29269
+    },
+    "pale/16/57844/26021": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57844/26021.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.234Z",
+      "path": "tiles/pale/16/57844/26021.png",
+      "bytes": 30079
+    },
+    "pale/16/57844/26022": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57844/26022.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.239Z",
+      "path": "tiles/pale/16/57844/26022.png",
+      "bytes": 24438
+    },
+    "pale/16/57844/26023": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57844/26023.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.243Z",
+      "path": "tiles/pale/16/57844/26023.png",
+      "bytes": 30435
+    },
+    "pale/16/57844/26024": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57844/26024.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.244Z",
+      "path": "tiles/pale/16/57844/26024.png",
+      "bytes": 29240
+    },
+    "pale/16/57844/26025": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57844/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.288Z",
+      "path": "tiles/pale/16/57844/26025.png",
+      "bytes": 28114
+    },
+    "pale/16/57844/26026": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57844/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.251Z",
+      "path": "tiles/pale/16/57844/26026.png",
+      "bytes": 32408
+    },
+    "pale/16/57844/26027": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57844/26027.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.256Z",
+      "path": "tiles/pale/16/57844/26027.png",
+      "bytes": 20706
+    },
+    "flood/16/57956/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57956/25961.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.264Z",
+      "path": "tiles/flood/16/57956/25961.png",
+      "bytes": 2700
+    },
+    "flood/16/57956/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57956/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.506Z",
+      "path": "tiles/flood/16/57956/25962.png",
+      "bytes": 2086
+    },
+    "flood/16/57956/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57956/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.819Z",
+      "path": "tiles/flood/16/57956/25963.png",
+      "bytes": 1424
+    },
+    "flood/16/57956/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57956/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.975Z",
+      "path": "tiles/flood/16/57956/25964.png",
+      "bytes": 1121
+    },
+    "flood/16/57956/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57956/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.110Z",
+      "path": "tiles/flood/16/57956/25965.png",
+      "bytes": 1375
+    },
+    "flood/16/57956/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57956/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:33.762Z",
+      "path": "tiles/flood/16/57956/25966.png",
+      "bytes": 727
+    },
+    "flood/16/57956/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57956/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.136Z",
+      "path": "tiles/flood/16/57956/25967.png",
+      "bytes": 891
+    },
+    "flood/16/57956/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57956/25968.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.326Z",
+      "path": "tiles/flood/16/57956/25968.png",
+      "bytes": 1667
+    },
+    "flood/16/57957/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57957/25961.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.158Z",
+      "path": "tiles/flood/16/57957/25961.png",
+      "bytes": 3405
+    },
+    "flood/16/57957/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57957/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.340Z",
+      "path": "tiles/flood/16/57957/25962.png",
+      "bytes": 2996
+    },
+    "flood/16/57957/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57957/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.331Z",
+      "path": "tiles/flood/16/57957/25963.png",
+      "bytes": 1671
+    },
+    "flood/16/57957/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57957/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.692Z",
+      "path": "tiles/flood/16/57957/25964.png",
+      "bytes": 1502
+    },
+    "flood/16/57957/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57957/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.637Z",
+      "path": "tiles/flood/16/57957/25965.png",
+      "bytes": 1062
+    },
+    "flood/16/57957/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57957/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.744Z",
+      "path": "tiles/flood/16/57957/25966.png",
+      "bytes": 1639
+    },
+    "flood/16/57957/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57957/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.523Z",
+      "path": "tiles/flood/16/57957/25967.png",
+      "bytes": 1233
+    },
+    "flood/16/57957/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57957/25968.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.745Z",
+      "path": "tiles/flood/16/57957/25968.png",
+      "bytes": 960
+    },
+    "flood/16/57958/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57958/25961.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.721Z",
+      "path": "tiles/flood/16/57958/25961.png",
+      "bytes": 814
+    },
+    "flood/16/57958/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57958/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.802Z",
+      "path": "tiles/flood/16/57958/25962.png",
+      "bytes": 1988
+    },
+    "flood/16/57958/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57958/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.077Z",
+      "path": "tiles/flood/16/57958/25963.png",
+      "bytes": 3120
+    },
+    "flood/16/57958/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57958/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.072Z",
+      "path": "tiles/flood/16/57958/25964.png",
+      "bytes": 2443
+    },
+    "flood/16/57958/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57958/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.820Z",
+      "path": "tiles/flood/16/57958/25965.png",
+      "bytes": 1966
+    },
+    "flood/16/57958/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57958/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.820Z",
+      "path": "tiles/flood/16/57958/25966.png",
+      "bytes": 1142
+    },
+    "flood/16/57958/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57958/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:34.878Z",
+      "path": "tiles/flood/16/57958/25967.png",
+      "bytes": 1690
+    },
+    "flood/16/57958/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57958/25968.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.522Z",
+      "path": "tiles/flood/16/57958/25968.png",
+      "bytes": 950
+    },
+    "flood/16/57959/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57959/25961.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:34.963Z"
+    },
+    "flood/16/57959/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57959/25962.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.027Z"
+    },
+    "flood/16/57959/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57959/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.160Z",
+      "path": "tiles/flood/16/57959/25963.png",
+      "bytes": 1631
+    },
+    "flood/16/57959/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57959/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.159Z",
+      "path": "tiles/flood/16/57959/25964.png",
+      "bytes": 3895
+    },
+    "flood/16/57959/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57959/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.160Z",
+      "path": "tiles/flood/16/57959/25965.png",
+      "bytes": 3554
+    },
+    "flood/16/57959/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57959/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.160Z",
+      "path": "tiles/flood/16/57959/25966.png",
+      "bytes": 2717
+    },
+    "flood/16/57959/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57959/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.305Z",
+      "path": "tiles/flood/16/57959/25967.png",
+      "bytes": 1500
+    },
+    "flood/16/57959/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57959/25968.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.235Z",
+      "path": "tiles/flood/16/57959/25968.png",
+      "bytes": 1250
+    },
+    "flood/16/57960/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57960/25961.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.514Z"
+    },
+    "flood/16/57960/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57960/25962.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.518Z"
+    },
+    "flood/16/57960/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57960/25963.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.311Z"
+    },
+    "flood/16/57960/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57960/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.380Z",
+      "path": "tiles/flood/16/57960/25964.png",
+      "bytes": 2859
+    },
+    "flood/16/57960/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57960/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.386Z",
+      "path": "tiles/flood/16/57960/25965.png",
+      "bytes": 3863
+    },
+    "flood/16/57960/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57960/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.487Z",
+      "path": "tiles/flood/16/57960/25966.png",
+      "bytes": 3812
+    },
+    "flood/16/57960/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57960/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.537Z",
+      "path": "tiles/flood/16/57960/25967.png",
+      "bytes": 2963
+    },
+    "flood/16/57960/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57960/25968.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.916Z",
+      "path": "tiles/flood/16/57960/25968.png",
+      "bytes": 1115
+    },
+    "flood/16/57961/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57961/25961.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.588Z"
+    },
+    "flood/16/57961/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57961/25962.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.592Z"
+    },
+    "flood/16/57961/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57961/25963.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.597Z"
+    },
+    "flood/16/57961/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57961/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.681Z",
+      "path": "tiles/flood/16/57961/25964.png",
+      "bytes": 618
+    },
+    "flood/16/57961/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57961/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.681Z",
+      "path": "tiles/flood/16/57961/25965.png",
+      "bytes": 3048
+    },
+    "flood/16/57961/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57961/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.681Z",
+      "path": "tiles/flood/16/57961/25966.png",
+      "bytes": 3718
+    },
+    "flood/16/57961/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57961/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.681Z",
+      "path": "tiles/flood/16/57961/25967.png",
+      "bytes": 4105
+    },
+    "flood/16/57961/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57961/25968.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.757Z",
+      "path": "tiles/flood/16/57961/25968.png",
+      "bytes": 2415
+    },
+    "flood/16/57962/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57962/25961.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.840Z"
+    },
+    "flood/16/57962/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57962/25962.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.759Z"
+    },
+    "flood/16/57962/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57962/25963.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.759Z"
+    },
+    "flood/16/57962/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57962/25964.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.831Z"
+    },
+    "flood/16/57962/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57962/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.835Z",
+      "path": "tiles/flood/16/57962/25965.png",
+      "bytes": 475
+    },
+    "flood/16/57962/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57962/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.832Z",
+      "path": "tiles/flood/16/57962/25966.png",
+      "bytes": 1013
+    },
+    "flood/16/57962/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57962/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.905Z",
+      "path": "tiles/flood/16/57962/25967.png",
+      "bytes": 3313
+    },
+    "flood/16/57962/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57962/25968.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:35.908Z",
+      "path": "tiles/flood/16/57962/25968.png",
+      "bytes": 3328
+    },
+    "flood/16/57963/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57963/25961.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.210Z"
+    },
+    "flood/16/57963/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57963/25962.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:35.916Z"
+    },
+    "flood/16/57963/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57963/25963.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.010Z"
+    },
+    "flood/16/57963/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57963/25964.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.010Z"
+    },
+    "flood/16/57963/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57963/25965.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.297Z"
+    },
+    "flood/16/57963/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57963/25966.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.011Z"
+    },
+    "flood/16/57963/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57963/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.084Z",
+      "path": "tiles/flood/16/57963/25967.png",
+      "bytes": 479
+    },
+    "flood/16/57963/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57963/25968.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.205Z",
+      "path": "tiles/flood/16/57963/25968.png",
+      "bytes": 2235
+    },
+    "flood/16/57964/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57964/25961.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.416Z"
+    },
+    "flood/16/57964/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57964/25962.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.205Z"
+    },
+    "flood/16/57964/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57964/25963.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.281Z"
+    },
+    "flood/16/57964/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57964/25964.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.281Z"
+    },
+    "flood/16/57964/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57964/25965.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.286Z"
+    },
+    "flood/16/57964/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57964/25966.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.432Z"
+    },
+    "flood/16/57964/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57964/25967.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.357Z"
+    },
+    "flood/16/57964/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57964/25968.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.359Z"
+    },
+    "flood/16/57965/25961": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57965/25961.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.444Z"
+    },
+    "flood/16/57965/25962": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57965/25962.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.535Z"
+    },
+    "flood/16/57965/25963": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57965/25963.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.436Z"
+    },
+    "flood/16/57965/25964": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57965/25964.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.533Z"
+    },
+    "flood/16/57965/25965": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57965/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.535Z",
+      "path": "tiles/flood/16/57965/25965.png",
+      "bytes": 2438
+    },
+    "flood/16/57965/25966": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57965/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.535Z",
+      "path": "tiles/flood/16/57965/25966.png",
+      "bytes": 4282
+    },
+    "flood/16/57965/25967": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57965/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.535Z",
+      "path": "tiles/flood/16/57965/25967.png",
+      "bytes": 444
+    },
+    "flood/16/57965/25968": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57965/25968.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:36.606Z"
+    },
+    "pale/12/3622/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3622/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.544Z",
+      "path": "tiles/pale/12/3622/1622.png",
+      "bytes": 72726
+    },
+    "pale/12/3622/1623": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3622/1623.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.547Z",
+      "path": "tiles/pale/12/3622/1623.png",
+      "bytes": 43042
+    },
+    "pale/13/7244/3245": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7244/3245.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.545Z",
+      "path": "tiles/pale/13/7244/3245.png",
+      "bytes": 62301
+    },
+    "pale/13/7244/3246": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7244/3246.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.546Z",
+      "path": "tiles/pale/13/7244/3246.png",
+      "bytes": 56381
+    },
+    "pale/13/7245/3245": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7245/3245.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.557Z",
+      "path": "tiles/pale/13/7245/3245.png",
+      "bytes": 62115
+    },
+    "pale/13/7245/3246": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7245/3246.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.557Z",
+      "path": "tiles/pale/13/7245/3246.png",
+      "bytes": 45108
+    },
+    "pale/14/14489/6490": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14489/6490.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.561Z",
+      "path": "tiles/pale/14/14489/6490.png",
+      "bytes": 65563
+    },
+    "pale/14/14489/6491": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14489/6491.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.561Z",
+      "path": "tiles/pale/14/14489/6491.png",
+      "bytes": 66759
+    },
+    "pale/14/14489/6492": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14489/6492.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.569Z",
+      "path": "tiles/pale/14/14489/6492.png",
+      "bytes": 64557
+    },
+    "pale/14/14490/6490": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14490/6490.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.569Z",
+      "path": "tiles/pale/14/14490/6490.png",
+      "bytes": 69011
+    },
+    "pale/14/14490/6491": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14490/6491.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.572Z",
+      "path": "tiles/pale/14/14490/6491.png",
+      "bytes": 64893
+    },
+    "pale/14/14490/6492": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14490/6492.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.575Z",
+      "path": "tiles/pale/14/14490/6492.png",
+      "bytes": 65223
+    },
+    "pale/14/14491/6490": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14491/6490.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.581Z",
+      "path": "tiles/pale/14/14491/6490.png",
+      "bytes": 65376
+    },
+    "pale/14/14491/6491": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14491/6491.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.585Z",
+      "path": "tiles/pale/14/14491/6491.png",
+      "bytes": 62998
+    },
+    "pale/14/14491/6492": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14491/6492.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.586Z",
+      "path": "tiles/pale/14/14491/6492.png",
+      "bytes": 54569
+    },
+    "pale/15/28979/12981": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28979/12981.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.608Z",
+      "path": "tiles/pale/15/28979/12981.png",
+      "bytes": 51883
+    },
+    "pale/15/28979/12982": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28979/12982.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.613Z",
+      "path": "tiles/pale/15/28979/12982.png",
+      "bytes": 55578
+    },
+    "pale/15/28979/12983": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28979/12983.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.615Z",
+      "path": "tiles/pale/15/28979/12983.png",
+      "bytes": 53894
+    },
+    "pale/15/28980/12981": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28980/12981.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.622Z",
+      "path": "tiles/pale/15/28980/12981.png",
+      "bytes": 53669
+    },
+    "pale/15/28980/12982": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28980/12982.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.627Z",
+      "path": "tiles/pale/15/28980/12982.png",
+      "bytes": 52638
+    },
+    "pale/15/28980/12983": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28980/12983.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.630Z",
+      "path": "tiles/pale/15/28980/12983.png",
+      "bytes": 54508
+    },
+    "pale/15/28981/12981": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28981/12981.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.639Z",
+      "path": "tiles/pale/15/28981/12981.png",
+      "bytes": 55371
+    },
+    "pale/15/28981/12982": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28981/12982.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.643Z",
+      "path": "tiles/pale/15/28981/12982.png",
+      "bytes": 55284
+    },
+    "pale/15/28981/12983": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28981/12983.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.643Z",
+      "path": "tiles/pale/15/28981/12983.png",
+      "bytes": 54063
+    },
+    "pale/16/57958/25962": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57958/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.818Z",
+      "path": "tiles/pale/16/57958/25962.png",
+      "bytes": 36440
+    },
+    "pale/16/57958/25963": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57958/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.783Z",
+      "path": "tiles/pale/16/57958/25963.png",
+      "bytes": 37181
+    },
+    "pale/16/57958/25964": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57958/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.781Z",
+      "path": "tiles/pale/16/57958/25964.png",
+      "bytes": 35365
+    },
+    "pale/16/57958/25965": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57958/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.785Z",
+      "path": "tiles/pale/16/57958/25965.png",
+      "bytes": 36931
+    },
+    "pale/16/57958/25966": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57958/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.787Z",
+      "path": "tiles/pale/16/57958/25966.png",
+      "bytes": 40467
+    },
+    "pale/16/57958/25967": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57958/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.794Z",
+      "path": "tiles/pale/16/57958/25967.png",
+      "bytes": 32078
+    },
+    "pale/16/57959/25962": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57959/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.799Z",
+      "path": "tiles/pale/16/57959/25962.png",
+      "bytes": 31759
+    },
+    "pale/16/57959/25963": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57959/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.805Z",
+      "path": "tiles/pale/16/57959/25963.png",
+      "bytes": 29748
+    },
+    "pale/16/57959/25964": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57959/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.851Z",
+      "path": "tiles/pale/16/57959/25964.png",
+      "bytes": 36819
+    },
+    "pale/16/57959/25965": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57959/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.809Z",
+      "path": "tiles/pale/16/57959/25965.png",
+      "bytes": 37665
+    },
+    "pale/16/57959/25966": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57959/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.809Z",
+      "path": "tiles/pale/16/57959/25966.png",
+      "bytes": 39283
+    },
+    "pale/16/57959/25967": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57959/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.819Z",
+      "path": "tiles/pale/16/57959/25967.png",
+      "bytes": 33427
+    },
+    "pale/16/57960/25962": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57960/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.827Z",
+      "path": "tiles/pale/16/57960/25962.png",
+      "bytes": 34693
+    },
+    "pale/16/57960/25963": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57960/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.833Z",
+      "path": "tiles/pale/16/57960/25963.png",
+      "bytes": 32544
+    },
+    "pale/16/57960/25964": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57960/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.833Z",
+      "path": "tiles/pale/16/57960/25964.png",
+      "bytes": 36131
+    },
+    "pale/16/57960/25965": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57960/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.839Z",
+      "path": "tiles/pale/16/57960/25965.png",
+      "bytes": 34133
+    },
+    "pale/16/57960/25966": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57960/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.848Z",
+      "path": "tiles/pale/16/57960/25966.png",
+      "bytes": 30021
+    },
+    "pale/16/57960/25967": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57960/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.849Z",
+      "path": "tiles/pale/16/57960/25967.png",
+      "bytes": 36917
+    },
+    "pale/16/57961/25962": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57961/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.861Z",
+      "path": "tiles/pale/16/57961/25962.png",
+      "bytes": 36627
+    },
+    "pale/16/57961/25963": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57961/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.862Z",
+      "path": "tiles/pale/16/57961/25963.png",
+      "bytes": 37762
+    },
+    "pale/16/57961/25964": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57961/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.864Z",
+      "path": "tiles/pale/16/57961/25964.png",
+      "bytes": 33519
+    },
+    "pale/16/57961/25965": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57961/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.868Z",
+      "path": "tiles/pale/16/57961/25965.png",
+      "bytes": 33700
+    },
+    "pale/16/57961/25966": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57961/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.874Z",
+      "path": "tiles/pale/16/57961/25966.png",
+      "bytes": 36948
+    },
+    "pale/16/57961/25967": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57961/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.877Z",
+      "path": "tiles/pale/16/57961/25967.png",
+      "bytes": 35657
+    },
+    "pale/16/57962/25962": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57962/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.884Z",
+      "path": "tiles/pale/16/57962/25962.png",
+      "bytes": 36530
+    },
+    "pale/16/57962/25963": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57962/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.884Z",
+      "path": "tiles/pale/16/57962/25963.png",
+      "bytes": 37943
+    },
+    "pale/16/57962/25964": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57962/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.887Z",
+      "path": "tiles/pale/16/57962/25964.png",
+      "bytes": 36518
+    },
+    "pale/16/57962/25965": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57962/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.894Z",
+      "path": "tiles/pale/16/57962/25965.png",
+      "bytes": 39218
+    },
+    "pale/16/57962/25966": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57962/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.896Z",
+      "path": "tiles/pale/16/57962/25966.png",
+      "bytes": 27489
+    },
+    "pale/16/57962/25967": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57962/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.898Z",
+      "path": "tiles/pale/16/57962/25967.png",
+      "bytes": 37922
+    },
+    "pale/16/57963/25962": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57963/25962.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.907Z",
+      "path": "tiles/pale/16/57963/25962.png",
+      "bytes": 33137
+    },
+    "pale/16/57963/25963": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57963/25963.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.911Z",
+      "path": "tiles/pale/16/57963/25963.png",
+      "bytes": 37184
+    },
+    "pale/16/57963/25964": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57963/25964.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.948Z",
+      "path": "tiles/pale/16/57963/25964.png",
+      "bytes": 34745
+    },
+    "pale/16/57963/25965": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57963/25965.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.915Z",
+      "path": "tiles/pale/16/57963/25965.png",
+      "bytes": 38274
+    },
+    "pale/16/57963/25966": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57963/25966.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.918Z",
+      "path": "tiles/pale/16/57963/25966.png",
+      "bytes": 40102
+    },
+    "pale/16/57963/25967": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57963/25967.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:36.920Z",
+      "path": "tiles/pale/16/57963/25967.png",
+      "bytes": 22946
+    },
+    "flood/16/57681/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57681/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.780Z",
+      "path": "tiles/flood/16/57681/25917.png",
+      "bytes": 790
+    },
+    "flood/16/57681/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57681/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.784Z",
+      "path": "tiles/flood/16/57681/25918.png",
+      "bytes": 3629
+    },
+    "flood/16/57681/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57681/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.267Z",
+      "path": "tiles/flood/16/57681/25919.png",
+      "bytes": 1084
+    },
+    "flood/16/57681/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57681/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.498Z",
+      "path": "tiles/flood/16/57681/25920.png",
+      "bytes": 906
+    },
+    "flood/16/57681/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57681/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.256Z",
+      "path": "tiles/flood/16/57681/25921.png",
+      "bytes": 906
+    },
+    "flood/16/57681/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57681/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.629Z",
+      "path": "tiles/flood/16/57681/25922.png",
+      "bytes": 906
+    },
+    "flood/16/57681/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57681/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.584Z",
+      "path": "tiles/flood/16/57681/25923.png",
+      "bytes": 906
+    },
+    "flood/16/57682/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57682/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.980Z",
+      "path": "tiles/flood/16/57682/25917.png",
+      "bytes": 3037
+    },
+    "flood/16/57682/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57682/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.827Z",
+      "path": "tiles/flood/16/57682/25918.png",
+      "bytes": 906
+    },
+    "flood/16/57682/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57682/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:37.879Z",
+      "path": "tiles/flood/16/57682/25919.png",
+      "bytes": 1080
+    },
+    "flood/16/57682/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57682/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.305Z",
+      "path": "tiles/flood/16/57682/25920.png",
+      "bytes": 2118
+    },
+    "flood/16/57682/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57682/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.200Z",
+      "path": "tiles/flood/16/57682/25921.png",
+      "bytes": 2385
+    },
+    "flood/16/57682/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57682/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.023Z",
+      "path": "tiles/flood/16/57682/25922.png",
+      "bytes": 1140
+    },
+    "flood/16/57682/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57682/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.027Z",
+      "path": "tiles/flood/16/57682/25923.png",
+      "bytes": 2233
+    },
+    "flood/16/57683/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57683/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.108Z",
+      "path": "tiles/flood/16/57683/25917.png",
+      "bytes": 1013
+    },
+    "flood/16/57683/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57683/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.111Z",
+      "path": "tiles/flood/16/57683/25918.png",
+      "bytes": 906
+    },
+    "flood/16/57683/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57683/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.304Z",
+      "path": "tiles/flood/16/57683/25919.png",
+      "bytes": 923
+    },
+    "flood/16/57683/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57683/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.185Z",
+      "path": "tiles/flood/16/57683/25920.png",
+      "bytes": 1112
+    },
+    "flood/16/57683/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57683/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.633Z",
+      "path": "tiles/flood/16/57683/25921.png",
+      "bytes": 1307
+    },
+    "flood/16/57683/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57683/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.745Z",
+      "path": "tiles/flood/16/57683/25922.png",
+      "bytes": 2272
+    },
+    "flood/16/57683/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57683/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.722Z",
+      "path": "tiles/flood/16/57683/25923.png",
+      "bytes": 3522
+    },
+    "flood/16/57684/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57684/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.380Z",
+      "path": "tiles/flood/16/57684/25917.png",
+      "bytes": 3569
+    },
+    "flood/16/57684/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57684/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.382Z",
+      "path": "tiles/flood/16/57684/25918.png",
+      "bytes": 906
+    },
+    "flood/16/57684/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57684/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.460Z",
+      "path": "tiles/flood/16/57684/25919.png",
+      "bytes": 971
+    },
+    "flood/16/57684/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57684/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.024Z",
+      "path": "tiles/flood/16/57684/25920.png",
+      "bytes": 1100
+    },
+    "flood/16/57684/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57684/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.695Z",
+      "path": "tiles/flood/16/57684/25921.png",
+      "bytes": 981
+    },
+    "flood/16/57684/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57684/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.006Z",
+      "path": "tiles/flood/16/57684/25922.png",
+      "bytes": 1030
+    },
+    "flood/16/57684/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57684/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.156Z",
+      "path": "tiles/flood/16/57684/25923.png",
+      "bytes": 3096
+    },
+    "flood/16/57685/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57685/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.831Z",
+      "path": "tiles/flood/16/57685/25917.png",
+      "bytes": 2507
+    },
+    "flood/16/57685/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57685/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:38.832Z",
+      "path": "tiles/flood/16/57685/25918.png",
+      "bytes": 3075
+    },
+    "flood/16/57685/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57685/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.402Z",
+      "path": "tiles/flood/16/57685/25919.png",
+      "bytes": 1558
+    },
+    "flood/16/57685/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57685/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.028Z",
+      "path": "tiles/flood/16/57685/25920.png",
+      "bytes": 906
+    },
+    "flood/16/57685/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57685/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.497Z",
+      "path": "tiles/flood/16/57685/25921.png",
+      "bytes": 949
+    },
+    "flood/16/57685/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57685/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.196Z",
+      "path": "tiles/flood/16/57685/25922.png",
+      "bytes": 1219
+    },
+    "flood/16/57685/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57685/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.417Z",
+      "path": "tiles/flood/16/57685/25923.png",
+      "bytes": 3895
+    },
+    "flood/16/57686/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57686/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.232Z",
+      "path": "tiles/flood/16/57686/25917.png",
+      "bytes": 1991
+    },
+    "flood/16/57686/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57686/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.271Z",
+      "path": "tiles/flood/16/57686/25918.png",
+      "bytes": 1078
+    },
+    "flood/16/57686/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57686/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.351Z",
+      "path": "tiles/flood/16/57686/25919.png",
+      "bytes": 2062
+    },
+    "flood/16/57686/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57686/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.530Z",
+      "path": "tiles/flood/16/57686/25920.png",
+      "bytes": 3431
+    },
+    "flood/16/57686/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57686/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.711Z",
+      "path": "tiles/flood/16/57686/25921.png",
+      "bytes": 3112
+    },
+    "flood/16/57686/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57686/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.205Z",
+      "path": "tiles/flood/16/57686/25922.png",
+      "bytes": 4485
+    },
+    "flood/16/57686/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57686/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.684Z",
+      "path": "tiles/flood/16/57686/25923.png",
+      "bytes": 5607
+    },
+    "flood/16/57687/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57687/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.608Z",
+      "path": "tiles/flood/16/57687/25917.png",
+      "bytes": 1160
+    },
+    "flood/16/57687/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57687/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.749Z",
+      "path": "tiles/flood/16/57687/25918.png",
+      "bytes": 906
+    },
+    "flood/16/57687/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57687/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:39.877Z",
+      "path": "tiles/flood/16/57687/25919.png",
+      "bytes": 906
+    },
+    "flood/16/57687/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57687/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.203Z",
+      "path": "tiles/flood/16/57687/25920.png",
+      "bytes": 918
+    },
+    "flood/16/57687/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57687/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.241Z",
+      "path": "tiles/flood/16/57687/25921.png",
+      "bytes": 2925
+    },
+    "flood/16/57687/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57687/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.055Z",
+      "path": "tiles/flood/16/57687/25922.png",
+      "bytes": 5125
+    },
+    "flood/16/57687/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57687/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.293Z",
+      "path": "tiles/flood/16/57687/25923.png",
+      "bytes": 5809
+    },
+    "flood/16/57688/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57688/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.279Z",
+      "path": "tiles/flood/16/57688/25917.png",
+      "bytes": 1548
+    },
+    "flood/16/57688/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57688/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.281Z",
+      "path": "tiles/flood/16/57688/25918.png",
+      "bytes": 3059
+    },
+    "flood/16/57688/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57688/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.731Z",
+      "path": "tiles/flood/16/57688/25919.png",
+      "bytes": 3455
+    },
+    "flood/16/57688/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57688/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.400Z",
+      "path": "tiles/flood/16/57688/25920.png",
+      "bytes": 2943
+    },
+    "flood/16/57688/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57688/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.401Z",
+      "path": "tiles/flood/16/57688/25921.png",
+      "bytes": 3387
+    },
+    "flood/16/57688/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57688/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.402Z",
+      "path": "tiles/flood/16/57688/25922.png",
+      "bytes": 4563
+    },
+    "flood/16/57688/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57688/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.598Z",
+      "path": "tiles/flood/16/57688/25923.png",
+      "bytes": 4891
+    },
+    "flood/16/57689/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57689/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:40.479Z",
+      "path": "tiles/flood/16/57689/25917.png",
+      "bytes": 2720
+    },
+    "flood/16/57689/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57689/25918.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.557Z"
+    },
+    "flood/16/57689/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57689/25919.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.553Z"
+    },
+    "flood/16/57689/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57689/25920.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.555Z"
+    },
+    "flood/16/57689/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57689/25921.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.928Z"
+    },
+    "flood/16/57689/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57689/25922.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.731Z"
+    },
+    "flood/16/57689/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57689/25923.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.633Z"
+    },
+    "flood/16/57690/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57690/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.092Z",
+      "path": "tiles/flood/16/57690/25917.png",
+      "bytes": 1836
+    },
+    "flood/16/57690/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57690/25918.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.786Z"
+    },
+    "flood/16/57690/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57690/25919.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.927Z"
+    },
+    "flood/16/57690/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57690/25920.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.927Z"
+    },
+    "flood/16/57690/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57690/25921.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:40.925Z"
+    },
+    "flood/16/57690/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57690/25922.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:41.001Z"
+    },
+    "flood/16/57690/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57690/25923.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:41.000Z"
+    },
+    "flood/16/57691/25917": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57691/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.121Z",
+      "path": "tiles/flood/16/57691/25917.png",
+      "bytes": 1818
+    },
+    "flood/16/57691/25918": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57691/25918.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:41.002Z"
+    },
+    "flood/16/57691/25919": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57691/25919.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:41.078Z"
+    },
+    "flood/16/57691/25920": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57691/25920.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:41.079Z"
+    },
+    "flood/16/57691/25921": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57691/25921.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:41.079Z"
+    },
+    "flood/16/57691/25922": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57691/25922.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:21:41.154Z"
+    },
+    "flood/16/57691/25923": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57691/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.156Z",
+      "path": "tiles/flood/16/57691/25923.png",
+      "bytes": 744
+    },
+    "pale/12/3605/1619": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3605/1619.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.113Z",
+      "path": "tiles/pale/12/3605/1619.png",
+      "bytes": 73208
+    },
+    "pale/12/3605/1620": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3605/1620.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.124Z",
+      "path": "tiles/pale/12/3605/1620.png",
+      "bytes": 72751
+    },
+    "pale/13/7210/3239": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7210/3239.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.130Z",
+      "path": "tiles/pale/13/7210/3239.png",
+      "bytes": 60858
+    },
+    "pale/13/7210/3240": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7210/3240.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.133Z",
+      "path": "tiles/pale/13/7210/3240.png",
+      "bytes": 55507
+    },
+    "pale/13/7211/3239": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7211/3239.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.138Z",
+      "path": "tiles/pale/13/7211/3239.png",
+      "bytes": 58011
+    },
+    "pale/13/7211/3240": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/13/7211/3240.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.141Z",
+      "path": "tiles/pale/13/7211/3240.png",
+      "bytes": 62515
+    },
+    "pale/14/14420/6479": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14420/6479.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.147Z",
+      "path": "tiles/pale/14/14420/6479.png",
+      "bytes": 57329
+    },
+    "pale/14/14420/6480": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14420/6480.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.149Z",
+      "path": "tiles/pale/14/14420/6480.png",
+      "bytes": 55276
+    },
+    "pale/14/14421/6479": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14421/6479.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.153Z",
+      "path": "tiles/pale/14/14421/6479.png",
+      "bytes": 61178
+    },
+    "pale/14/14421/6480": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14421/6480.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.158Z",
+      "path": "tiles/pale/14/14421/6480.png",
+      "bytes": 62575
+    },
+    "pale/14/14422/6479": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14422/6479.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.163Z",
+      "path": "tiles/pale/14/14422/6479.png",
+      "bytes": 60876
+    },
+    "pale/14/14422/6480": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/14/14422/6480.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.164Z",
+      "path": "tiles/pale/14/14422/6480.png",
+      "bytes": 58874
+    },
+    "pale/15/28841/12958": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28841/12958.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.176Z",
+      "path": "tiles/pale/15/28841/12958.png",
+      "bytes": 42456
+    },
+    "pale/15/28841/12959": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28841/12959.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.179Z",
+      "path": "tiles/pale/15/28841/12959.png",
+      "bytes": 31729
+    },
+    "pale/15/28841/12960": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28841/12960.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.184Z",
+      "path": "tiles/pale/15/28841/12960.png",
+      "bytes": 46381
+    },
+    "pale/15/28841/12961": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28841/12961.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.252Z",
+      "path": "tiles/pale/15/28841/12961.png",
+      "bytes": 42312
+    },
+    "pale/15/28842/12958": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28842/12958.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.258Z",
+      "path": "tiles/pale/15/28842/12958.png",
+      "bytes": 54106
+    },
+    "pale/15/28842/12959": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28842/12959.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.258Z",
+      "path": "tiles/pale/15/28842/12959.png",
+      "bytes": 41016
+    },
+    "pale/15/28842/12960": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28842/12960.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.260Z",
+      "path": "tiles/pale/15/28842/12960.png",
+      "bytes": 35714
+    },
+    "pale/15/28842/12961": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28842/12961.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.291Z",
+      "path": "tiles/pale/15/28842/12961.png",
+      "bytes": 36499
+    },
+    "pale/15/28843/12958": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28843/12958.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.267Z",
+      "path": "tiles/pale/15/28843/12958.png",
+      "bytes": 47446
+    },
+    "pale/15/28843/12959": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28843/12959.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.270Z",
+      "path": "tiles/pale/15/28843/12959.png",
+      "bytes": 44464
+    },
+    "pale/15/28843/12960": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28843/12960.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.275Z",
+      "path": "tiles/pale/15/28843/12960.png",
+      "bytes": 46208
+    },
+    "pale/15/28843/12961": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28843/12961.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.275Z",
+      "path": "tiles/pale/15/28843/12961.png",
+      "bytes": 45050
+    },
+    "pale/15/28844/12958": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28844/12958.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.277Z",
+      "path": "tiles/pale/15/28844/12958.png",
+      "bytes": 48147
+    },
+    "pale/15/28844/12959": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28844/12959.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.284Z",
+      "path": "tiles/pale/15/28844/12959.png",
+      "bytes": 48213
+    },
+    "pale/15/28844/12960": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28844/12960.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.287Z",
+      "path": "tiles/pale/15/28844/12960.png",
+      "bytes": 45017
+    },
+    "pale/15/28844/12961": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/15/28844/12961.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.287Z",
+      "path": "tiles/pale/15/28844/12961.png",
+      "bytes": 47144
+    },
+    "pale/16/57683/25917": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57683/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.351Z",
+      "path": "tiles/pale/16/57683/25917.png",
+      "bytes": 20103
+    },
+    "pale/16/57683/25918": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57683/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.354Z",
+      "path": "tiles/pale/16/57683/25918.png",
+      "bytes": 14920
+    },
+    "pale/16/57683/25919": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57683/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.355Z",
+      "path": "tiles/pale/16/57683/25919.png",
+      "bytes": 18755
+    },
+    "pale/16/57683/25920": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57683/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.359Z",
+      "path": "tiles/pale/16/57683/25920.png",
+      "bytes": 18987
+    },
+    "pale/16/57683/25921": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57683/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.361Z",
+      "path": "tiles/pale/16/57683/25921.png",
+      "bytes": 20609
+    },
+    "pale/16/57683/25922": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57683/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.364Z",
+      "path": "tiles/pale/16/57683/25922.png",
+      "bytes": 23509
+    },
+    "pale/16/57683/25923": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57683/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.368Z",
+      "path": "tiles/pale/16/57683/25923.png",
+      "bytes": 20665
+    },
+    "pale/16/57684/25917": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57684/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.368Z",
+      "path": "tiles/pale/16/57684/25917.png",
+      "bytes": 28148
+    },
+    "pale/16/57684/25918": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57684/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.369Z",
+      "path": "tiles/pale/16/57684/25918.png",
+      "bytes": 19524
+    },
+    "pale/16/57684/25919": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57684/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.374Z",
+      "path": "tiles/pale/16/57684/25919.png",
+      "bytes": 15721
+    },
+    "pale/16/57684/25920": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57684/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.376Z",
+      "path": "tiles/pale/16/57684/25920.png",
+      "bytes": 20493
+    },
+    "pale/16/57684/25921": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57684/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.380Z",
+      "path": "tiles/pale/16/57684/25921.png",
+      "bytes": 22152
+    },
+    "pale/16/57684/25922": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57684/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.381Z",
+      "path": "tiles/pale/16/57684/25922.png",
+      "bytes": 22127
+    },
+    "pale/16/57684/25923": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57684/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.450Z",
+      "path": "tiles/pale/16/57684/25923.png",
+      "bytes": 22356
+    },
+    "pale/16/57685/25917": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57685/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.450Z",
+      "path": "tiles/pale/16/57685/25917.png",
+      "bytes": 23784
+    },
+    "pale/16/57685/25918": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57685/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.456Z",
+      "path": "tiles/pale/16/57685/25918.png",
+      "bytes": 30339
+    },
+    "pale/16/57685/25919": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57685/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.494Z",
+      "path": "tiles/pale/16/57685/25919.png",
+      "bytes": 16515
+    },
+    "pale/16/57685/25920": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57685/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.462Z",
+      "path": "tiles/pale/16/57685/25920.png",
+      "bytes": 21718
+    },
+    "pale/16/57685/25921": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57685/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.462Z",
+      "path": "tiles/pale/16/57685/25921.png",
+      "bytes": 34053
+    },
+    "pale/16/57685/25922": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57685/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.463Z",
+      "path": "tiles/pale/16/57685/25922.png",
+      "bytes": 24060
+    },
+    "pale/16/57685/25923": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57685/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.471Z",
+      "path": "tiles/pale/16/57685/25923.png",
+      "bytes": 24338
+    },
+    "pale/16/57686/25917": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57686/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.472Z",
+      "path": "tiles/pale/16/57686/25917.png",
+      "bytes": 23748
+    },
+    "pale/16/57686/25918": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57686/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.472Z",
+      "path": "tiles/pale/16/57686/25918.png",
+      "bytes": 17533
+    },
+    "pale/16/57686/25919": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57686/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.474Z",
+      "path": "tiles/pale/16/57686/25919.png",
+      "bytes": 34523
+    },
+    "pale/16/57686/25920": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57686/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.481Z",
+      "path": "tiles/pale/16/57686/25920.png",
+      "bytes": 32428
+    },
+    "pale/16/57686/25921": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57686/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.482Z",
+      "path": "tiles/pale/16/57686/25921.png",
+      "bytes": 22068
+    },
+    "pale/16/57686/25922": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57686/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.486Z",
+      "path": "tiles/pale/16/57686/25922.png",
+      "bytes": 22008
+    },
+    "pale/16/57686/25923": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57686/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.486Z",
+      "path": "tiles/pale/16/57686/25923.png",
+      "bytes": 22613
+    },
+    "pale/16/57687/25917": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57687/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.492Z",
+      "path": "tiles/pale/16/57687/25917.png",
+      "bytes": 32106
+    },
+    "pale/16/57687/25918": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57687/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.492Z",
+      "path": "tiles/pale/16/57687/25918.png",
+      "bytes": 18779
+    },
+    "pale/16/57687/25919": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57687/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.494Z",
+      "path": "tiles/pale/16/57687/25919.png",
+      "bytes": 20829
+    },
+    "pale/16/57687/25920": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57687/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.498Z",
+      "path": "tiles/pale/16/57687/25920.png",
+      "bytes": 20357
+    },
+    "pale/16/57687/25921": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57687/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.504Z",
+      "path": "tiles/pale/16/57687/25921.png",
+      "bytes": 22208
+    },
+    "pale/16/57687/25922": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57687/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.505Z",
+      "path": "tiles/pale/16/57687/25922.png",
+      "bytes": 28300
+    },
+    "pale/16/57687/25923": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57687/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.505Z",
+      "path": "tiles/pale/16/57687/25923.png",
+      "bytes": 21394
+    },
+    "pale/16/57688/25917": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57688/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.507Z",
+      "path": "tiles/pale/16/57688/25917.png",
+      "bytes": 32909
+    },
+    "pale/16/57688/25918": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57688/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.510Z",
+      "path": "tiles/pale/16/57688/25918.png",
+      "bytes": 35949
+    },
+    "pale/16/57688/25919": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57688/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.513Z",
+      "path": "tiles/pale/16/57688/25919.png",
+      "bytes": 32195
+    },
+    "pale/16/57688/25920": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57688/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.513Z",
+      "path": "tiles/pale/16/57688/25920.png",
+      "bytes": 29594
+    },
+    "pale/16/57688/25921": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57688/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.516Z",
+      "path": "tiles/pale/16/57688/25921.png",
+      "bytes": 28109
+    },
+    "pale/16/57688/25922": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57688/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.516Z",
+      "path": "tiles/pale/16/57688/25922.png",
+      "bytes": 29969
+    },
+    "pale/16/57688/25923": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57688/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.526Z",
+      "path": "tiles/pale/16/57688/25923.png",
+      "bytes": 31402
+    },
+    "pale/16/57689/25917": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57689/25917.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.523Z",
+      "path": "tiles/pale/16/57689/25917.png",
+      "bytes": 25001
+    },
+    "pale/16/57689/25918": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57689/25918.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.523Z",
+      "path": "tiles/pale/16/57689/25918.png",
+      "bytes": 20230
+    },
+    "pale/16/57689/25919": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57689/25919.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.528Z",
+      "path": "tiles/pale/16/57689/25919.png",
+      "bytes": 30176
+    },
+    "pale/16/57689/25920": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57689/25920.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.530Z",
+      "path": "tiles/pale/16/57689/25920.png",
+      "bytes": 25199
+    },
+    "pale/16/57689/25921": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57689/25921.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.533Z",
+      "path": "tiles/pale/16/57689/25921.png",
+      "bytes": 26998
+    },
+    "pale/16/57689/25922": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57689/25922.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.536Z",
+      "path": "tiles/pale/16/57689/25922.png",
+      "bytes": 24537
+    },
+    "pale/16/57689/25923": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/16/57689/25923.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:21:41.536Z",
+      "path": "tiles/pale/16/57689/25923.png",
+      "bytes": 31973
+    },
+    "pale/10/903/406": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/903/406.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.370Z",
+      "path": "tiles/pale/10/903/406.png",
+      "bytes": 72358
+    },
+    "pale/10/904/406": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/904/406.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.449Z",
+      "path": "tiles/pale/10/904/406.png",
+      "bytes": 82063
+    },
+    "pale/11/1806/812": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1806/812.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.452Z",
+      "path": "tiles/pale/11/1806/812.png",
+      "bytes": 68139
+    },
+    "pale/11/1806/813": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1806/813.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.452Z",
+      "path": "tiles/pale/11/1806/813.png",
+      "bytes": 28981
+    },
+    "pale/11/1807/812": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1807/812.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.454Z",
+      "path": "tiles/pale/11/1807/812.png",
+      "bytes": 67747
+    },
+    "pale/11/1807/813": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1807/813.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.463Z",
+      "path": "tiles/pale/11/1807/813.png",
+      "bytes": 41422
+    },
+    "pale/11/1808/812": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1808/812.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.468Z",
+      "path": "tiles/pale/11/1808/812.png",
+      "bytes": 70211
+    },
+    "pale/11/1808/813": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1808/813.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.470Z",
+      "path": "tiles/pale/11/1808/813.png",
+      "bytes": 40017
+    },
+    "pale/12/3612/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3612/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.470Z",
+      "path": "tiles/pale/12/3612/1624.png",
+      "bytes": 54911
+    },
+    "pale/12/3612/1625": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3612/1625.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.480Z",
+      "path": "tiles/pale/12/3612/1625.png",
+      "bytes": 55720
+    },
+    "pale/12/3612/1626": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3612/1626.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.485Z",
+      "path": "tiles/pale/12/3612/1626.png",
+      "bytes": 55751
+    },
+    "pale/12/3612/1627": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3612/1627.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.486Z",
+      "path": "tiles/pale/12/3612/1627.png",
+      "bytes": 568
+    },
+    "pale/12/3613/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3613/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.486Z",
+      "path": "tiles/pale/12/3613/1624.png",
+      "bytes": 48830
+    },
+    "pale/12/3613/1625": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3613/1625.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.486Z",
+      "path": "tiles/pale/12/3613/1625.png",
+      "bytes": 52683
+    },
+    "pale/12/3613/1626": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3613/1626.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.496Z",
+      "path": "tiles/pale/12/3613/1626.png",
+      "bytes": 48410
+    },
+    "pale/12/3613/1627": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3613/1627.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.499Z",
+      "path": "tiles/pale/12/3613/1627.png",
+      "bytes": 568
+    },
+    "pale/12/3614/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3614/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.501Z",
+      "path": "tiles/pale/12/3614/1624.png",
+      "bytes": 56700
+    },
+    "pale/12/3614/1625": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3614/1625.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.502Z",
+      "path": "tiles/pale/12/3614/1625.png",
+      "bytes": 66140
+    },
+    "pale/12/3614/1627": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3614/1627.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.502Z",
+      "path": "tiles/pale/12/3614/1627.png",
+      "bytes": 3693
+    },
+    "pale/12/3615/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3615/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.510Z",
+      "path": "tiles/pale/12/3615/1624.png",
+      "bytes": 62694
+    },
+    "pale/12/3615/1625": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3615/1625.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.510Z",
+      "path": "tiles/pale/12/3615/1625.png",
+      "bytes": 69165
+    },
+    "pale/12/3615/1627": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3615/1627.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.512Z",
+      "path": "tiles/pale/12/3615/1627.png",
+      "bytes": 21236
+    },
+    "pale/12/3616/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3616/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.512Z",
+      "path": "tiles/pale/12/3616/1624.png",
+      "bytes": 56794
+    },
+    "pale/12/3616/1625": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3616/1625.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.515Z",
+      "path": "tiles/pale/12/3616/1625.png",
+      "bytes": 68973
+    },
+    "pale/12/3616/1626": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3616/1626.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.521Z",
+      "path": "tiles/pale/12/3616/1626.png",
+      "bytes": 66549
+    },
+    "pale/12/3616/1627": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3616/1627.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.527Z",
+      "path": "tiles/pale/12/3616/1627.png",
+      "bytes": 13160
+    },
+    "pale/12/3617/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3617/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.527Z",
+      "path": "tiles/pale/12/3617/1624.png",
+      "bytes": 54425
+    },
+    "pale/12/3617/1625": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3617/1625.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.527Z",
+      "path": "tiles/pale/12/3617/1625.png",
+      "bytes": 68963
+    },
+    "pale/12/3617/1626": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3617/1626.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.531Z",
+      "path": "tiles/pale/12/3617/1626.png",
+      "bytes": 62166
+    },
+    "pale/12/3617/1627": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3617/1627.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.549Z",
+      "path": "tiles/pale/12/3617/1627.png",
+      "bytes": 5234
+    },
+    "pale/10/905/405": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/905/405.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.548Z",
+      "path": "tiles/pale/10/905/405.png",
+      "bytes": 85947
+    },
+    "pale/10/905/406": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/905/406.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.550Z",
+      "path": "tiles/pale/10/905/406.png",
+      "bytes": 35974
+    },
+    "pale/10/906/406": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/906/406.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.549Z",
+      "path": "tiles/pale/10/906/406.png",
+      "bytes": 32035
+    },
+    "pale/11/1810/810": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1810/810.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.550Z",
+      "path": "tiles/pale/11/1810/810.png",
+      "bytes": 49446
+    },
+    "pale/11/1810/811": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1810/811.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.557Z",
+      "path": "tiles/pale/11/1810/811.png",
+      "bytes": 62567
+    },
+    "pale/11/1810/812": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1810/812.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.563Z",
+      "path": "tiles/pale/11/1810/812.png",
+      "bytes": 72137
+    },
+    "pale/11/1811/810": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1811/810.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.563Z",
+      "path": "tiles/pale/11/1811/810.png",
+      "bytes": 63222
+    },
+    "pale/11/1811/811": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1811/811.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.564Z",
+      "path": "tiles/pale/11/1811/811.png",
+      "bytes": 51335
+    },
+    "pale/11/1811/812": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1811/812.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.566Z",
+      "path": "tiles/pale/11/1811/812.png",
+      "bytes": 882
+    },
+    "pale/11/1812/810": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1812/810.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.570Z",
+      "path": "tiles/pale/11/1812/810.png",
+      "bytes": 41100
+    },
+    "pale/11/1812/811": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1812/811.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.573Z",
+      "path": "tiles/pale/11/1812/811.png",
+      "bytes": 5761
+    },
+    "pale/11/1812/812": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1812/812.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.646Z",
+      "path": "tiles/pale/11/1812/812.png",
+      "bytes": 2514
+    },
+    "pale/12/3620/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3620/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.646Z",
+      "path": "tiles/pale/12/3620/1621.png",
+      "bytes": 41088
+    },
+    "pale/12/3620/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3620/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.643Z",
+      "path": "tiles/pale/12/3620/1622.png",
+      "bytes": 38195
+    },
+    "pale/12/3620/1623": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3620/1623.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.650Z",
+      "path": "tiles/pale/12/3620/1623.png",
+      "bytes": 42948
+    },
+    "pale/12/3620/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3620/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.648Z",
+      "path": "tiles/pale/12/3620/1624.png",
+      "bytes": 93370
+    },
+    "pale/12/3621/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3621/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.657Z",
+      "path": "tiles/pale/12/3621/1621.png",
+      "bytes": 31373
+    },
+    "pale/12/3621/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3621/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.658Z",
+      "path": "tiles/pale/12/3621/1622.png",
+      "bytes": 48530
+    },
+    "pale/12/3621/1623": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3621/1623.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.658Z",
+      "path": "tiles/pale/12/3621/1623.png",
+      "bytes": 62090
+    },
+    "pale/12/3621/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3621/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.661Z",
+      "path": "tiles/pale/12/3621/1624.png",
+      "bytes": 73326
+    },
+    "pale/12/3622/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3622/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.661Z",
+      "path": "tiles/pale/12/3622/1621.png",
+      "bytes": 47566
+    },
+    "pale/12/3622/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3622/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.667Z",
+      "path": "tiles/pale/12/3622/1624.png",
+      "bytes": 1343
+    },
+    "pale/12/3623/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3623/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.672Z",
+      "path": "tiles/pale/12/3623/1621.png",
+      "bytes": 61216
+    },
+    "pale/12/3623/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3623/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.672Z",
+      "path": "tiles/pale/12/3623/1622.png",
+      "bytes": 62837
+    },
+    "pale/12/3623/1623": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3623/1623.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.673Z",
+      "path": "tiles/pale/12/3623/1623.png",
+      "bytes": 4613
+    },
+    "pale/12/3623/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3623/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.673Z",
+      "path": "tiles/pale/12/3623/1624.png",
+      "bytes": 568
+    },
+    "pale/12/3624/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3624/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.679Z",
+      "path": "tiles/pale/12/3624/1621.png",
+      "bytes": 23845
+    },
+    "pale/12/3624/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3624/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.682Z",
+      "path": "tiles/pale/12/3624/1622.png",
+      "bytes": 7737
+    },
+    "pale/12/3624/1623": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3624/1623.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.684Z",
+      "path": "tiles/pale/12/3624/1623.png",
+      "bytes": 1160
+    },
+    "pale/12/3624/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3624/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.684Z",
+      "path": "tiles/pale/12/3624/1624.png",
+      "bytes": 1550
+    },
+    "pale/12/3625/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3625/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.684Z",
+      "path": "tiles/pale/12/3625/1621.png",
+      "bytes": 568
+    },
+    "pale/12/3625/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3625/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.688Z",
+      "path": "tiles/pale/12/3625/1622.png",
+      "bytes": 1443
+    },
+    "pale/12/3625/1623": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3625/1623.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.691Z",
+      "path": "tiles/pale/12/3625/1623.png",
+      "bytes": 1237
+    },
+    "pale/12/3625/1624": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3625/1624.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.692Z",
+      "path": "tiles/pale/12/3625/1624.png",
+      "bytes": 106
+    },
+    "pale/10/900/404": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/900/404.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.696Z",
+      "path": "tiles/pale/10/900/404.png",
+      "bytes": 102198
+    },
+    "pale/10/900/405": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/900/405.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.697Z",
+      "path": "tiles/pale/10/900/405.png",
+      "bytes": 94256
+    },
+    "pale/10/901/404": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/901/404.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.697Z",
+      "path": "tiles/pale/10/901/404.png",
+      "bytes": 102579
+    },
+    "pale/10/901/405": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/10/901/405.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.701Z",
+      "path": "tiles/pale/10/901/405.png",
+      "bytes": 96437
+    },
+    "pale/11/1801/808": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1801/808.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.701Z",
+      "path": "tiles/pale/11/1801/808.png",
+      "bytes": 83712
+    },
+    "pale/11/1801/809": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1801/809.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.708Z",
+      "path": "tiles/pale/11/1801/809.png",
+      "bytes": 79829
+    },
+    "pale/11/1801/810": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1801/810.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.710Z",
+      "path": "tiles/pale/11/1801/810.png",
+      "bytes": 80165
+    },
+    "pale/11/1801/811": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1801/811.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.710Z",
+      "path": "tiles/pale/11/1801/811.png",
+      "bytes": 41367
+    },
+    "pale/11/1802/808": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1802/808.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.715Z",
+      "path": "tiles/pale/11/1802/808.png",
+      "bytes": 72991
+    },
+    "pale/11/1802/809": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1802/809.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.717Z",
+      "path": "tiles/pale/11/1802/809.png",
+      "bytes": 80266
+    },
+    "pale/11/1802/810": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1802/810.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.719Z",
+      "path": "tiles/pale/11/1802/810.png",
+      "bytes": 81046
+    },
+    "pale/11/1802/811": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1802/811.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.722Z",
+      "path": "tiles/pale/11/1802/811.png",
+      "bytes": 48968
+    },
+    "pale/11/1803/808": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1803/808.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.727Z",
+      "path": "tiles/pale/11/1803/808.png",
+      "bytes": 74736
+    },
+    "pale/11/1803/809": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1803/809.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.728Z",
+      "path": "tiles/pale/11/1803/809.png",
+      "bytes": 76460
+    },
+    "pale/11/1803/810": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1803/810.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.731Z",
+      "path": "tiles/pale/11/1803/810.png",
+      "bytes": 71978
+    },
+    "pale/11/1803/811": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/11/1803/811.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.732Z",
+      "path": "tiles/pale/11/1803/811.png",
+      "bytes": 78837
+    },
+    "pale/12/3602/1617": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3602/1617.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.736Z",
+      "path": "tiles/pale/12/3602/1617.png",
+      "bytes": 72992
+    },
+    "pale/12/3602/1618": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3602/1618.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.739Z",
+      "path": "tiles/pale/12/3602/1618.png",
+      "bytes": 77179
+    },
+    "pale/12/3602/1619": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3602/1619.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.748Z",
+      "path": "tiles/pale/12/3602/1619.png",
+      "bytes": 69321
+    },
+    "pale/12/3602/1620": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3602/1620.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.748Z",
+      "path": "tiles/pale/12/3602/1620.png",
+      "bytes": 61210
+    },
+    "pale/12/3602/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3602/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.748Z",
+      "path": "tiles/pale/12/3602/1621.png",
+      "bytes": 70236
+    },
+    "pale/12/3602/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3602/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.749Z",
+      "path": "tiles/pale/12/3602/1622.png",
+      "bytes": 68677
+    },
+    "pale/12/3603/1617": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3603/1617.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.766Z",
+      "path": "tiles/pale/12/3603/1617.png",
+      "bytes": 77417
+    },
+    "pale/12/3603/1618": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3603/1618.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.766Z",
+      "path": "tiles/pale/12/3603/1618.png",
+      "bytes": 70715
+    },
+    "pale/12/3603/1619": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3603/1619.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.766Z",
+      "path": "tiles/pale/12/3603/1619.png",
+      "bytes": 68089
+    },
+    "pale/12/3603/1620": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3603/1620.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.766Z",
+      "path": "tiles/pale/12/3603/1620.png",
+      "bytes": 74919
+    },
+    "pale/12/3603/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3603/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.768Z",
+      "path": "tiles/pale/12/3603/1621.png",
+      "bytes": 70024
+    },
+    "pale/12/3603/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3603/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.785Z",
+      "path": "tiles/pale/12/3603/1622.png",
+      "bytes": 19975
+    },
+    "pale/12/3604/1617": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3604/1617.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.785Z",
+      "path": "tiles/pale/12/3604/1617.png",
+      "bytes": 73549
+    },
+    "pale/12/3604/1618": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3604/1618.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.782Z",
+      "path": "tiles/pale/12/3604/1618.png",
+      "bytes": 75269
+    },
+    "pale/12/3604/1619": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3604/1619.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.785Z",
+      "path": "tiles/pale/12/3604/1619.png",
+      "bytes": 69112
+    },
+    "pale/12/3604/1620": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3604/1620.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.785Z",
+      "path": "tiles/pale/12/3604/1620.png",
+      "bytes": 78524
+    },
+    "pale/12/3604/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3604/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.796Z",
+      "path": "tiles/pale/12/3604/1621.png",
+      "bytes": 61098
+    },
+    "pale/12/3604/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3604/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.799Z",
+      "path": "tiles/pale/12/3604/1622.png",
+      "bytes": 17179
+    },
+    "pale/12/3605/1617": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3605/1617.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.799Z",
+      "path": "tiles/pale/12/3605/1617.png",
+      "bytes": 72840
+    },
+    "pale/12/3605/1618": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3605/1618.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.803Z",
+      "path": "tiles/pale/12/3605/1618.png",
+      "bytes": 74036
+    },
+    "pale/12/3605/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3605/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.803Z",
+      "path": "tiles/pale/12/3605/1621.png",
+      "bytes": 69071
+    },
+    "pale/12/3605/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3605/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.807Z",
+      "path": "tiles/pale/12/3605/1622.png",
+      "bytes": 67702
+    },
+    "pale/12/3606/1617": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3606/1617.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.814Z",
+      "path": "tiles/pale/12/3606/1617.png",
+      "bytes": 63320
+    },
+    "pale/12/3606/1618": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3606/1618.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.814Z",
+      "path": "tiles/pale/12/3606/1618.png",
+      "bytes": 74973
+    },
+    "pale/12/3606/1619": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3606/1619.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.815Z",
+      "path": "tiles/pale/12/3606/1619.png",
+      "bytes": 78331
+    },
+    "pale/12/3606/1620": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3606/1620.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.818Z",
+      "path": "tiles/pale/12/3606/1620.png",
+      "bytes": 68707
+    },
+    "pale/12/3606/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3606/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.831Z",
+      "path": "tiles/pale/12/3606/1621.png",
+      "bytes": 77816
+    },
+    "pale/12/3606/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3606/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.830Z",
+      "path": "tiles/pale/12/3606/1622.png",
+      "bytes": 75559
+    },
+    "pale/12/3607/1617": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3607/1617.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.832Z",
+      "path": "tiles/pale/12/3607/1617.png",
+      "bytes": 57010
+    },
+    "pale/12/3607/1618": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3607/1618.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.831Z",
+      "path": "tiles/pale/12/3607/1618.png",
+      "bytes": 64224
+    },
+    "pale/12/3607/1619": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3607/1619.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.832Z",
+      "path": "tiles/pale/12/3607/1619.png",
+      "bytes": 73444
+    },
+    "pale/12/3607/1620": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3607/1620.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.843Z",
+      "path": "tiles/pale/12/3607/1620.png",
+      "bytes": 102712
+    },
+    "pale/12/3607/1621": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3607/1621.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.843Z",
+      "path": "tiles/pale/12/3607/1621.png",
+      "bytes": 101883
+    },
+    "pale/12/3607/1622": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/pale/12/3607/1622.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:26:58.844Z",
+      "path": "tiles/pale/12/3607/1622.png",
+      "bytes": 79434
     }
   }
 }

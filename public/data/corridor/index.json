@@ -1,0 +1,62 @@
+{
+  "source": "https://www.openstreetmap.org/copyright",
+  "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "snapshots": [
+    {
+      "query": "[out:json][timeout:30];(way[railway=rail][name~\"東海道|Tokaido\"](34.645,137.58,34.8,137.89);way[railway=rail][name~\"東海道|Tokaido\"](34.91,138.25,35.05,138.59);way[railway=rail][name~\"東海道|Tokaido\"](35.03,136.7,35.31,137.01););out geom;",
+      "retrievedAt": "2026-12-21T10:30:17.057Z",
+      "osmBase": "2026-12-21T10:28:03Z"
+    },
+    {
+      "query": "[out:json][timeout:24];way[railway=rail][name=\"中央本線\"](35.03,136.7,35.31,137.01);out geom;",
+      "retrievedAt": "2026-12-21T10:30:42.180Z",
+      "osmBase": "2026-12-21T10:29:02Z"
+    }
+  ],
+  "regions": [
+    {
+      "id": "hamamatsu",
+      "planning": "22130",
+      "center": [
+        137.7344,
+        34.7037
+      ],
+      "bbox": [
+        137.58,
+        34.645,
+        137.89,
+        34.8
+      ]
+    },
+    {
+      "id": "shizuoka",
+      "planning": "22100",
+      "center": [
+        138.3895,
+        34.9717
+      ],
+      "bbox": [
+        138.25,
+        34.91,
+        138.59,
+        35.05
+      ]
+    },
+    {
+      "id": "nagoya",
+      "planning": "23100",
+      "center": [
+        136.8816,
+        35.1709
+      ],
+      "bbox": [
+        136.7,
+        35.03,
+        137.01,
+        35.31
+      ]
+    }
+  ],
+  "retrievedAt": "2026-12-21T10:30:17.057Z",
+  "osmBase": "2026-12-21T10:28:03Z"
+}

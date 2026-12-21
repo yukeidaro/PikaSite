@@ -45,6 +45,7 @@ export type DrawMode = 'none' | 'polygon' | 'rectangle' | 'edit' | 'block'
 export type Layers = { registry:boolean; landUseZones:boolean;planningZones:boolean;fillZones:boolean; lots: boolean; slope: boolean; flood: boolean; surge: boolean; tsunami: boolean; landslide: boolean; lines: boolean; gsiLines: boolean; substations: boolean; dc: boolean }
 export type MapHandle = { capture: () => Promise<string | null>; center: () => Position; zoom: () => number; focus: (site?: Site) => void; retryTiles: () => void; resetJapan: () => void }
 type Props = { compareHost?:React.Ref<HTMLDivElement>; registryResults:import('../engine/lotSearch').RegistryLot[];selectedLots:string[];onRegistryClick:(p:Record<string,string>,center:Position)=>void; displayTools:React.ReactNode;layoutTools:React.ReactNode;jump:(section:Section)=>void;onBrief:()=>void;
+  corridorActive?: boolean; onMapReady?: (map: GLMap | null) => void
   fillPrefecture?:string;fillRetry:number
   lotsInView:boolean; onLotCoverage:(visible:boolean)=>void
   items: import('../engine/inquiries').Inquiry[]
@@ -398,8 +399,10 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addLayer({id:'brief-outline',type:'line',source:'site',paint:{'line-color':'#76500e','line-width':2.5}})
       frameJapan(map, 0)
       setReady(true)
+      latest.current.onMapReady?.(map)
     })
     map.on('click', event => {
+      if (latest.current.corridorActive) return
       setInspection(null)
       if (latest.current.mode !== 'none') { latest.current.onClick([event.lngLat.lng, event.lngLat.lat]); return }
       const clickLayers=[...(map.getLayer('result-fill')?['result-fill']:[]),...(map.getLayer('registry-fill')?['registry-fill']:[])]
@@ -467,7 +470,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     map.getCanvas().addEventListener('keydown', onKey)
     map.on('pitchstart', event => { if (event.originalEvent) setBrief(false) })
     map.on('dragstart', () => setAutoRotate(false))
-    return () => { map.getCanvas().removeEventListener('keydown', onKey); map.remove(); mapRef.current = null }
+    return () => { map.getCanvas().removeEventListener('keydown', onKey); latest.current.onMapReady?.(null); map.remove(); mapRef.current = null }
   }, [])
   useEffect(() => {
     const map = mapRef.current
@@ -592,7 +595,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       if (box === previousBox) return
       previousBox = box
       map.resize()
-      if (container.current.closest('.has-site-lens') || latest.current.inquiryUpdate || latest.current.mode !== 'none' || latest.current.addressFocus) return
+      if (latest.current.corridorActive || container.current.closest('.has-site-lens') || latest.current.inquiryUpdate || latest.current.mode !== 'none' || latest.current.addressFocus) return
       if (latest.current.view === 'japan') frameJapan(map, 0)
       else if (props.site && latest.current.mode === 'none') {
         const photo = latest.current.basemap === 'seamlessphoto'
@@ -610,7 +613,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   }, [ready, props.site, props.evaluation, props.discipline, overview,brief])
   useEffect(() => {
     const map = mapRef.current
-    if (!ready || !map || props.mode !== 'none') return
+    if (!ready || !map || props.mode !== 'none' || props.corridorActive) return
     setBrief(props.view !== 'site'); exitLens(); setOverview(false)
     setAutoRotate(false)
     setMapBusy(true)
@@ -620,11 +623,12 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       setData(map, 'site', props.site.polygon)
       frame(map, props.site, latest.current.basemap === 'seamlessphoto', 2500, undefined, latest.current.basemap === 'seamlessphoto' ? 18.5 : 15)
     }
-  }, [ready, props.view, props.site?.id])
+  }, [ready, props.view, props.site?.id, props.corridorActive])
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready) return
     if (props.mode !== 'none') return
+    if (props.corridorActive) { setData(map, 'samples', EMPTY); return }
     const visible = props.view !== 'japan' && props.view !== 'site'
     const samples = visible ? SAMPLES.filter(s => s.region === props.view) : []
     setData(map, 'samples', featureCollection(samples.map(sample => ({ ...samplePolygon(sample), properties: { id: sample.id } }))))
@@ -685,7 +689,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       return new maplibregl.Marker({ element, offset: [0, (index - (samples.length - 1) / 2) * 48] }).setLngLat(sample.center as [number, number]).addTo(map)
     })
     return () => markers.forEach(marker => marker.remove())
-  }, [ready, props.view, props.lang, props.mode])
+  }, [ready, props.view, props.lang, props.mode, props.corridorActive])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map || (props.mode === 'none' && !props.addressFocus)) return
@@ -874,7 +878,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     }
   }, [ready, props.discipline, hasEvaluation])
   useEffect(() => {
-    if (!autoRotate || !ready || reducedMotion()) return
+    if (!autoRotate || !ready || props.corridorActive || reducedMotion()) return
     const map = mapRef.current
     if (!map) return
     map.stop()
@@ -886,7 +890,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     }
     raf = requestAnimationFrame(orbit)
     return () => cancelAnimationFrame(raf)
-  }, [ready, autoRotate])
+  }, [ready, autoRotate, props.corridorActive])
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready || brief || !props.layers.lots) return

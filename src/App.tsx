@@ -9,6 +9,7 @@ import { lotCaption, LotSource } from './components/LotSource'
 import { Suspense, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { area, booleanPointInPolygon, centroid } from '@turf/turf'
 import type { Position } from 'geojson'
+import type { Map as GLMap } from 'maplibre-gl'
 import { DEFAULTS, HAZARD_CATALOG } from './config'
 import { usePlanningEvaluation } from './components/usePlanningEvaluation'
 import { planningBasis,planningSource } from './engine/planningData'
@@ -62,6 +63,7 @@ const Report = lazyRetry(() => import('./components/Report').then(module => ({ d
 const FacilityView = lazyRetry(() => import('./components/FacilityView').then(module => ({ default: module.FacilityView })))
 const SeabedView = lazyRetry(() => import('./components/SeabedView').then(module => ({ default: module.SeabedView })))
 const MapView = lazyRetry(() => import('./components/MapView').then(module => ({ default: module.MapView })))
+const CorridorScan = lazyRetry(() => import('./components/CorridorScan'))
 
 export default function App() {
   const account = useContext(Account)
@@ -72,6 +74,10 @@ export default function App() {
   const [leftTab, setLeftTab] = useState<'sites' | 'layers'>('sites')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [parcelToolsOpen, setParcelToolsOpen] = useState(false)
+  const [corridor, setCorridor] = useState<'open' | 'closed' | null>(null)
+  const [corridorMap, setCorridorMap] = useState<GLMap | null>(null)
+  const corridorToggle = useRef<HTMLButtonElement>(null)
+  const corridorOpen = corridor === 'open'
   const parcelToolsToggle = useRef<HTMLButtonElement>(null)
   const [liveMapUpdate, setLiveMapUpdate] = useState<InquiryMapUpdate | null>(null)
   const [site, setSite] = useState<Site | null>(null)
@@ -397,6 +403,7 @@ export default function App() {
     void runEvaluation(existing?.site ?? next, nextAssumptions ?? {...(existing?.assumptions ?? DEFAULTS),...activeTarget})
   }
   const openWorkspace = (showAgent: boolean) => {
+    if (showAgent && corridorOpen) setCorridor('closed')
     const url = new URL(location.href)
     url.searchParams.set('workspace', showAgent ? 'agent' : 'map')
     if (url.hash === '#agent' || url.hash === '#map') url.hash = ''
@@ -424,6 +431,7 @@ export default function App() {
     loadPower(samplePolygon(sample), undefined, false).then(value => { if (request.current === id) setPower(value) })
   }
   const restoreLocation = useEffectEvent(() => {
+    if (corridorOpen) setCorridor('closed')
     setModal(null); setDrawerOpen(false); setParcelToolsOpen(false)
     const params = new URLSearchParams(location.search)
     setAgent(location.hash === '#agent' || (params.get('workspace') !== 'map' && location.hash !== '#map'))
@@ -807,12 +815,16 @@ export default function App() {
     page: inquiriesOpen ? 'inquiries' : 'map', siteName: site?.name[lang], position: feedbackPosition,
   }}><main className="app-shell">
     {agent && <AgentHome key={agentVersion} lang={lang} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} onAddress={(address, target) => { setAssumptions(previous => ({ ...previous, ...target })); openWorkspace(false); setQuery(address); void findAddress(address, true) }} />}
-    <header className="app-header" inert={agent || undefined} style={agent ? { display: 'none' } : undefined}><a className="brand" href={import.meta.env.BASE_URL} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a><nav className="workspace-nav" aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}><button data-testid="open-sites" aria-expanded={drawerOpen && leftTab === 'sites'} onClick={() => { setLeftTab('sites'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="pin" size={17} />{tr('sites', lang)}</button><button data-testid="open-layers" aria-expanded={drawerOpen && leftTab === 'layers'} onClick={() => { setLeftTab('layers'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="layers" size={17} />{tr('layers', lang)}</button><button data-testid="open-progress-nav" aria-expanded={modal === 'progress'} onClick={() => { setDrawerOpen(false); setParcelToolsOpen(false); setProgressTopic(undefined); setModal('progress') }}><Icon name="list" size={17} />{text('進捗', 'Progress')[lang]}</button></nav><div className="header-actions"><AccountHeader lang={lang} /><details className="mobile-agent-menu"><summary aria-label={text("メニュー","Menu")[lang]}>☰</summary><div className="mobile-menu-items"><AccountHeader lang={lang} /><button onClick={e => { e.currentTarget.closest('details')!.open = false; openWorkspace(true) }}>{text("AIに相談","Ask AI")[lang]}</button></div></details><button className="back-to-pika" data-testid="open-agent" onClick={() => openWorkspace(true)}>{lang === 'ja' ? 'AIに相談' : 'Ask AI'}</button><button className="language-toggle" aria-label={text('英語に切り替え','Switch to Japanese')[lang]} onClick={() => {
+    <header className="app-header" inert={agent || undefined} style={agent ? { display: 'none' } : undefined}><a className="brand" href={import.meta.env.BASE_URL} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a><nav className="workspace-nav" aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}><button data-testid="open-sites" aria-expanded={drawerOpen && leftTab === 'sites'} onClick={() => { if (corridorOpen) setCorridor('closed'); setLeftTab('sites'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="pin" size={17} />{tr('sites', lang)}</button><button data-testid="open-layers" aria-expanded={drawerOpen && leftTab === 'layers'} onClick={() => { setLeftTab('layers'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="layers" size={17} />{tr('layers', lang)}</button><button ref={corridorToggle} aria-expanded={corridorOpen} onClick={() => {
+      if (corridorOpen) { setCorridor('closed'); return }
+      closeLookup(); setIntake(null); setDrawerOpen(false); setParcelToolsOpen(false); setMode('none'); setVertices([]); setNotice(null); setBlockMessage(null)
+      setCorridor('open')
+    }}><Icon name="draw" size={17} />{tr('corridorScan', lang)}</button><button data-testid="open-progress-nav" aria-expanded={modal === 'progress'} onClick={() => { setDrawerOpen(false); setParcelToolsOpen(false); setProgressTopic(undefined); setModal('progress') }}><Icon name="list" size={17} />{text('進捗', 'Progress')[lang]}</button></nav><div className="header-actions"><AccountHeader lang={lang} /><details className="mobile-agent-menu"><summary aria-label={text("メニュー","Menu")[lang]}>☰</summary><div className="mobile-menu-items"><AccountHeader lang={lang} /><button onClick={e => { e.currentTarget.closest('details')!.open = false; openWorkspace(true) }}>{text("AIに相談","Ask AI")[lang]}</button></div></details><button className="back-to-pika" data-testid="open-agent" onClick={() => openWorkspace(true)}>{lang === 'ja' ? 'AIに相談' : 'Ask AI'}</button><button className="language-toggle" aria-label={text('英語に切り替え','Switch to Japanese')[lang]} onClick={() => {
       const next = lang === 'ja' ? 'en' : 'ja'
       setLang(next)
       try { writeLanguage(next) } catch { setNotice('languageSaveFailed') }
     }}><Icon name="globe" size={15} /><span className={lang === 'ja' ? 'active' : ''}>JA</span><span className="language-separator">/</span><span className={lang === 'en' ? 'active' : ''}>EN</span></button>{!agent && <Feedback lang={lang} />}</div></header>
-    <div className={`workspace-grid ${site ? 'has-site' : 'map-first'}`} aria-hidden={modal==='survey'||modal==='report'||undefined} inert={agent || modal==='survey'||modal==='report'|| undefined} style={agent ? { display: 'none' } : undefined}>
+    <div className={`workspace-grid ${site || corridorOpen ? 'has-site' : 'map-first'} ${corridorOpen ? 'corridor-active' : ''}`} aria-hidden={modal==='survey'||modal==='report'||undefined} inert={agent || modal==='survey'||modal==='report'|| undefined} style={agent ? { display: 'none' } : undefined}>
       {drawerOpen && <Modal title={tr(leftTab === 'sites' ? 'sites' : 'layers', lang)} lang={lang} onClose={() => setDrawerOpen(false)} className="site-drawer">
       <aside className="sidebar">
         <div className="tabs sidebar-tabs"><button className={leftTab === 'sites' ? 'active' : ''} onClick={() => setLeftTab('sites')}><Icon name="pin" size={15} />{tr('sites', lang)}</button><button className={leftTab === 'layers' ? 'active' : ''} onClick={() => setLeftTab('layers')}><Icon name="layers" size={15} />{tr('layers', lang)}</button></div>
@@ -881,13 +893,13 @@ export default function App() {
         }}/></Suspense></SectionBoundary>}
         </div>
         <SectionBoundary lang={lang}><Suspense fallback={<div className="capture-status" role="status">{tr('loadingView', lang)}</div>}>
-        {!agent && <MapView compareHost={setCompareHost} items={inquiryItems} onPlant={setAssumptions} change={changeFacility} onOffice={id=>{setProgressTopic(id);setModal('progress')}} onCloseUp={()=>setModal('facility')} registryResults={lotResults} selectedLots={selectedLots} onRegistryClick={(props,center)=>{
+        {!agent && <MapView corridorActive={corridorOpen} onMapReady={setCorridorMap} compareHost={setCompareHost} items={inquiryItems} onPlant={setAssumptions} change={changeFacility} onOffice={id=>{setProgressTopic(id);setModal('progress')}} onCloseUp={()=>setModal('facility')} registryResults={lotResults} selectedLots={selectedLots} onRegistryClick={(props,center)=>{
           void import('./engine/lotSearch').then(({lotKey})=>{
             const key=lotKey(props)
             if(lotResults.some(f=>lotKey(f.properties)===key)){setSelectedLots(keys=>keys.includes(key)?keys.filter(k=>k!==key):[...keys,key]);return}
             setClickedLot({p:props,center});setMode('none');if(!lotSeed)setLotSeed({addressText:[props.市区町村名,props.大字名,props.丁目名,props.小字名].filter(Boolean).join(''),lotText:props.地番,center})
           })
-        }} addressFocus={intake || lotSeed ? addressFocus : undefined} onJapan={japan} onBrief={()=>setBasemap('pale')} jump={section=>jumpSection({section})} displayTools={<>{secondaryTools}{japanTool}{site && <button className="map-tool file-tool" aria-label={exportLabel} title={exportLabel} onClick={downloadKml}><Icon name="export" /><span>{exportLabel}</span></button>} </>} layoutTools={layoutTools} overlays={overlays} overlayOpacity={overlayOpacity} fillPrefecture={pp} fillRetry={fillRetry} lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={site} vertices={vertices} mode={mode} power={power} evaluation={result} lang={lang} layers={layers} basemap={basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
+        }} addressFocus={intake || lotSeed ? addressFocus : undefined} onJapan={japan} onBrief={()=>setBasemap('pale')} jump={section=>jumpSection({section})} displayTools={<>{secondaryTools}{japanTool}{site && <button className="map-tool file-tool" aria-label={exportLabel} title={exportLabel} onClick={downloadKml}><Icon name="export" /><span>{exportLabel}</span></button>} </>} layoutTools={layoutTools} overlays={overlays} overlayOpacity={overlayOpacity} fillPrefecture={pp} fillRetry={fillRetry} lotsInView={lotsInView} onLotCoverage={setLotsInView} onSeabed={() => setModal('seabed')} inquiryUpdate={corridorOpen ? null : mapUpdate} initialFocus={initialFocus} ref={map} view={view} onRegion={chooseRegion} onSample={chooseSample} editingLayout={editingLayout} onMoveModule={(id, to, preview) => layoutAction({ type: 'move', id, to, snapToGrid: true }, preview)} terrain={evidence?.terrain} site={corridorOpen ? null : site} vertices={vertices} mode={mode} power={corridorOpen ? null : power} evaluation={corridorOpen ? null : result} lang={lang} layers={layers} basemap={corridorOpen ? 'pale' : basemap} discipline={discipline} setDiscipline={value => { setDiscipline(value); if (value === 'civil') setLayers(previous => ({ ...previous, slope: true })) }} assumptions={assumptions} flood={evidence?.hazards.flood} external={external} onAerial={() => setBasemap('seamlessphoto')} onClick={mapClick} onMoveVertex={editVertex} onCancel={() => { setMode('none'); setVertices([]); setNotice(null) }} onError={key => setNotice(previous => previous === key ? previous : key)} />}
         </Suspense></SectionBoundary>
         <div className="parcel-tools" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setParcelToolsOpen(false) }}>
 
@@ -932,7 +944,16 @@ export default function App() {
         {capturing && <div className="capture-status" role="status">{tr('snapshotLoading', lang)}</div>}
         </div>
       </div>
-{site && <EvaluationPanel comparison={mode==='none' && !agent && !editingLayout && compareHost ? {host:compareHost,state:surveyState,open:openSurvey} : undefined} onCheckMap={() => {
+      {corridor && !agent && <SectionBoundary lang={lang}><Suspense fallback={corridorOpen && <p className="evaluation-panel" role="status">{tr('loadingView', lang)}</p>}>
+        <CorridorScan active={corridorOpen} map={corridorMap} lang={lang} onClose={() => { setCorridor('closed'); corridorToggle.current?.focus() }} onCandidate={(candidate, minimum) => {
+          const next = { ...makeCustom(candidate.polygon), municipalityCode: candidate.planning,
+            boundaryBasis: text('沿線スキャンで抽出した範囲。地番・現況・所有者は未確認です。', 'Area from corridor screening. Parcel boundaries, current use and owner are not checked.') }
+          setCorridor('closed'); setBoundaryEdited(false); setEditingLayout(false); setReportInquiry(null)
+          invalidate(next); setBasemap('pale')
+          void runEvaluation(next, { ...DEFAULTS, facilityType: 'small', minAreaHa: minimum / 10000 })
+        }} />
+      </Suspense></SectionBoundary>}
+{site && !corridorOpen && <EvaluationPanel comparison={mode==='none' && !agent && !editingLayout && compareHost ? {host:compareHost,state:surveyState,open:openSurvey} : undefined} onCheckMap={() => {
           setLayers(previous => ({ ...previous, lots: true }))
           map.current?.focus(site)
           document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()

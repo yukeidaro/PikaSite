@@ -18,6 +18,12 @@ npm run fetch:zoning
 
 Attribution: [GSI](https://maps.gsi.go.jp/development/ichiran.html), [Hazard Map Portal](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html), [MLIT National Land Numerical Information A29](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A29-v2_1.html), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
 
+## Railway corridor scan
+
+The Hamamatsu, Shizuoka and Nagoya extracts contain named Tokaido Shinkansen and Tokaido Main Line ways, plus the Chuo Main Line in Nagoya, from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL 1.0; retrieved **2026-12-21**). `public/data/corridor/index.json` records the query, endpoint, timestamp and extraction bounds. Only track geometry, way IDs, line class and bridge / layer-derived flags are retained. The scan reads the existing [MLIT A55 FY2024](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html) zoning and regional OSM substations.
+
+The [Hazard Map Portal's maximum-scenario flood](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html) z16 tiles and [GSI pale basemaps](https://maps.gsi.go.jp/development/ichiran.html) for station windows were retrieved **2026-12-21**. Full-stretch basemaps include low-zoom coverage; the full stretches do **not** have full flood coverage. The manifest lists actual HTTP 200 and 404 responses with retrieval times. To refresh, run `node scripts/fetch-corridor.mjs && node scripts/prepare-data.mjs`; like the other tile acquisition scripts, it reuses recorded 200/404 responses.
+
 ## Survey evidence maps
 
 Open **Survey results → Evidence maps** to compare the same parcel and scale across the location, zoning, agriculture, forest and hazard maps. Hatching marks missing tiles. Uncoloured areas can also have incomplete coverage. The submission sheet can append the location map to the printout.

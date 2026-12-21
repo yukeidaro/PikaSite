@@ -255,20 +255,32 @@ export function mergeAssets(collections: Assets[]): Assets {
 
 const powerCache = new Map<string, Promise<Assets>>()
 let regionsPromise: Promise<{ regions: Region[] }> | undefined
+function powerManifest() {
+  return regionsPromise ??= json<{ regions: Region[] }>(dataUrl('power-manifest.json')).catch(error => { regionsPromise = undefined; throw error })
+}
+function bundledPower(region: Region) {
+  let request = powerCache.get(region.id)
+  if (!request) {
+    request = json<unknown>(dataUrl(region.file)).then(value => validateGeoJSON(value, 'power')).catch(error => { powerCache.delete(region.id); throw error })
+    powerCache.set(region.id, request)
+  }
+  return request
+}
+export async function bundledSubstations(id: string) {
+  const region = (await powerManifest()).regions.find(region => region.id === id)
+  if (!region) throw new Error(`Missing bundled power region: ${id}`)
+  const { features } = await bundledPower(region)
+  return { region, substations: features.filter(asset => asset.properties.power === 'substation') }
+}
 export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, allowLive = externalServices, onPrimary?: (value: PowerData) => void, runtimeOnly = false, surroundingsOnly = false): Promise<PowerData> {
   const [lon, lat] = centroid(site).geometry.coordinates
   let bundledRegion: Region | undefined
   try {
-    regionsPromise ??= json<{ regions: Region[] }>(dataUrl('power-manifest.json')).catch(error => { regionsPromise = undefined; throw error })
-    const manifest = await (signal ? waitFor(regionsPromise, signal) : regionsPromise)
+    const manifest = await (signal ? waitFor(powerManifest(), signal) : powerManifest())
     const region = runtimeOnly ? undefined : manifest.regions.find(r => lon >= r.bbox[0] && lat >= r.bbox[1] && lon <= r.bbox[2] && lat <= r.bbox[3])
     bundledRegion = region
     if (region) {
-      let request = powerCache.get(region.id)
-      if (!request) {
-        request = json<unknown>(dataUrl(region.file)).then(value => validateGeoJSON(value, 'power')).catch(error => { powerCache.delete(region.id); throw error })
-        powerCache.set(region.id, request)
-      }
+      const request = bundledPower(region)
       const roadFiles = region.roadFiles?.filter(({ bbox: [w, s, e, n] }) =>
         lon + .05 / Math.cos(lat * Math.PI / 180) >= w && lon - .05 / Math.cos(lat * Math.PI / 180) <= e && lat + .05 >= s && lat - .05 <= n) ?? []
       const roads = roadFiles.map(({ file }) => {

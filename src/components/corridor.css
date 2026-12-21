@@ -1,0 +1,30 @@
+.corridor-panel { overflow: auto; padding: 16px; gap: 12px; color: var(--foreground); }
+.corridor-panel header, .corridor-list-tools, .corridor-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.corridor-panel h2 { font-size: 17px; margin: 0; }
+.corridor-panel p { margin: 0; }
+.corridor-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.corridor-form label { display: grid; gap: 3px; font-size: 12px; }
+.corridor-wide { grid-column: 1 / -1; }
+.corridor-panel :is(select, input) { min-width: 0; min-height: 34px; border: 1px solid var(--input); border-radius: 8px; background: var(--background); color: inherit; padding: 4px 7px; font: inherit; }
+.corridor-draw, .corridor-error { font-size: 12px; }
+.corridor-error { color: var(--destructive); overflow-wrap: anywhere; }
+.corridor-results { display: grid; gap: 8px; font-size: 12px; }
+.corridor-results .button { min-height: 34px; }
+.corridor-legend, .corridor-export { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.corridor-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-inline-end: 4px; }
+.corridor-sources a { display: block; color: var(--muted); }
+.corridor-sources p { margin-top: 4px; color: var(--muted); }
+.corridor-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.corridor-candidate { display: grid; gap: 2px; width: 100%; text-align: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--muted); line-height: 1.5; }
+.corridor-candidate:hover { border-color: var(--ring); }
+.corridor-candidate strong { color: var(--foreground); font-size: 13px; }
+.corridor-candidate b { white-space: nowrap; }
+.corridor-candidate .promising { color: #047857; }
+.corridor-candidate .review { color: #b45309; }
+.corridor-candidate svg { float: right; }
+.corridor-active .map-workspace > :is(.map-search, .parcel-tools, .site-ready-chip),
+.corridor-active .map-column > :is(.power-coverage-notice, .live-osm-loading),
+.corridor-active .map-command-row { display: none; }
+@media (min-width: 900px) {
+  .corridor-active .map-workspace > .map-stage { grid-row: 1 / -1; }
+}

@@ -3,6 +3,7 @@ import { text } from './types'
 import { SCREENING, WORST_METRIC_CAP } from './config'
 
 export const UI = {
+  corridorScan: text('沿線スキャン', 'Corridor scan'),
   parcelTools: text('区画を指定', 'Select parcel'),
   searchSettings: text('検索の設定', 'Search settings'),
   contactOffices: text('窓口への確認', 'Office checks'),
