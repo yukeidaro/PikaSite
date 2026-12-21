@@ -5,7 +5,7 @@ import { useMunicipalData } from './useMunicipalData'
 import { generateInquiries, municipalOfficeIds, officialOfficeName } from '../engine/inquiries'
 import { Feedback } from '../backend/launcher'
 import { recordUsage } from '../backend/client'
-import { AccountHeader } from '../backend/account'
+import { AccountHeader, WorkspaceChip } from '../backend/account'
 import { targetMiss, capacityNote } from '../engine/project'
 import { UTILITIES } from '../data/utilitySources'
 import { useMemo, useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -516,7 +516,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
     <Feedback page="map" lang={lang} siteName={result?.sample[lang]} position={result?.sample.center} />
     <SiteBackdrop quiet={phase !== 'idle'} />
     <header className="agent-top">
-      <a className="agent-brand" href={import.meta.env.BASE_URL}><PikaAvatar />PikaSite</a>
+      <a className="agent-brand" href={import.meta.env.BASE_URL}><PikaAvatar />PikaSite<WorkspaceChip lang={lang} /></a>
       <div className="agent-top-actions"><AccountHeader lang={lang} />
         {phase !== 'idle' && <button className="agent-ghost" onClick={reset}>{ja ? '＋ 新しい調査' : '+ New search'}</button>}
         <button className="agent-ghost agent-open-map" data-testid="agent-open-map" onClick={onSkip}>{ja ? '地図を開く →' : 'Open map →'}</button>

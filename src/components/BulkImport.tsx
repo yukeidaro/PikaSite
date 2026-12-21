@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { jstDate } from '../format'
 import { METRIC_VERDICTS, tr, VERDICTS } from '../i18n'
 import { readBulkPreferences, writeBulkPreferences } from '../storage'
 import { text, type Assumptions, type Lang, type SavedSite, type Text, type Verdict } from '../types'
-import { bulkHeaders, MAX_BULK_BYTES, MAX_BULK_ROWS, parseBulkInput, type BulkRow } from '../engine/bulkImport'
+import { bulkHeaders, MAX_BULK_ROWS, parseBulkInput, type BulkRow } from '../engine/bulkImport'
+import { MAX_BULK_BYTES } from '../config'
 import { bulkScreenError, screenBulkRow } from '../engine/bulkScreen'
 import { downloadCsv, spreadsheet } from '../engine/deliverable'
 import { answerAge, answerTiming, separationTitle, unknownAnswer } from '../engine/powerAnswer'
@@ -69,13 +70,13 @@ type Column = typeof columns[number]
 const headings = { ...bulkHeaders, ...labels, separation: separationTitle }
 type Props = {
   open: boolean; lang: Lang; assumptions: Assumptions; external: boolean; rectangleHa: number
-  onSave: (entry: SavedSite) => boolean; onOpen: (entry: SavedSite) => void; onClose: () => void
+  onSave: (entry: SavedSite) => boolean; onOpen: (entry: SavedSite) => void; onClose: () => void; seedCsv?: string
 }
 
-export default function BulkImport({ open, lang, assumptions, external, rectangleHa, onSave, onOpen, onClose }: Props) {
+export default function BulkImport({ open, lang, assumptions, external, rectangleHa, onSave, onOpen, onClose, seedCsv }: Props) {
   const t = (key: keyof typeof labels) => labels[key][lang]
   const unknown = unknownAnswer[lang]
-  const [input, setInput] = useState<{ value: string; format?: 'csv' | 'tsv' }>({ value: '' })
+  const [input, setInput] = useState<{ value: string; format?: 'csv' | 'tsv' }>(() => seedCsv ? { value: seedCsv, format: 'csv' } : { value: '' })
   const [initial] = useState(readBulkPreferences)
   const [months, setMonths] = useState(String(initial.months))
   const [minimum, setMinimum] = useState(String(initial.minimum ?? 50))
@@ -98,6 +99,12 @@ export default function BulkImport({ open, lang, assumptions, external, rectangl
     && (minimumM === undefined || Number.isInteger(minimumM) && minimumM >= 1 && minimumM <= maxSeparationM)
   const eligible = rows.filter(row => !row.issues.length).length
   useEffect(() => () => controller.current?.abort(), [])
+  const runSeed = useEffectEvent(() => { if (!issue) void run() })
+  useEffect(() => {
+    if (!seedCsv) return
+    const timer = setTimeout(() => runSeed(), 0)
+    return () => clearTimeout(timer)
+  }, [seedCsv])
 
   async function readFile(file: File) {
     setFileError(undefined)

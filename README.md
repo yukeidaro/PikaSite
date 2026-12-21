@@ -164,3 +164,39 @@ Leave the settings blank for the public demo. Feedback can be copied locally. It
 4. For the included GitHub Pages workflow, set the three repository Actions variables with the same names. Rebuild and deploy. These variables are public build-time settings. Keep privileged keys out of the frontend. The Supabase browser SDK is bundled and loaded on demand. A hosting-level CSP must also allow connections to the configured project.
 
 The gate controls the browser workspace. Client data access follows the migration’s row policies. Feedback has no client read policy. Signed-in usage records carry a truncated SHA-256 site identifier. Feedback includes the displayed site name and view. The location checkbox adds the site point to the message.
+
+### Workspaces
+
+After applying `supabase/migrations/0006_pikasite_workspaces.sql`, create each workspace and its memberships in the Supabase SQL editor. Add the administrator to every workspace they need to open. Use lowercase sign-in addresses; members can be added before their first sign-in. If the deployment restricts access by invitation, keep its existing login rules as well.
+
+```sql
+with workspace as (
+  insert into public.pikasite_workspaces (slug, name)
+  values ('example', '{"ja":"サンプル企業","en":"Example Co."}')
+  returning id
+)
+insert into public.pikasite_workspace_members (workspace_id, email, role)
+select id, lower('<owner sign-in address>'), 'owner' from workspace
+union all
+select id, lower('<member sign-in address>'), 'member' from workspace;
+```
+
+To add another member later, insert into `pikasite_workspace_members` using the ID from `pikasite_workspaces` for that slug. Both roles can edit the workspace’s project data; only administrators with database access can manage workspace settings and membership. In PikaSite, switch under **Account → Workspace**, or open `/?ws=example` after signing in. **Personal** keeps its existing data; nothing is copied into a workspace.
+
+Optional `settings` JSON (example values are configuration inputs):
+
+```json
+{
+  "focus": { "center": [137.734, 34.703], "zoom": 13 },
+  "tools": ["bulk", "corridor", "matching", "envelope", "faults", "welcome"],
+  "corridor": { "region": "hamamatsu", "line": "shinkansen" },
+  "seed": {
+    "requirementProfiles": [
+      { "id": "demo", "name": "Demo profile", "locations": ["22"], "checks": [] }
+    ]
+  },
+  "note": "Example screening workspace"
+}
+```
+
+`focus` sets the starting map camera (`[longitude, latitude]`, zoom 3–19). `tools` orders the shortcuts at the top of **Sites**. `corridor` accepts `hamamatsu`, `shizuoka`, or `nagoya` and `shinkansen` or `main` (`chuo` is available in Nagoya). `note` is plain text. Optionally add `seed.candidatesCsv` with the same headers as the bulk import template. **Load demo candidates** appears in an empty workspace after sync; it imports only when clicked and never replaces an existing profile. Language and external-services consent are browser preferences. Other people on a shared device should use separate browser profiles.

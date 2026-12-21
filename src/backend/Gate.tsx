@@ -1,19 +1,52 @@
-import { useEffect, useReducer, useRef, useState, useLayoutEffect, type ReactNode } from 'react'
+import { Suspense, useEffect, useReducer, useRef, useState, useLayoutEffect, type ReactNode } from 'react'
 import { text, type Lang } from '../types'
 import { startCloud, type SaveState } from './cloudStore'
 import { Account } from './account'
-import { getSession, isAllowed, observeSession, openLoginLink, recordEvent, signInWithEmail, signOut } from './client'
+import { getSession, isAllowed, observeSession, openLoginLink, recordEvent, signInWithEmail, signOut, withClient } from './client'
 import { gateReducer } from './model'
 import { Feedback } from './launcher'
+import type { Workspace } from './workspaces'
 
 // Set when this browser asks for a login email, so the link from that email signs in without another click.
 // Anything else that opens the link (a mail scanner, another device) must press the button, and so cannot use it up unseen.
 const REQUESTED = 'pikasite:login-requested:v1'
+const REQUESTED_WS = 'pikasite:login-workspace'
 
 const opened = new Set<string>()
 function SignedIn({id,email,plan,lang,logout,children}:{id:string;email:string;plan:string;lang:Lang;logout:()=>void;children:ReactNode}) {
   const [save,setSave]=useState<SaveState>('saving')
+  const [workspaces,setWorkspaces]=useState<Workspace[]>()
+  const preference = `pika:space:${id}`
+  const [workspace,setWorkspace]=useState<Workspace>()
   const [ready,setReady]=useState(false)
+  const sync=useRef<ReturnType<typeof startCloud>>(null)
+  useEffect(()=>{
+    const abort = new AbortController()
+    const deadline = window.setTimeout(() => abort.abort(), 5000)
+    let active = true
+    void withClient(async client => {
+      const {data,error} = await client.from('pikasite_workspaces').select('id,slug,name,settings').order('slug').abortSignal(abort.signal)
+      if (error) throw error
+      return data.length ? (await import('./workspaces')).parseWorkspaces(data) : []
+    }).then(result => {
+      window.clearTimeout(deadline)
+      if (!active) return
+      const spaces = result.ok ? result.value : []
+      const direct = new URLSearchParams(location.search).get('ws')
+      let slug = direct
+      if (slug === null) try { slug = localStorage.getItem(preference) } catch { /* Optional preference. */ }
+      const selected = spaces.find(space => space.slug === slug)
+      if (selected && direct !== null) try { localStorage.setItem(preference, direct) } catch { /* URL still opens it. */ }
+      if (selected && direct === null) {
+        const url = new URL(location.href)
+        url.searchParams.set('ws',selected.slug)
+        history.replaceState(history.state,'',url)
+      }
+      setWorkspace(selected)
+      setWorkspaces(spaces)
+    })
+    return () => { active=false; abort.abort(); window.clearTimeout(deadline) }
+  },[preference])
   useEffect(()=>{
     if (opened.has(id)) return
     opened.add(id)
@@ -21,11 +54,32 @@ function SignedIn({id,email,plan,lang,logout,children}:{id:string;email:string;p
   // Once per account per page load; a later language switch is not a new visit.
   },[id])
   useLayoutEffect(()=>{
-    const stop=startCloud(id,setSave,key=>window.dispatchEvent(new CustomEvent('pika:projects',{detail:key})))
+    if (!workspaces) return
+    const stop=startCloud(id,setSave,key=>window.dispatchEvent(new CustomEvent('pika:projects',{detail:key})),workspace?.id)
+    sync.current=stop
     setReady(true)
-    return stop
-  },[id])
-  return <Account.Provider value={{id,email,plan,logout,save}}>{ready && children}</Account.Provider>
+    return () => { sync.current=null; stop() }
+  },[id,workspaces,workspace])
+  async function switchSpace(slug: string) {
+    if (slug === (workspace?.slug ?? '') || slug && !workspaces?.some(space => space.slug === slug)) return true
+    try { if (!await sync.current?.flush()) return false } catch { return false }
+    const url = new URL(location.href)
+    for (const key of ['site', 'region', 'focus', 'targetMw', 'targetStated']) url.searchParams.delete(key)
+    if (slug) {
+      url.searchParams.set('ws',slug)
+      url.searchParams.set('workspace','map')
+      if (url.hash === '#agent') url.hash = ''
+    } else url.searchParams.delete('ws')
+    try { localStorage.setItem(preference,slug) } catch { if (!slug) url.searchParams.set('ws','') }
+    history.replaceState(history.state,'',url)
+    location.reload()
+    return true
+  }
+  const loading = <div className="research-map-loading" role="status">{text('読み込み中…','Loading…')[lang]}</div>
+  return <Account.Provider value={{id,email,plan,logout,save,workspace,workspaces:workspaces ?? [],switchSpace}}>
+    {/* Lazy routes must not suspend the layout effect that owns the active store. */}
+    <Suspense fallback={loading}>{ready ? children : loading}</Suspense>
+  </Account.Provider>
 }
 
 function LocalWorkspace({children}:{children:ReactNode}) {
@@ -64,8 +118,16 @@ export default function Gate({children, required}: {children: ReactNode; require
   const viewed = useRef(false)
   async function openLink() {
     setBusy(true); setError(false)
+    try {
+      const url = new URL(location.href)
+      const ws = localStorage.getItem(REQUESTED_WS)
+      if (ws && !url.searchParams.has('ws') && Date.now() - Number(localStorage.getItem(REQUESTED)) < 3600_000) {
+        url.searchParams.set('ws',ws)
+        history.replaceState(history.state,'',url)
+      }
+    } catch { /* Optional preference. */ }
     const result = await openLoginLink(link)
-    try { localStorage.removeItem(REQUESTED) } catch { /* storage unavailable */ }
+    try { localStorage.removeItem(REQUESTED); localStorage.removeItem(REQUESTED_WS) } catch { /* storage unavailable */ }
     setBusy(false); setLink(''); setLinkFailed(!result.ok)
     if (result.ok) { recordEvent('login_done', lang); retry() }
   }
@@ -129,7 +191,7 @@ export default function Gate({children, required}: {children: ReactNode; require
     if (result.ok) dispatch({type: 'signedOut'})
   }
   const failure = <p role="alert">{t('通信できません。もう一度お試しください。', 'Connection failed. Please try again.')}</p>
-  if (state.status === 'allowed') return <SignedIn key={userId} id={userId} email={state.email} plan={state.plan} lang={lang} logout={logout}>{children}{error && failure}</SignedIn>
+  if (state.status === 'allowed') return <SignedIn key={`${userId}:${state.email}`} id={userId} email={state.email} plan={state.plan} lang={lang} logout={logout}>{children}{error && failure}</SignedIn>
   if (!required && !login && !link) return <LocalWorkspace>{children}{error && failure}</LocalWorkspace>
   async function sendLink() {
     if (busy || remaining) return
@@ -139,7 +201,10 @@ export default function Gate({children, required}: {children: ReactNode; require
     if (result.ok) {
       setRemaining(60); setLinkFailed(false); dispatch({type:'linkSent'})
       recordEvent('login_request', lang)
-      try { localStorage.setItem(REQUESTED, String(Date.now())) } catch { /* storage unavailable */ }
+      try {
+        localStorage.setItem(REQUESTED, String(Date.now()))
+        localStorage.setItem(REQUESTED_WS, new URLSearchParams(location.search).get('ws') ?? '')
+      } catch { /* storage unavailable */ }
     }
     else setError(true)
   }

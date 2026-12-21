@@ -13,9 +13,9 @@ import { hasRecordedUtilityValues } from '../engine/inquiryAnswers'
 
 const RequirementMatching = lazy(() => import('./RequirementMatching'))
 
-export function Comparison({ saved, onOpen, onRemove, onMatchFacts, onClose, lang }: { saved: SavedSite[]; onOpen: (site: SavedSite) => void; onRemove: (id: string) => void; onMatchFacts: (site: SavedSite) => boolean; onClose: () => void; lang: Lang }) {
+export function Comparison({ saved, onOpen, onRemove, onMatchFacts, onClose, lang, initialMatching = false }: { saved: SavedSite[]; onOpen: (site: SavedSite) => void; onRemove: (id: string) => void; onMatchFacts: (site: SavedSite) => boolean; onClose: () => void; lang: Lang; initialMatching?: boolean }) {
   const [exported, setExported] = useState(0)
-  const [matching, setMatching] = useState(false)
+  const [matching, setMatching] = useState(initialMatching)
   useEffect(() => {
     if (!exported) return
     const timeout = setTimeout(() => setExported(0),3600)
@@ -37,7 +37,7 @@ export function Comparison({ saved, onOpen, onRemove, onMatchFacts, onClose, lan
   return <Modal title={tr('comparison', lang)} lang={lang} onClose={onClose} className="comparison-dialog">
     <div className="tabs no-print">
       <button className={!matching ? 'active' : ''} aria-pressed={!matching} onClick={() => setMatching(false)}>{text('候補地比較', 'Site comparison')[lang]}</button>
-      <button className={matching ? 'active' : ''} aria-pressed={matching} onClick={() => setMatching(true)}>{text('要件マッチング', 'Requirement matching')[lang]}</button>
+      <button className={matching ? 'active' : ''} aria-pressed={matching} onClick={() => setMatching(true)}>{tr('requirementMatching', lang)}</button>
     </div>
     {matching ? <Suspense fallback={<p className="dialog-content">{tr('loadingView', lang)}</p>}><RequirementMatching saved={saved} onMatchFacts={onMatchFacts} lang={lang} /></Suspense>
       : <div className="dialog-content"><div className="comparison-tools"><button className="button secondary" disabled={!ordered.length} onClick={exportShortlist}>{text('CSVで書き出す','Export CSV')[lang]}</button><p className="muted small">{tr('compareHint', lang)}</p><label>{tr('sort', lang)}<select value={sort} onChange={event => setSort(event.target.value)}><option value="score">{tr('sortScore', lang)}</option><option value="capacity">{tr('sortCapacity', lang)}</option><option value="recent">{tr('sortRecent', lang)}</option></select></label></div>

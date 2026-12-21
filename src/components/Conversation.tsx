@@ -1,5 +1,5 @@
 import { projectRead, projectWrite } from '../backend/cloudStore'
-import { AccountHeader } from '../backend/account'
+import { AccountHeader, WorkspaceChip } from '../backend/account'
 import { Feedback } from '../backend/launcher'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -109,7 +109,7 @@ export default function Conversation() {
   return <main className={`conversation-shell${hasMap ? ' with-research-map' : ''}`}>
     <Feedback lang={lang} page="map" position={session.focus?.longitude != null && session.focus.latitude != null ? [session.focus.longitude, session.focus.latitude] : undefined} />
     <header className="pika-header"><AccountHeader lang={lang} />
-      <a className="pika-brand" href={import.meta.env.BASE_URL} onClick={event => { event.preventDefault(); if (started) setConfirmNew(true) }} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a>
+      <a className="pika-brand" href={import.meta.env.BASE_URL} onClick={event => { event.preventDefault(); if (started) setConfirmNew(true) }} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong><WorkspaceChip lang={lang} /></a>
       <nav aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}>
         {started && <button className="quiet-control new-conversation" onClick={() => setConfirmNew(true)}><Icon name="plus" size={16} /><span>{t.new}</span></button>}
         <a className="quiet-control workspace-link" href={workspace}><Icon name="map" size={16} /><span>{t.map}</span></a>

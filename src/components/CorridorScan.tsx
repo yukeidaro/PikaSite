@@ -7,11 +7,13 @@ import { text, type Lang } from '../types'
 import { depthRange, jstDate } from '../format'
 import { ASSUMPTION_FIELDS, SCREENING } from '../config'
 import { CORRIDOR, scanMap, type Candidate, type Rating } from '../engine/corridor'
-import { blankChoice, corridorCities, drawnLine, railOptions, railPreview, routeMap, runCorridor, type CorridorResult, type RailPreview, type ScanChoice } from '../engine/corridorData'
+import { drawnLine, railPreview, routeMap, runCorridor, type CorridorResult, type RailPreview } from '../engine/corridorData'
+import { blankChoice, corridorCities, railOptions, type ScanChoice } from '../engine/corridorOptions'
 import { planningSource, zoneNames } from '../engine/planningData'
 import { downloadCsv, downloadFile, spreadsheet } from '../engine/deliverable'
 import { Icon } from './ui'
 import './corridor.css'
+import type { WorkspaceSettings } from '../backend/workspaces'
 
 const labels = {
   region: text('駅・地域', 'Station / region'), track: text('路線', 'Railway'), extent: text('対象区間', 'Stretch'),
@@ -61,11 +63,12 @@ const parcelArea = ASSUMPTION_FIELDS.find(field => field.key === 'minAreaHa')!
 type Props = {
   active: boolean; map: GLMap | null; lang: Lang; onClose: () => void
   onCandidate: (candidate: Candidate, minimumArea: number) => void
+  preset?: WorkspaceSettings['corridor']
 }
 
-export default function CorridorScan({ active, map, lang, onClose, onCandidate }: Props) {
+export default function CorridorScan({ active, map, lang, onClose, onCandidate, preset }: Props) {
   const t = (key: keyof typeof labels) => labels[key][lang]
-  const [choice, setChoice] = useState(blankChoice)
+  const [choice, setChoice] = useState(() => preset ? { ...blankChoice, city: preset.region, track: preset.line } : blankChoice)
   const [width, setWidth] = useState(String(CORRIDOR.widthM))
   const [minimum, setMinimum] = useState(String(CORRIDOR.minAreaM2))
   const [loaded, setLoaded] = useState<{ key: string; preview?: RailPreview; error?: string }>()

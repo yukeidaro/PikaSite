@@ -5,15 +5,10 @@ import { isRecord, validateGeoJSON } from '../validation'
 import { regionalZoneCode } from './planningData'
 import { CORRIDOR, corridorBuffer, corridorTileRange, FLOOD_Z, scanCorridor, type FloodTile, type Rail, type Zone } from './corridor'
 import { boundsOverlap as overlaps } from './lots'
+import { corridorCities, type CorridorCity, type ScanChoice } from './corridorOptions'
 
-export const corridorCities = ['hamamatsu', 'shizuoka', 'nagoya'] as const
-type City = typeof corridorCities[number]
-type RailRegion = { id: City; center: [number, number]; bbox: BBox; planning: string }
+type RailRegion = { id: CorridorCity; center: [number, number]; bbox: BBox; planning: string }
 type RailIndex = { regions: RailRegion[]; source: string; retrievedAt: string; osmBase: string }
-export type TrackChoice = Rail['properties']['line'] | 'draw'
-export type ScanChoice = { city: City; track: TrackChoice; regional: boolean; points: Position[] }
-export const blankChoice: ScanChoice = { city: 'hamamatsu', track: 'shinkansen', regional: false, points: [] }
-export const railOptions = (city: City): TrackChoice[] => city === 'nagoya' ? ['shinkansen', 'main', 'chuo', 'draw'] : ['shinkansen', 'main', 'draw']
 
 const json = async (file: string): Promise<unknown> => {
   const response = await fetch(dataUrl(`corridor/${file}`), { signal: AbortSignal.timeout(10000) })
@@ -34,8 +29,8 @@ function railIndex() {
     return { regions, source, retrievedAt, osmBase }
   }).catch(error => { index = undefined; throw error })
 }
-const tracks = new Map<City, Promise<Rail[]>>()
-function loadTracks(city: City) {
+const tracks = new Map<CorridorCity, Promise<Rail[]>>()
+function loadTracks(city: CorridorCity) {
   let request = tracks.get(city)
   if (!request) {
     request = json(`${city}.geojson`).then(value => {

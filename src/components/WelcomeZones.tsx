@@ -14,13 +14,13 @@ const sources = {
   okinawa: ['沖縄', 'Okinawa', 'https://www.okiden.co.jp/business-support/service/welcome_zonemap/index.html'],
 } satisfies Record<UtilityArea, [string, string, string]>
 
-export default function WelcomeZones({ area, lang }: { area?: UtilityArea; lang: Lang }) {
+export default function WelcomeZones({ area, lang, expanded }: { area?: UtilityArea; lang: Lang; expanded?: boolean }) {
   const entries = Object.entries(sources)
   if (area) entries.sort(([a], [b]) => Number(b === area) - Number(a === area))
-  return <details className="official-group">
-    <summary>{tr('welcomeZone', lang)}</summary>
+  const links = <>
     <p className="small">{text('電力会社の立地検討用資料です。受電を保証するものではありません。', 'Utility siting references, not a guarantee of grid service.')[lang]}</p>
     <ul className="small">{entries.map(([key, [ja, en, url]]) => <li key={key}><a href={url} target="_blank" rel="noreferrer">{text(ja, en)[lang]} ↗</a></li>)}</ul>
     <p className="small"><a href="https://www.tdgc.jp/areainfo/zonemap/" target="_blank" rel="noreferrer">{text('送配電網協議会の公式リンク集', 'Official utility directory (TDGC)')[lang]}</a> · {tr('retrieved', lang)} <time dateTime="2026-12-21">2026-12-21</time></p>
-  </details>
+  </>
+  return expanded ? <div className="dialog-content">{links}</div> : <details className="official-group"><summary>{tr('welcomeZone', lang)}</summary>{links}</details>
 }

@@ -1,6 +1,6 @@
 import { addEvent } from '../engine/officeProgress'
 import { useMemo, useRef, useState } from 'react'
-import { projectRead, projectWrite } from '../backend/cloudStore'
+import { deviceKey, projectRead, projectWrite } from '../backend/cloudStore'
 import type { SurveyRow } from '../engine/deliverable'
 import { emptyRecord, type Inquiry } from '../engine/inquiries'
 import { mailto } from '../engine/inquiryEmail'
@@ -19,7 +19,6 @@ const stored = (all: Record<string, Result>) => {
   const kept = Object.entries(all).flatMap(([id, r]) => r.draftId || r.sent ? [[id, { draftId: r.draftId, messageId: r.messageId, sent: r.sent }] as const] : [])
   return kept.length ? JSON.stringify(Object.fromEntries(kept)) : null
 }
-const SENDER_KEY = 'pika:mail:sender'
 // Keep line breaks; drop other control characters (they could break mail headers).
 const clean = (value: string) => [...value].filter(c => c === '\n' || !/\p{Cc}/u.test(c)).join('')
 function readJson<T>(read: () => string | null, fallback: T): T {
@@ -29,7 +28,8 @@ function readJson<T>(read: () => string | null, fallback: T): T {
 export default function OfficeMailList({ site, result, rows, items, records, lang, onRecord }: { site: Site; result: Evaluation; rows: SurveyRow[]; items: Inquiry[]; records: InquiryRecords; lang: Lang; onRecord?: (id: string, record: InquiryRecord) => void }) {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const key = 'pika:mail:' + site.id
-  const [sender, setSender] = useState<Sender>(() => readJson(() => localStorage.getItem(SENDER_KEY), { company: '', name: '', phone: '' }))
+  const senderKey = deviceKey('pika:mail:sender')
+  const [sender, setSender] = useState<Sender>(() => readJson(() => localStorage.getItem(senderKey), { company: '', name: '', phone: '' }))
   const [edits, setEdits] = useState<Record<string, Edit>>(() => readJson(() => projectRead(key, localStorage), {}))
   const session = useGoogleSession()
   const [signing, setSigning] = useState<AbortController | null>(null)
@@ -68,7 +68,7 @@ export default function OfficeMailList({ site, result, rows, items, records, lan
   function changeSender(field: keyof Sender, value: string) {
     const next = { ...sender, [field]: clean(value).replace(/\n/g, ' ') }
     setSender(next)
-    try { localStorage.setItem(SENDER_KEY, JSON.stringify(next)) } catch { /* kept in this view */ }
+    try { localStorage.setItem(senderKey, JSON.stringify(next)) } catch { /* kept in this view */ }
   }
   const explain = (error: unknown) => googleMailErrorText(error, lang)
 

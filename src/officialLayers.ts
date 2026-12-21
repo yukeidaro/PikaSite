@@ -1,4 +1,5 @@
 import { HAZARD_CATALOG } from './config'
+import { deviceKey } from './backend/cloudStore'
 import { UI } from './i18n'
 import { text } from './types'
 
@@ -37,7 +38,7 @@ export const officialLayers = [
 export type OverlayId = typeof officialLayers[number]['id']
 export function loadOverlaySelection(): OverlayId[] {
   try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem('pika-official-layers') ?? '[]')
+    const saved: unknown = JSON.parse(sessionStorage.getItem(deviceKey('pika-official-layers')) ?? '[]')
     return officialLayers.filter(layer => Array.isArray(saved) && saved.includes(layer.id)).map(layer => layer.id)
   } catch {
     return []

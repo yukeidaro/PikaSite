@@ -4,6 +4,13 @@ import { SCREENING, WORST_METRIC_CAP } from './config'
 
 export const UI = {
   bulkImport: text('一括取込', 'Bulk import'),
+  requirementMatching: text('要件マッチング', 'Requirement matching'),
+  workspaceTools: text('このワークスペースで使う機能', 'Tools for this workspace'),
+  workspaceSeed: text('デモ用の候補を読み込む', 'Load demo candidates'),
+  workspaceSeedProfiles: text('デモ用の要件プロファイルを保存しました。', 'Demo requirement profiles saved.'),
+  workspaceSeedFailed: text('デモデータを保存できませんでした。', 'Could not save demo data.'),
+  workspaceClear: text('このワークスペースの候補地、要件プロファイル、調査票、会話を削除します。他のメンバーにも反映されます。', 'This deletes saved sites, requirement profiles, sheets and conversations for all workspace members.'),
+  workspaceSavedData: text('ワークスペースの保存データ', 'Saved workspace data'),
   buildingEnvelope: text('建物規模の上限', 'Building envelope'),
   envelopeCoverage: text('指定建ぺい率', 'Zoning coverage limit'),
   envelopeFar: text('指定容積率', 'Zoning FAR limit'),

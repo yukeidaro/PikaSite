@@ -1,4 +1,4 @@
-import { clearProjects, cloudAccount, profilePrefix, projectRead, projectWrite, savedProjects } from './backend/cloudStore'
+import { bulkPreferenceKey, clearProjects, cloudAccount, cloudWorkspace, profilePrefix, projectRead, projectWrite, savedProjects } from './backend/cloudStore'
 import samples from '../public/data/samples.json'
 import { restoreImport } from './engine/addressLots'
 import { UTILITIES } from './data/utilitySources'
@@ -20,10 +20,9 @@ export function snapshotDiffers(saved: SavedSite, working: Omit<SavedSite,'saved
 const KEY = 'sitecheck:shortlist:v1'
 const EXTERNAL_KEY = 'sitecheck:external-services:v1'
 const LANGUAGE_KEY = 'sitecheck:language:v1'
-const BULK_KEY = 'sitecheck:bulk-preferences:v1'
 export function readBulkPreferences(): { months: number; minimum?: number; error: boolean } {
   try {
-    const raw = localStorage.getItem(BULK_KEY)
+    const raw = cloudWorkspace() ? projectRead(bulkPreferenceKey, localStorage) : localStorage.getItem(bulkPreferenceKey)
     if (raw === null) return { months: defaultAnswerMonths, error: false }
     const value: unknown = JSON.parse(raw)
     if (!isRecord(value) || !answerMonths(value.months) || value.minimum !== undefined && !separationMetres(value.minimum)) throw Error('Invalid bulk preferences')
@@ -31,7 +30,9 @@ export function readBulkPreferences(): { months: number; minimum?: number; error
   } catch { return { months: defaultAnswerMonths, error: true } }
 }
 export function writeBulkPreferences(months: number, minimum?: number) {
-  localStorage.setItem(BULK_KEY, JSON.stringify({ months, minimum }))
+  const value = JSON.stringify({ months, minimum })
+  if (cloudWorkspace()) projectWrite(bulkPreferenceKey, value, localStorage)
+  else localStorage.setItem(bulkPreferenceKey, value)
 }
 // Follow the visitor's browser: Japanese browsers get Japanese, everyone else English.
 function browserLanguage(): Lang {

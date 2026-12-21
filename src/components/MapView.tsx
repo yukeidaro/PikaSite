@@ -58,6 +58,7 @@ type Props = { compareHost?:React.Ref<HTMLDivElement>; registryResults:import('.
   onCloseUp?: () => void
   inquiryUpdate: InquiryMapUpdate | null
   initialFocus?: [number, number]
+  initialZoom?: number
   view: string; onRegion: (region: string) => void; onSample: (sample: Sample) => void
   editingLayout: boolean; onMoveModule: (id: string, to: Position, preview: boolean) => void; terrain?: TerrainStats
   site: Site | null; vertices: Position[]; mode: DrawMode; power: PowerData | null; evaluation: Evaluation | null
@@ -301,9 +302,6 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   const captureCache = useRef<{ key: string; image: Promise<string | null> } | null>(null)
   const attribution = useRef<maplibregl.AttributionControl | null>(null)
   const navigation = useRef<maplibregl.NavigationControl | null>(null)
-  useEffect(() => {
-    if (ready && props.initialFocus) mapRef.current?.jumpTo({ center: props.initialFocus, zoom: 12, pitch: 0 })
-  }, [ready, props.initialFocus])
   useImperativeHandle(ref, () => ({
     capture: () => {
       if (!mapRef.current) return Promise.resolve(null)
@@ -622,12 +620,14 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     setAutoRotate(false)
     setMapBusy(true)
     if (props.view === 'japan') frameJapan(map)
-    else if (props.view !== 'site') frameRegion(map, props.view)
+    else if (props.view === 'research' && props.initialFocus) {
+      map.stop().jumpTo({ center: props.initialFocus, zoom: props.initialZoom ?? 12, pitch: 0, bearing: 0 })
+    } else if (props.view !== 'site') frameRegion(map, props.view)
     else if (props.site) {
       setData(map, 'site', props.site.polygon)
       frame(map, props.site, latest.current.basemap === 'seamlessphoto', 2500, undefined, latest.current.basemap === 'seamlessphoto' ? 18.5 : 15)
     }
-  }, [ready, props.view, props.site?.id, props.corridorActive])
+  }, [ready, props.view, props.site?.id, props.corridorActive, props.initialFocus, props.initialZoom])
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready) return

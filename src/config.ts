@@ -1,6 +1,8 @@
 import type { Assumptions, CategoryKey, Text } from './types'
 import { text } from './types'
 
+export const MAX_BULK_BYTES = 1_000_000
+
 export const FACILITY_LABELS = {
   campus: text('建物キャンパス', 'Building campus'),
   small: text('小規模建物（1–5MW級）', 'Small building (1–5 MW class)'),

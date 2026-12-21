@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest'
-import {allowed,mergeEntry,cleanSurvey} from './cloudStore'
+import {allowed,mergeEntry,cleanSurvey,profileKeys,profilePrefix,projectRead,projectWrite,savedProjects,startCloud} from './cloudStore'
 import {firstUsage,recordUsage} from './client'
 import {planLabel} from './model'
 const row=(value:string|null,day:number,dirty=false)=>({key:'site:test',payload:{value},updated_at:new Date(day*86400000).toISOString(),dirty})
@@ -15,6 +15,56 @@ it('rebases a pending edit or deletion and acknowledges an identical upload',()=
     expect(merged!.updated_at > row('remote',2).updated_at).toBe(true)
     expect(mergeEntry(merged,row(value,3))).toEqual(row(value,3))
   }
+})
+it('preserves the server value even when demo profile creation was newer',()=>{
+  const remote=row('edited profile',1)
+  expect(mergeEntry({...row('demo profile',2,true),createOnly:true},remote)).toBe(remote)
+  expect(mergeEntry({...row('demo profile',2,true),createOnly:true},row(null,1))?.payload.value).toBeNull()
+})
+it('keeps the same project keys isolated across workspaces, members, personal and signed-out caches', async()=>{
+  const values = new Map<string,string>()
+  vi.stubGlobal('localStorage',{
+    get length(){return values.size}, key:(i:number)=>[...values.keys()][i] ?? null,
+    setItem:(key:string,value:string)=>values.set(key,value), getItem:(key:string)=>values.get(key) ?? null,
+    removeItem:(key:string)=>values.delete(key),
+  })
+  vi.stubGlobal('sessionStorage',new EventTarget())
+  vi.stubGlobal('window',new EventTarget())
+  vi.stubEnv('VITE_SUPABASE_URL','')
+  const key='site:sample'
+  const profile=profilePrefix+'profile'
+  let stop:ReturnType<typeof startCloud>|undefined
+  const useSpace=(id:string,ws?:string)=>{
+    stop?.()
+    stop=startCloud(id,()=>{},()=>{},ws)
+    return stop
+  }
+  try {
+    projectWrite(profile,'local profile',localStorage)
+    const alpha=useSpace('account','alpha')
+    expect(projectRead(profile,localStorage)).toBeNull()
+    projectWrite(key,'"alpha candidate"',localStorage)
+    projectWrite(profile,'alpha profile',localStorage)
+    expect(await alpha.flush()).toBe(false)
+    useSpace('account','beta')
+    expect(savedProjects()).toEqual([])
+    expect(profileKeys()).toEqual([])
+    projectWrite(key,'"beta candidate"',localStorage)
+    useSpace('other-account','alpha')
+    expect(savedProjects()).toEqual([])
+    useSpace('account')
+    expect(projectRead(profile,localStorage)).toBe('local profile')
+    expect(savedProjects()).toEqual([])
+    projectWrite(key,'"personal candidate"',localStorage)
+    useSpace('account','alpha')
+    expect(savedProjects()).toEqual(['alpha candidate'])
+    expect(profileKeys()).toEqual([profile])
+    expect(projectRead(profile,localStorage)).toBe('alpha profile')
+    useSpace('account','beta')
+    expect(savedProjects()).toEqual(['beta candidate'])
+    expect(projectRead(profile,localStorage)).toBeNull()
+  } finally { stop?.(); vi.unstubAllGlobals(); vi.unstubAllEnvs() }
+  expect(values.has(`pika:account:account:${key}`)).toBe(true)
 })
 it('keeps office email text and sent marks in the account, and the sender details in the browser',()=>{
   for (const key of ['site:a','pika:draft:a','pika:working:a','pika:survey:a','pika:mail:a','pika:mail-sent:a','pika:survey-author']) expect(allowed(key)).toBe(true)

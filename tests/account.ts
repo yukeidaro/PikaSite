@@ -9,6 +9,15 @@ export function backendUrl() {
 
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
+type Project = { key: string; updated_at: string; payload: { value: string | null } }
+export type ProjectMocks = Map<string, Map<string, Project>>
+export type WorkspaceMock = {
+  id: string; slug: string; name: { ja: string; en: string }; settings?: object
+}
+type Options = {
+  plan?: string | null; stored?: boolean; link?: 'accepted' | 'used'
+  workspaces?: WorkspaceMock[] | 'error'; projects?: ProjectMocks
+}
 /**
  * Stand in for a signed-in account: a stored session plus canned backend replies.
  * No request reaches the real backend. A build without a backend has no login, so there is nothing to do.
@@ -16,7 +25,7 @@ const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('bas
  * stored: false leaves the browser signed out, so a login link has something to do.
  * link: what the backend says when the code from a login link is presented.
  */
-export async function signIn(page: Page, { plan = 'unlimited' as string | null, stored = true, link = 'accepted' as 'accepted' | 'used' } = {}) {
+export async function signIn(page: Page, { plan = 'unlimited', stored = true, link = 'accepted', workspaces = [], projects }: Options = {}) {
   const url = backendUrl()
   if (!url) return
   const { hostname, origin } = new URL(url)
@@ -26,11 +35,34 @@ export async function signIn(page: Page, { plan = 'unlimited' as string | null, 
   await page.route(`${origin}/**`, async route => {
     const request = route.request()
     const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': '*' }
-    const path = new URL(request.url()).pathname
+    const { pathname: path, searchParams } = new URL(request.url())
     if (path.endsWith('/auth/v1/verify')) return link === 'accepted' ? route.fulfill({ json: session, headers })
       : route.fulfill({ status: 403, json: { code: 403, error_code: 'otp_expired', msg: 'Email link is invalid or has expired' }, headers })
     if (path.endsWith('/auth/v1/user')) return route.fulfill({ json: user, headers })
     if (path.endsWith('/pikasite_allowed_emails')) return route.fulfill({ json: plan === null ? [] : [{ plan }], headers })
+    if (path.endsWith('/pikasite_workspaces')) return workspaces === 'error'
+      ? route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'Table not found' }, headers })
+      : route.fulfill({ json: workspaces, headers })
+    const workspaceProjects = path.endsWith('/pikasite_workspace_projects')
+    if (projects && (workspaceProjects || path.endsWith('/pikasite_projects'))) {
+      const field = workspaceProjects ? 'workspace_id' : 'user_id'
+      const method = request.method()
+      const row = method === 'POST' || method === 'PATCH' ? request.postDataJSON() : undefined
+      const owner = method === 'POST' ? row[field] : searchParams.get(field)?.replace(/^eq\./, '')
+      if (workspaceProjects ? !Array.isArray(workspaces) || !workspaces.some(ws => ws.id === owner) : owner !== user.id) {
+        return route.fulfill({ status: 403, json: { message: 'Invalid project scope' }, headers })
+      }
+      const rows = projects.get(owner) ?? new Map<string, Project>()
+      projects.set(owner, rows)
+      if (method === 'GET') return route.fulfill({ json: [...rows.values()], headers })
+      const key = method === 'POST' ? row.key : searchParams.get('key')?.replace(/^eq\./, '')
+      if (method === 'POST' && rows.has(key)) return route.fulfill({ status: 409, json: { message: 'Duplicate key' }, headers })
+      if (method === 'PATCH' && (!rows.has(key) || `eq.${rows.get(key)?.updated_at}` !== searchParams.get('updated_at'))) {
+        return route.fulfill({ json: [], headers })
+      }
+      rows.set(key, { key, payload: row.payload, updated_at: row.updated_at })
+      return route.fulfill({ status: method === 'POST' ? 201 : 200, json: [{ key }], headers })
+    }
     if (path.endsWith('/pikasite_projects')) {
       if (request.method() === 'GET') return route.fulfill({ json: [], headers })
       return route.fulfill({ status: request.method() === 'POST' ? 201 : 200, json: [{ key: request.postDataJSON()?.key }], headers })

@@ -1,8 +1,8 @@
 import { answerDate } from './powerAnswer'
 import { text, type PoleNumbers, type PowerAnswer } from '../types'
+import { MAX_BULK_BYTES } from '../config'
 
 export const MAX_BULK_ROWS = 100
-export const MAX_BULK_BYTES = 1_000_000
 export const bulkHeaders = {
   name: text('候補地名', 'Candidate name'),
   address: text('所在地', 'Address'),

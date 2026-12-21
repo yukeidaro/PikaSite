@@ -19,6 +19,6 @@ export function readProfiles() {
   return { profiles, error }
 }
 
-export function writeProfile(id: string, value: Profile | null) {
-  projectWrite(profilePrefix + id, value && JSON.stringify(value), localStorage)
+export function writeProfile(id: string, value: Profile | null, createOnly = false) {
+  projectWrite(profilePrefix + id, value && JSON.stringify(value), localStorage, createOnly)
 }
