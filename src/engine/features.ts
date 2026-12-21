@@ -60,13 +60,16 @@ const brokenRing = (error: unknown) => error instanceof Error && error.message.s
 
 export function subtractArea(site: Shape, blocked: Shape) {
   const shapes = featureCollection([site, blocked])
-  try {
-    return difference(shapes)
-  } catch (error) {
-    if (!brokenRing(error)) throw error
-    // Retry near-coincident survey edges on a roughly decimetre grid.
-    return difference(truncate(shapes, { precision: 6, coordinates: 2 }))
+  const clip = (precision = 0): Shape | null => {
+    try {
+      return difference(precision ? truncate(shapes, { precision, coordinates: 2 }) : shapes)
+    } catch (error) {
+      if (precision === 5 || !brokenRing(error) && !(error instanceof RangeError)) throw error
+      // Retry brittle ring joins at decimetre and, only if necessary, metre precision.
+      return clip(precision ? 5 : 6)
+    }
   }
+  return clip()
 }
 
 export function mergeAreas(parts: Feature<Polygon | MultiPolygon>[]): Feature<Polygon | MultiPolygon> | null {
@@ -110,10 +113,10 @@ export function siteClipper(site: Shape) {
   }
 }
 
-export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData, clip = (feature: Shape) => intersect(featureCollection([site, feature]))): ExistingFeatures {
-  const result: ExistingFeatures = {
+export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData, clip = (feature: Shape) => intersect(featureCollection([site, feature]))) {
+  const result: ExistingFeatures & { footprints: Shape | null } = {
     state: power.state === 'unavailable' || power.featuresUnknown ? 'unknown' : 'known',
-    crossings: [], buildings: { type: 'FeatureCollection', features: [] }, buildingAreaM2: 0,
+    crossings: [], buildings: { type: 'FeatureCollection', features: [] }, buildingAreaM2: 0, footprints: null,
     corridorAreaM2: 0, corridors: null, available: site, reason: power.featureReason,
   }
   if (result.state === 'unknown') return result
@@ -148,7 +151,7 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData, 
   result.corridors = mergeAreas(corridors)
   result.corridorAreaM2 = result.corridors ? area(result.corridors) : 0
   const buildings = result.buildings.features as Feature<Polygon | MultiPolygon>[]
-  const footprints = mergeAreas(buildings)
+  const footprints = result.footprints = mergeAreas(buildings)
   result.buildingAreaM2 = footprints ? area(footprints) : 0
   const blocked = result.corridors && footprints ? mergeAreas([result.corridors, footprints]) : result.corridors ?? footprints
   result.available = blocked ? stableArea(subtractArea(site, blocked)) : site

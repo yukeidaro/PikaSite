@@ -23,8 +23,7 @@ export function currentUseDetails(site: Feature<Polygon>, features: Assets['feat
     if (f.properties.amenity !== 'parking' || (f.geometry.type !== 'Polygon' && f.geometry.type !== 'MultiPolygon')) return []
     return clip({ ...f, geometry: f.geometry }) ?? []
   }))
-  const buildings = mergeAreas(existing.buildings.features.flatMap(f => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'
-    ? [{ ...f, geometry: f.geometry }] : []))
+  const buildings = existing.footprints
   const buildingShare = Math.min(1, existing.buildingAreaM2 / total)
   const parkingShare = parking ? Math.min(1, area(parking) / total) : null
   const roadTrackShare = Math.min(1, existing.corridorAreaM2 / total)

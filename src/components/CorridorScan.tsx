@@ -13,7 +13,7 @@ import { planningSource } from '../engine/planningData'
 import { downloadCsv, downloadFile, spreadsheet } from '../engine/deliverable'
 import { PROPOSAL, shortlistOrder } from '../engine/corridorRank'
 import type { Proposal } from '../engine/corridorProposal'
-import { floodLabel, pointLabels, useLabels, zoneLabel, type RankedProposal } from '../engine/corridorSheet'
+import { floodLabel, pointLabels, proposalHtml, useLabels, zoneLabel, type RankedProposal } from '../engine/corridorSheet'
 import { loadCorridorCopy, type TranslateCorridor } from '../engine/corridorCopy'
 import { proposalWorker } from '../engine/corridorWorkerClient'
 import { Icon } from './ui'
@@ -242,7 +242,6 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     if (!result || sheetBusy) return
     setSheetBusy(true)
     try {
-      const { proposalHtml } = await import('../engine/corridorSheet')
       downloadFile(await proposalHtml(rows, result.lines, lang, context, result.current?.retrievedAt ?? result.railDate, combined, t),
         `corridor-${city}-${track}-${regional ? 'full' : 'station'}-${combined ? 'proposals' : `area-${rows[0].candidate.id}`}.html`, 'text/html;charset=utf-8')
     } catch (error) {
