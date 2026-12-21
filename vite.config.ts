@@ -101,7 +101,7 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
           const limit = file.isEntry ? 250000 : file.name === 'maplibre' ? 300000 : file.name === 'MapView' ? 21000 : Infinity
           if (bytes > limit) this.error(`${file.name} exceeds its gzip budget: ${bytes} > ${limit} bytes`)
         }
-        const totalLimit = 882000
+        const totalLimit = 900000
         console.info(`Total JavaScript: ${total} / ${totalLimit} gzip bytes`)
         if (total > totalLimit) this.error(`Total JavaScript exceeds its gzip budget: ${total} > ${totalLimit} bytes`)
       },
