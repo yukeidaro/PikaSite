@@ -20,7 +20,7 @@ export default function BuildingEnvelope({ site, result, assumptions, lang }: {
   const floorCount = text(`${envelope.floors}階`, `${envelope.floors} ${envelope.floors === 1 ? 'storey' : 'storeys'}`)[lang]
   const concept = envelope.floors === undefined ? tr('envelopeNoFit', lang)
     : `${floorCount} · ${measurement(envelope.floorAreaM2, ' m²')}`
-  return <section className="fit-details" aria-labelledby="building-envelope-title">
+  return <section className="envelope-details" aria-labelledby="building-envelope-title">
     <h2 id="building-envelope-title">{tr('buildingEnvelope', lang)}</h2>
     <dl className="fit-values">
       <div><dt>{tr('envelopeCoverage', lang)}</dt><dd>{measurement(envelope.coverage, '%', 2)}</dd></div>

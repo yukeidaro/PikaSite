@@ -366,7 +366,7 @@ html[lang="en"] .empty-panel h1 { font-size: 34px; line-height: 1.2; letter-spac
 .loading-step > span { width: 17px; height: 17px; border: 1px solid #cbd5e1; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #475569 }
 .loading-step.complete > span { background: #f1f5f9 }
 .step-pulse { width: 4px; height: 4px; border-radius: 50%; background: #cbd5e1 }
-.fit-details { padding: 24px 24px 0 }
+.fit-details, .envelope-details { padding: 24px 24px 0 }
 .tag { display: inline-flex; font-size: var(--workspace-small,11px); letter-spacing: 0; border: 1px solid #cbd5e1; padding: 3px 4px; border-radius: var(--radius-xs); margin-left: auto; color: #475569 }
 .capacity-hero { padding: 20px 0 15px }
 .capacity-hero > span { display: block; font-size: var(--workspace-small,11px); color: #475569; margin-bottom: 7px }
@@ -1570,3 +1570,6 @@ a.button, .feedback-link { text-decoration: none }
   .inbox-message header h3 { font-size: 17px; }
   .inbox-message section { padding: 12px; margin: 10px 0; }
 }
+
+/* Corridor scan is a desktop tool; keep the header within phone widths. */
+@media (max-width: 760px) { .workspace-nav .corridor-nav { display: none } }
