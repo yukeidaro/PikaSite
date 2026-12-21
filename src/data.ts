@@ -8,7 +8,7 @@ import sampleData from '../public/data/samples.json'
 import tileLayers from '../shared/tile-layers.json'
 import type { Assets, Evidence, HazardKey, PixelSample, PowerData, RasterStats, Region, Sample, TerrainPoint, TileManifest, TileRecord, ZoningData } from './types'
 import { text } from './types'
-import { fetchOverpass, overpassKey, powerQuery, type OverpassElement } from './overpass'
+import { fetchOverpass, overpassKey, powerQuery, surroundingsQuery, type OverpassElement } from './overpass'
 import { jstDate } from './format'
 import { localProjection } from './engine/geometry'
 import { decodeDem, summarizeRaster, summarizeTerrain } from './engine/raster'
@@ -255,7 +255,7 @@ export function mergeAssets(collections: Assets[]): Assets {
 
 const powerCache = new Map<string, Promise<Assets>>()
 let regionsPromise: Promise<{ regions: Region[] }> | undefined
-export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, allowLive = externalServices, onPrimary?: (value: PowerData) => void, runtimeOnly = false): Promise<PowerData> {
+export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, allowLive = externalServices, onPrimary?: (value: PowerData) => void, runtimeOnly = false, surroundingsOnly = false): Promise<PowerData> {
   const [lon, lat] = centroid(site).geometry.coordinates
   let bundledRegion: Region | undefined
   try {
@@ -308,7 +308,7 @@ export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, al
       }
       if ((!featureFiles.length || !assets.features.some(f => f.properties.highway) || failures.length) && allowLive && externalServices) {
         onPrimary?.({ ...bundled, roadsPending: true, featuresUnknown: true })
-        const live = await loadPower(site, signal, true, undefined, true)
+        const live = await loadPower(site, signal, true, undefined, true, true)
         if (live.state !== 'live') return { ...bundled, featureReason: live.reason }
         // Keep the wider bundled road network when the local query supplies extra roads.
         return { ...live, region, assets: mergeAssets([bundled.assets, live.assets]) }
@@ -320,7 +320,7 @@ export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, al
       featuresUnknown: true, roadsUnknown: true,
       reason: text('この地域の電力・道路・建物データは未収録です。配置は仮の試算です。', 'Power, roads and buildings are not bundled here. Layout capacity is provisional.'),
     }
-    const response = await fetchOverpass(powerQuery(lon, lat), overpassKey(lon, lat), { signal, siteCache: dataUrl('overpass/') })
+    const response = await fetchOverpass((surroundingsOnly ? surroundingsQuery : powerQuery)(lon, lat), overpassKey(lon, lat), { signal, siteCache: dataUrl('overpass/') })
     const features: Assets['features'] = response.elements.flatMap((element: OverpassElement) => {
       const properties = { ...element.tags, id: `${element.type}/${element.id}` }
       if (element.type === 'node' && element.lon !== undefined && element.lat !== undefined) return [{ type: 'Feature', properties, geometry: { type: 'Point', coordinates: [element.lon, element.lat] } }] as Assets['features']
@@ -332,7 +332,7 @@ export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, al
       return []
     })
     const copy = response.from === 'network' ? text('', '') : text(`（${response.from === 'stale-cache' ? '公開サーバーに接続できないため、以前に取得した' : ''}${jstDate(response.retrievedAt, 'ja')}取得の保存データ）`, ` (${response.from === 'stale-cache' ? 'public servers unreachable; earlier ' : ''}copy retrieved ${jstDate(response.retrievedAt)})`)
-    return { assets: validateGeoJSON({ type: 'FeatureCollection', features }, 'power'), state: 'live', retrievedAt: response.retrievedAt, reason: text('実行時OSM（電力は約15km、現況は約1.5km）。ノード・ウェイのみ、網羅性未保証。' + copy.ja, 'Live OSM (~15km power / ~1.5km existing features). Nodes/ways only; completeness not guaranteed.' + copy.en) }
+    return { assets: validateGeoJSON({ type: 'FeatureCollection', features }, 'power'), state: 'live', retrievedAt: response.retrievedAt, reason: surroundingsOnly ? text('電力は収録済みOSM、現況（約1.5km）は実行時OSM。ノード・ウェイのみ、網羅性未保証。' + copy.ja, 'Power from bundled OSM; existing features (~1.5km) from live OSM. Nodes/ways only; completeness not guaranteed.' + copy.en) : text('実行時OSM（電力は約15km、現況は約1.5km）。ノード・ウェイのみ、網羅性未保証。' + copy.ja, 'Live OSM (~15km power / ~1.5km existing features). Nodes/ways only; completeness not guaranteed.' + copy.en) }
   } catch (error) {
     const failure = error instanceof Error ? error.message : String(error)
     return {

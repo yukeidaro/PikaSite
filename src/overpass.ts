@@ -52,6 +52,16 @@ export function powerQuery(lon: number, lat: number) {
   return `[out:json][timeout:15];(node["power"="tower"](${b});node["power"="substation"](${b});way["power"="substation"](${b});way["power"~"^(line|minor_line)$"](${b});nwr["telecom"="data_center"](${b});way["building"="data_center"](${b});way["highway"](${near});way["building"](${near});way["railway"](${near});way["waterway"](${near});nwr["landuse"~"^(farmland|farm|orchard)$"](${near}););out geom;`
 }
 
+/**
+ * Only the surroundings (about 1.5 km): roads, buildings, rails, water and farmland. Used where the power grid is
+ * bundled, so a typed address does not wait for the 30 km power query (towers alone are thousands of nodes).
+ */
+export function surroundingsQuery(lon: number, lat: number) {
+  const [x, y] = overpassCentre(lon, lat)
+  const near = `${(y - .012).toFixed(3)},${(x - .016).toFixed(3)},${(y + .012).toFixed(3)},${(x + .016).toFixed(3)}`
+  return `[out:json][timeout:15];(way["highway"](${near});way["building"](${near});way["railway"](${near});way["waterway"](${near});nwr["landuse"~"^(farmland|farm|orchard)$"](${near}););out geom;`
+}
+
 export class OverpassError extends Error {
   readonly permanent: boolean
   constructor(message: string, permanent = false) { super(message); this.permanent = permanent }
