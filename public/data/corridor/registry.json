@@ -1,0 +1,360 @@
+{
+  "license": "CC BY 4.0",
+  "boundarySource": "https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_{}_GML.zip",
+  "regions": {
+    "hamamatsu": [
+      "22138",
+      "22211",
+      "22216",
+      "22221"
+    ],
+    "shizuoka": [
+      "22101",
+      "22102",
+      "22103",
+      "22212"
+    ],
+    "nagoya": [
+      "23101",
+      "23102",
+      "23103",
+      "23104",
+      "23105",
+      "23106",
+      "23107",
+      "23108",
+      "23109",
+      "23110",
+      "23111",
+      "23112",
+      "23113",
+      "23114",
+      "23203",
+      "23206",
+      "23220",
+      "23223",
+      "23233",
+      "23237"
+    ]
+  },
+  "municipalities": {
+    "22101": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-22101",
+      "checkedAt": "2026-12-21T17:13:25.478169+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/22/aigid-moj-22101/22101_%E9%9D%99%E5%B2%A1%E5%B8%82%E8%91%B5%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%998%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:25.196822+00:00"
+        }
+      ],
+      "count": 6879
+    },
+    "22102": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-22102",
+      "checkedAt": "2026-12-21T17:13:27.532385+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/22/aigid-moj-22102/22102_%E9%9D%99%E5%B2%A1%E5%B8%82%E9%A7%BF%E6%B2%B3%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%998%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:27.215327+00:00"
+        }
+      ],
+      "count": 7021
+    },
+    "22103": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-22103",
+      "checkedAt": "2026-12-21T17:13:29.521217+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/22/aigid-moj-22103/22103_%E9%9D%99%E5%B2%A1%E5%B8%82%E6%B8%85%E6%B0%B4%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%998%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:29.324747+00:00"
+        }
+      ],
+      "count": 5177
+    },
+    "22138": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-22138",
+      "checkedAt": "2026-12-21T17:13:39.920092+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/22/aigid-moj-22138/22138_%E6%B5%9C%E6%9D%BE%E5%B8%82%E4%B8%AD%E5%A4%AE%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%998%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:36.696865+00:00"
+        }
+      ],
+      "count": 78267
+    },
+    "22211": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-22211",
+      "checkedAt": "2026-12-21T17:13:45.674460+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/22/aigid-moj-22211/22211_%E7%A3%90%E7%94%B0%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%998%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:44.000968+00:00"
+        }
+      ],
+      "count": 41552
+    },
+    "22212": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-22212",
+      "checkedAt": "2026-12-21T17:13:47.199193+00:00",
+      "status": "no-public-coordinate-lots-in-band",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/22/aigid-moj-22212/22212_%E7%84%BC%E6%B4%A5%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%998%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:47.199131+00:00"
+        }
+      ],
+      "count": 0
+    },
+    "22216": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-22216",
+      "checkedAt": "2026-12-21T17:13:48.960295+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/22/aigid-moj-22216/22216_%E8%A2%8B%E4%BA%95%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%998%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:48.930277+00:00"
+        }
+      ],
+      "count": 42
+    },
+    "22221": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-22221",
+      "checkedAt": "2026-12-21T17:13:51.502218+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/22/aigid-moj-22221/22221_%E6%B9%96%E8%A5%BF%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%998%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:51.447450+00:00"
+        }
+      ],
+      "count": 1058
+    },
+    "23101": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23101",
+      "checkedAt": "2026-12-21T17:13:52.799594+00:00",
+      "status": "no-public-coordinate-lots-in-band",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23101/23101_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E5%8D%83%E7%A8%AE%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:52.799507+00:00"
+        }
+      ],
+      "count": 0
+    },
+    "23102": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23102",
+      "checkedAt": "2026-12-21T17:13:54.236732+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23102/23102_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E6%9D%B1%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:54.160799+00:00"
+        }
+      ],
+      "count": 1670
+    },
+    "23103": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23103",
+      "checkedAt": "2026-12-21T17:13:55.823148+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23103/23103_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E5%8C%97%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:55.733963+00:00"
+        }
+      ],
+      "count": 2262
+    },
+    "23104": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23104",
+      "checkedAt": "2026-12-21T17:13:57.539020+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23104/23104_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E8%A5%BF%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:57.502827+00:00"
+        }
+      ],
+      "count": 373
+    },
+    "23105": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23105",
+      "checkedAt": "2026-12-21T17:13:59.534328+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23105/23105_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E4%B8%AD%E6%9D%91%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:13:59.340032+00:00"
+        }
+      ],
+      "count": 6059
+    },
+    "23106": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23106",
+      "checkedAt": "2026-12-21T17:14:01.478917+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23106/23106_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E4%B8%AD%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:01.272980+00:00"
+        }
+      ],
+      "count": 7772
+    },
+    "23107": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23107",
+      "checkedAt": "2026-12-21T17:14:02.536982+00:00",
+      "status": "unavailable",
+      "reason": "HTTP Error 404: NOT FOUND"
+    },
+    "23108": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23108",
+      "checkedAt": "2026-12-21T17:14:03.589384+00:00",
+      "status": "unavailable",
+      "reason": "HTTP Error 404: NOT FOUND"
+    },
+    "23109": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23109",
+      "checkedAt": "2026-12-21T17:14:04.642933+00:00",
+      "status": "unavailable",
+      "reason": "HTTP Error 404: NOT FOUND"
+    },
+    "23110": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23110",
+      "checkedAt": "2026-12-21T17:14:06.125701+00:00",
+      "status": "no-public-coordinate-lots-in-band",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23110/23110_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E4%B8%AD%E5%B7%9D%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:06.124643+00:00"
+        }
+      ],
+      "count": 0
+    },
+    "23111": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23111",
+      "checkedAt": "2026-12-21T17:14:07.763139+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23111/23111_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E6%B8%AF%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:07.722110+00:00"
+        }
+      ],
+      "count": 924
+    },
+    "23112": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23112",
+      "checkedAt": "2026-12-21T17:14:09.173728+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23112/23112_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E5%8D%97%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:09.121898+00:00"
+        }
+      ],
+      "count": 1324
+    },
+    "23113": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23113",
+      "checkedAt": "2026-12-21T17:14:11.053998+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23113/23113_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E5%AE%88%E5%B1%B1%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:10.953807+00:00"
+        }
+      ],
+      "count": 2416
+    },
+    "23114": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23114",
+      "checkedAt": "2026-12-21T17:14:14.694689+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23114/23114_%E5%90%8D%E5%8F%A4%E5%B1%8B%E5%B8%82%E7%B7%91%E5%8C%BA_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:14.505668+00:00"
+        }
+      ],
+      "count": 6089
+    },
+    "23203": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23203",
+      "checkedAt": "2026-12-21T17:14:17.145944+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23203/23203_%E4%B8%80%E5%AE%AE%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:17.020839+00:00"
+        }
+      ],
+      "count": 4378
+    },
+    "23206": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23206",
+      "checkedAt": "2026-12-21T17:14:27.495964+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23206/23206_%E6%98%A5%E6%97%A5%E4%BA%95%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:24.161224+00:00"
+        }
+      ],
+      "count": 21160
+    },
+    "23220": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23220",
+      "checkedAt": "2026-12-21T17:14:29.285941+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23220/23220_%E7%A8%B2%E6%B2%A2%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:29.125560+00:00"
+        }
+      ],
+      "count": 4792
+    },
+    "23223": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23223",
+      "checkedAt": "2026-12-21T17:14:32.408489+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23223/23223_%E5%A4%A7%E5%BA%9C%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:30.979570+00:00"
+        }
+      ],
+      "count": 2072
+    },
+    "23233": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23233",
+      "checkedAt": "2026-12-21T17:14:34.096698+00:00",
+      "status": "bundled",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23233/23233_%E6%B8%85%E9%A0%88%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:33.976704+00:00"
+        }
+      ],
+      "count": 4272
+    },
+    "23237": {
+      "source": "https://www.geospatial.jp/ckan/dataset/aigid-moj-23237",
+      "checkedAt": "2026-12-21T17:14:35.529305+00:00",
+      "status": "no-public-coordinate-lots-in-band",
+      "resources": [
+        {
+          "url": "https://gsic-opendata.s3.ap-northeast-1.amazonaws.com/aigid/aigid-moj/2026/23/aigid-moj-23237/23237_%E3%81%82%E3%81%BE%E5%B8%82_%E5%85%AC%E5%85%B1%E5%BA%A7%E6%A8%997%E7%B3%BB_%E7%AD%86R_2026.shp.zip",
+          "retrievedAt": "2026-12-21T17:14:35.528942+00:00"
+        }
+      ],
+      "count": 0
+    }
+  }
+}

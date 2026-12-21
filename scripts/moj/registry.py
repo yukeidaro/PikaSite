@@ -34,9 +34,14 @@ for feature in features:
 manifest_path = out / 'manifest.json'
 manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {'cells': [], 'municipalities': {}}
 manifest['cells'] = [cell for cell in manifest['cells'] if cell['code'] != code]
+def cell_text(lots):
+    return json.dumps({'code': code, 'city': city, 'lots': lots}, ensure_ascii=False, separators=(',', ':'))
+
+if len(sys.argv) > 5 and sum(len(cell_text(lots).encode()) for lots in cells.values()) > int(sys.argv[5]):
+    sys.exit('Municipality would exceed registry output limit')
 for (x, y), lots in sorted(cells.items()):
     name = f'{code}-{x}-{y}.json'
-    (out / name).write_text(json.dumps({'code': code, 'city': city, 'lots': lots}, ensure_ascii=False, separators=(',', ':')))
+    (out / name).write_text(cell_text(lots))
     # Actual geometry bounds include lots reaching into neighbouring cells.
     xs, ys = zip(*(point for lot in lots for ring in lot[8] for point in ring))
     manifest['cells'].append({'file': 'registry/' + name, 'code': code, 'bbox': [min(xs), min(ys), max(xs), max(ys)], 'count': len(lots)})
@@ -44,6 +49,8 @@ manifest['municipalities'][code] = {
     'name': city, 'lots': len(features), 'year': year, 'url': url,
     'source': f'登記所備付地図データ（法務省）{year}年版 · AIGIDによるGeoJSON変換（公共座標の筆のみ）を加工して作成',
 }
+if len(sys.argv) > 4:
+    manifest['municipalities'][code]['retrievedAt'] = sys.argv[4]
 # Local search origins for the existing radius search, including villages where
 # the national geocoder only recognizes the municipality or is unavailable.
 origins = defaultdict(list)
