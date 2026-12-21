@@ -3,7 +3,7 @@ import { depthRange } from '../format'
 import { lazyRetry } from '../lazyRetry'
 import { assetLabel, stationDistanceNote } from '../engine/powerLabels'
 import { briefCallouts, voltageLegend, type Section } from './siteBrief'
-import { officialLayers, type OverlayId } from '../officialLayers'
+import { faultCatalog, officialLayers, type OverlayId } from '../officialLayers'
 import { visiblePadding } from './mapFrame'
 import { text } from '../types'
 import { aerialFallbackTiles, unavailableHazardTiles } from '../data'
@@ -483,14 +483,16 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addControl(navigation.current, 'bottom-right')
     }
     if (attribution.current) map.removeControl(attribution.current)
-    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.landUseZones || props.layers.fillZones || props.layers.planningZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${props.external && props.layers.registry || props.registryResults.some(f=>!f.properties.出典) ? ' · 登記所備付地図データ（法務省）を加工して作成（amx-project）' : ''}${props.registryResults.some(f=>f.properties.出典) ? ' · 法務省 登記所備付地図データ（AIGID変換）を加工' : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}` })
+    const faultCredit = props.external && props.overlays.includes('afm')
+      ? ` · <a href="${faultCatalog}" target="_blank" rel="noreferrer">${tr('faultSource', props.lang)}</a>` : ''
+    attribution.current = new maplibregl.AttributionControl({ compact: false, customAttribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">${tr('gsiAttribution', props.lang)}</a> · <a href="https://disaportal.gsi.go.jp/" target="_blank" rel="noreferrer">${tr('hazardAttribution', props.lang)}</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>${props.layers.landUseZones || props.layers.fillZones || props.layers.planningZones ? ' · '+text('国土数値情報（国土交通省）をもとに作成','Based on National Land Numerical Information (MLIT)')[props.lang] : ''}${props.external && props.layers.registry || props.registryResults.some(f=>!f.properties.出典) ? ' · 登記所備付地図データ（法務省）を加工して作成（amx-project）' : ''}${props.registryResults.some(f=>f.properties.出典) ? ' · 法務省 登記所備付地図データ（AIGID変換）を加工' : ''}${props.layers.lots ? ` · <a href="${lotSourceUrl}" target="_blank" rel="noreferrer">${lotCredit[props.lang]}</a>` : ''}${props.layers.gsiLines && props.external ? ` · ${tr('gsiVectorCredit', props.lang)}` : ''}${faultCredit}` })
     map.addControl(attribution.current, 'bottom-right')
     for (const [selector, key] of [['.maplibregl-ctrl-zoom-in', 'zoomIn'], ['.maplibregl-ctrl-zoom-out', 'zoomOut'], ['.maplibregl-ctrl-compass', 'resetBearing'], ['.maplibregl-ctrl-attrib-button', 'attribution']] as const) {
       const control = container.current?.querySelector(selector)
       control?.setAttribute('title', tr(key, props.lang)); control?.setAttribute('aria-label', tr(key, props.lang))
     }
     map.getCanvas().setAttribute('aria-label', tr('mapLabel', props.lang))
-  }, [ready, lens, props.lang, props.basemap, props.layers.registry, props.registryResults, props.layers.gsiLines, props.layers.lots, props.layers.landUseZones, props.layers.fillZones, props.layers.planningZones, props.external])
+  }, [ready, lens, props.lang, props.basemap, props.layers.registry, props.registryResults, props.layers.gsiLines, props.layers.lots, props.layers.landUseZones, props.layers.fillZones, props.layers.planningZones, props.external, props.overlays])
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map || props.basemap === 'seamlessphoto') return

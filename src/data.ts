@@ -185,7 +185,7 @@ export function worldPixel(position: Position, z: number): [number, number] {
   const size = 256 * 2 ** z
   return [(lon + 180) / 360 * size, (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * size]
 }
-function pixelLocation(x: number, y: number, z: number): Position {
+export function pixelLocation(x: number, y: number, z: number): Position {
   const size = 256 * 2 ** z
   return [x / size * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * y / size))) * 180 / Math.PI]
 }

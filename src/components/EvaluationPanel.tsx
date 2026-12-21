@@ -25,6 +25,9 @@ import { Icon, Tip } from './ui'
 import { jstDate } from '../format'
 import { answerOnFile, powerAnswerSummary, separationTitle } from '../engine/powerAnswer'
 import { separationValue } from '../engine/residenceSeparation'
+import { lazyRetry } from '../lazyRetry'
+
+const BuildingEnvelope = lazyRetry(() => import('./BuildingEnvelope'))
 
 export function MetricRow({ metric, lang, children, mapEvents }: { mapEvents?:React.HTMLAttributes<HTMLElement>; metric: Metric; lang: Lang; children?: React.ReactNode }) {
   return <details className="metric-row" data-testid={`metric-${metric.id}`}>
@@ -215,7 +218,7 @@ export function EvaluationPanel({ comparison,sectionRequest,jump,evaluationPendi
           })}</ol>
         </BriefSection>
         <div className="tabs panel-tabs"><button onClick={() => setTab('evidence')} aria-selected={tab === 'evidence'} className={tab === 'evidence' ? 'active' : ''}>{tr('results', lang)}</button><button onClick={() => setTab('fit')} aria-selected={tab === 'fit'} className={tab === 'fit' ? 'active' : ''}><Icon name="cube" size={15} />{tr('layout', lang)}</button><button data-testid="open-inquiries" onClick={() => openInquiry()} aria-selected={tab === 'inquiries'} className={tab === 'inquiries' ? 'active' : ''}>{tr('inquiryCalls', lang)} <span className="inquiry-count">{pending.length}</span></button></div>
-        {tab === 'inquiries' ? inquiries(target) : tab === 'fit' ? <div id="brief-fit" tabIndex={-1}>{capacityNote(result, lang)}{layoutTools}{result.ocean ? <OceanFitDetails result={result} assumptions={assumptions} lang={lang} /> : <FitDetails result={result} assumptions={assumptions} lang={lang} />}</div> : <div className="evidence-groups">
+        {tab === 'inquiries' ? inquiries(target) : tab === 'fit' ? <div id="brief-fit" tabIndex={-1}>{capacityNote(result, lang)}{!result.ocean && <Suspense fallback={<p role="status">{tr('loadingView', lang)}</p>}><BuildingEnvelope site={site} result={result} assumptions={assumptions} lang={lang} /></Suspense>}{layoutTools}{result.ocean ? <OceanFitDetails result={result} assumptions={assumptions} lang={lang} /> : <FitDetails result={result} assumptions={assumptions} lang={lang} />}</div> : <div className="evidence-groups">
           <BriefSection id="coverage" className="category-card evidence-summary" heading={tr('completeness',lang)+' · '+result.completeness+'%'}>
             {capacityNote(result, lang)}
             <div className="headline-stats">

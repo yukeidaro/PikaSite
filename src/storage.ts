@@ -247,6 +247,8 @@ export function isSaved(value: unknown): value is SavedSite {
     && Array.isArray(evaluation.evidenceWarnings) && evaluation.evidenceWarnings.every(value => isText(value) && isRecord(value) && (value.summary === undefined || isText(value.summary)))
     && Array.isArray(evaluation.categories) && Object.keys(WEIGHTS).every(id => evaluation.categories instanceof Array && evaluation.categories.some(c => isRecord(c) && c.id === id))
     && evaluation.categories.every(c => isRecord(c) && Object.hasOwn(WEIGHTS, String(c.id)) && finite(c.score) && finite(c.weight) && isVerdict(c.verdict) && Array.isArray(c.metrics) && c.metrics.every(isMetric))
+    && (evaluation.envelopeLimits === undefined || isRecord(evaluation.envelopeLimits)
+      && Object.entries(evaluation.envelopeLimits).every(([key, n]) => ['coverage', 'far'].includes(key) && (n === undefined || finite(n) && n > 0 && n <= (key === 'coverage' ? 100 : 2000))))
     && (evaluation.nearestTower === undefined || isNearest(evaluation.nearestTower))
     && ['nearest66', 'nearest154', 'nearestLine', 'nearestSupply', 'nearestDc'].every(key => isNearest(evaluation[key]))
     && ['hallFootprintM2', 'floorAreaM2', 'footprintM2', 'innerAreaM2', 'itMw', 'mva', 'supplyKw', 'transformers', 'generators', 'rackPotentialMw', 'equipmentLimitMw'].every(key => finite(fit[key]) && fit[key] >= 0)

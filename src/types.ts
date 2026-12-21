@@ -32,6 +32,7 @@ export type Assumptions = {
   fillHeightM?: number
   minAreaHa: number
   maxPowerKm: number
+  faultRadiusKm: number
   coverage: number
   setbackM: number
   floors: number
@@ -202,6 +203,7 @@ export type Evaluation = {
   evaluatedAt: string
   existing?: ExistingFeatures
   zoningLimits?: { coverage?: number; far?: number }
+  envelopeLimits?: { coverage?: number; far?: number }
   farmlandChecked?: boolean
   powerFailed?: boolean
   gsiRetrievedAt?: string

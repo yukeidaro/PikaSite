@@ -35,7 +35,7 @@ export function AssumptionsEditor({ values, result, onChange, onClose, lang }: {
   }
   const priority: NumericAssumption[] = ['rackKw', 'floors', 'pue', 'coverage']
   const electrical: NumericAssumption[] = ['powerFactor', 'generatorMw', 'transformerMva', 'routeFactor', 'generatorAreaM2', 'transformerAreaM2', 'switchgearM2PerMw', 'coolingM2PerMw', 'substationHeightM', 'generatorHeightM', 'coolingHeightM']
-  const site: NumericAssumption[] = ['setbackM', 'minAreaHa', 'maxPowerKm', 'roadWidthM', 'targetMw', 'roadSurfaceM']
+  const site: NumericAssumption[] = ['setbackM', 'minAreaHa', 'maxPowerKm', 'faultRadiusKm', 'roadWidthM', 'targetMw', 'roadSurfaceM']
   const groups = [
     { title: 'rackBuilding' as const, keys: [...priority, ...ASSUMPTION_FIELDS.map(f => f.key).filter(key => ![...priority, ...electrical, ...site].includes(key))] },
     { title: 'electricalCooling' as const, keys: electrical },
@@ -58,7 +58,7 @@ export function AssumptionsEditor({ values, result, onChange, onClose, lang }: {
       </section>}
       {result && result.fit.itMw < result.fit.rackPotentialMw - .01 && <p className="capacity-bottleneck" data-testid="density-no-change">{tr('densityNoChange', lang)}</p>}
       <div className="rack-presets"><span>{tr('rackScenario', lang)}</span>{[10, 30, 60].map(kw => <button key={kw} className={`button small-button ${values.rackKw === kw ? 'primary' : 'secondary'}`} onClick={() => update('rackKw', kw)}>{kw === 10 ? tr('standardRack', lang) : 'AI'} · {kw} kW</button>)}</div>
-      {groups.map(group => <section className="assumptions-group" key={group.title}><h3>{tr(group.title, lang)}</h3><div className="assumptions-grid">{group.keys.filter(key => key !== 'routeFactor' || result?.ocean).map(key => {
+      {groups.map(group => <section className="assumptions-group" key={group.title}><h3>{tr(group.title, lang)}</h3><div className="assumptions-grid">{group.keys.filter(key => key === 'faultRadiusKm' ? !result?.ocean : key !== 'routeFactor' || result?.ocean).map(key => {
         const field = ASSUMPTION_FIELDS.find(field => field.key === key)!
         return <NumberField key={`${key}-${resetRevision}`} field={field} value={values[key]} onChange={value => update(key, value)} lang={lang} />
       })}</div></section>)}

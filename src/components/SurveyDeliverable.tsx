@@ -23,7 +23,7 @@ export function SurveyDeliverable({ initialMap, state,onForm,onInquiry,assumptio
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const [form,setForm] = useState<SurveyTab>(initialMap?'maps':'results')
   const [mapRow,setMapRow] = useState(initialMap??0)
-  const sources:Record<string,number[]> = {forest:[4],landUse:[3,8],planning:[1,9],fill:[6],route:[12],offices:rows.map(r=>r.no),power:[3,12,13],roads:[3,10,12],hazards:[11],regulation:[1,9],site:[10]}
+  const sources:Record<string,number[]> = {forest:[4],landUse:[3,8],planning:[1,9],fill:[6],route:[12],offices:rows.map(r=>r.no),power:[3,12,13],roads:[3,10,12],hazards:[11],activeFault:[11],regulation:[1,9],site:[10]}
   const pendingRows = (state.allLoading ? rows.map(r=>r.no) : [...(state.roadLoading ? [10] : []),...state.pending.flatMap(s=>sources[s] ?? [])]).filter(no=>rows[no-1].status !== 'answered')
   const counts = (Object.keys(statuses) as (keyof typeof statuses)[]).map(status => ({status, count: rows.filter(r => !pendingRows.includes(r.no) && r.status === status).length}))
   const busy = state.allLoading || state.roadLoading || !!state.pending.length

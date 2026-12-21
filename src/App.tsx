@@ -14,6 +14,7 @@ import { usePlanningEvaluation } from './components/usePlanningEvaluation'
 import { planningBasis,planningSource } from './engine/planningData'
 import { useLandUseEvaluation } from './components/useLandUseEvaluation'
 import { useSurveyForest } from './components/useSurveyForest'
+import { useFaultEvaluation } from './components/useFaultEvaluation'
 import { landNames, landBasis, landSources, okayamaNote } from './engine/landUseData'
 import { useFillEvaluation } from './components/useFillEvaluation'
 import { fillBasis, fillKinds, fillSource } from './engine/fillRegulation'
@@ -64,6 +65,7 @@ const Report = lazyRetry(() => import('./components/Report').then(module => ({ d
 const FacilityView = lazyRetry(() => import('./components/FacilityView').then(module => ({ default: module.FacilityView })))
 const SeabedView = lazyRetry(() => import('./components/SeabedView').then(module => ({ default: module.SeabedView })))
 const MapView = lazyRetry(() => import('./components/MapView').then(module => ({ default: module.MapView })))
+const WelcomeZones = lazyRetry(() => import('./components/WelcomeZones'))
 
 export default function App() {
   const account = useContext(Account)
@@ -213,7 +215,12 @@ export default function App() {
   const evaluated = useLotEvaluation(site, baseEvaluation)
   const {pp,fill} = useFillEvaluation(site,!!evaluated && !ocean,fillRetry)
   const landUse = useLandUseEvaluation(evaluated && !ocean ? site : null,pp,fillRetry)
-  const result = useMemo(()=>evaluated && {...evaluated,fill,landUse},[evaluated,fill,landUse])
+  const fault = useFaultEvaluation(agent || ocean || mode !== 'none' ? undefined : parcel, assumptions.faultRadiusKm, external, fillRetry)
+  const { metric: faultMetric } = fault
+  const result = useMemo(()=>evaluated && {...evaluated,fill,landUse,
+    categories: ocean ? evaluated.categories : evaluated.categories.map(category => category.id === 'hazards'
+      ? {...category, metrics: [...category.metrics, faultMetric]} : category),
+  },[evaluated,fill,landUse,ocean,faultMetric])
   const needsRoads = external && !loading && !evidence?.power.roadsPending && evidence?.power.state === 'bundled'
     && result?.candidates?.some(route => route.roadKm == null)
   const bundledAssets = evidence?.power.assets
@@ -771,10 +778,11 @@ export default function App() {
   const forest = useSurveyForest(!ocean && (modal==='survey' || modal==='report' || !!result && !agent) ? parcel : undefined,pp,fillRetry)
   const surveyState = {
     forest, prefecture:pp, allLoading:loading, roadLoading, offline:!external,
-    pending:[...(forest?.state==='loading'?['forest']:[]),...(!ocean && result && landUse.state==="loading"?["landUse"]:[]),...(!ocean && planning.state==="loading"?["planning"]:[]),...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
-    failed:forest?.state==='failed' || (!ocean && planning.state==="failed") || (fill?.state === "failed" || !ocean && landUse.state === "failed") || evaluationFailed || municipal.error,
+    pending:[...(fault.pending?['activeFault']:[]),...(forest?.state==='loading'?['forest']:[]),...(!ocean && result && landUse.state==="loading"?["landUse"]:[]),...(!ocean && planning.state==="loading"?["planning"]:[]),...(!ocean && result && !fill ? ["fill"] : []),...evidence?.pending ?? [], ...(municipal.loading ? ['offices'] : []), ...(needsRoads && roadExtras?.parcel !== parcel ? ['route'] : [])],
+    failed:fault.failed || forest?.state==='failed' || (!ocean && planning.state==="failed") || (fill?.state === "failed" || !ocean && landUse.state === "failed") || evaluationFailed || municipal.error,
     // Name what failed, so a partial sheet reads as partial instead of as a failed sheet.
     failedParts:[
+      ...(fault.failed ? [faultMetric.label] : []),
       ...(forest?.state==='failed' ? [text('森林地域','Forest regions')] : []),
       ...(result?.powerFailed || evaluationError ? [text('電力設備（OpenStreetMap）','Power assets (OpenStreetMap)')] : []),
       ...(computationFailed ? [text('評価の計算','Evaluation calculation')] : []),
@@ -786,7 +794,7 @@ export default function App() {
       ...(municipal.error ? [text('窓口一覧','Office list')] : []),
     ],
     retry: () => {
-      if (forest?.state==='failed' || planning.state==="failed" || (fill?.state === "failed" || !ocean && landUse.state === "failed")) setFillRetry(n=>n+1)
+      if (fault.failed || forest?.state==='failed' || planning.state==="failed" || (fill?.state === "failed" || !ocean && landUse.state === "failed")) setFillRetry(n=>n+1)
       if (site && evaluationFailed) { map.current?.retryTiles(); void runEvaluation(site) }
       if (municipal.error) municipal.retry()
       if (frontage === undefined) void readFrontage()
@@ -856,7 +864,7 @@ export default function App() {
                   {officialLayers.filter(layer => layer.group === group).map(layer => <div key={layer.id}>
                     <label className="layer-row"><span aria-hidden="true" /><span>{layer.label[lang]}</span>
                       <input type="checkbox" disabled={!external} checked={external && overlays.includes(layer.id)} onChange={({target: {checked}}) => setOverlays(previous => checked ? [...previous, layer.id] : previous.filter(id => id !== layer.id))} /><span className="switch" /></label>
-                    <p className="small">{layer.description[lang]} <a href={overlayGroups[group].legend} target="_blank" rel="noreferrer">{text('凡例を開く','Open legend')[lang]}</a></p>
+                    <p className="small">{layer.description[lang]} <a href={'legend' in layer ? layer.legend : overlayGroups[group].legend} target="_blank" rel="noreferrer">{text('凡例を開く','Open legend')[lang]}</a></p>
                   </div>)}
                   {!external && <p className="small">{text('外部サービスをオンにすると表示できます。','Enable external services to show these layers.')[lang]}</p>}
                 </details>
@@ -876,6 +884,7 @@ export default function App() {
               {key === 'landslide' && layers.landslide && <div className="line-legend"><span><i style={{ background: '#f4d45a', height: 7 }} /><i style={{ background: '#df5948', height: 7 }} />{tr('warningZone', lang)}</span></div>}
               {key === 'dc' && layers.dc && <div className="line-legend" title={tr('dcUncommissioned', lang)}><span><i className="dc-dot" />{tr('dcExisting', lang)}</span><span><i className="dc-dot other" />{tr('dcOther', lang)}</span></div>}
             </div>)}</div>{layers.landslide && !layers.flood && !layers.surge && !layers.tsunami && <p className="sidebar-hint">{tr('hazardLegend', lang)}</p>}
+            <Suspense fallback={null}><WelcomeZones lang={lang} area={site?.utilityArea ?? power?.region?.utilityArea} /></Suspense>
           </>}
         </div>
 <div className="drawer-actions"><button className="text-button" onClick={() => { setDrawerOpen(false); setModal('assumptions') }}><Icon name="settings" />{tr('assumptions', lang)}</button><button className="text-button" onClick={() => { setDrawerOpen(false); setModal('compare') }}><Icon name="compare" />{tr('compare', lang)} ({saved.length})</button><button className="text-button" onClick={() => { setDrawerOpen(false); setBulkOpened(true); setModal('bulk') }}><Icon name="list" />{tr('bulkImport', lang)}</button></div>
