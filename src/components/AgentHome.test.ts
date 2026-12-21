@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRequest, requestedPlace, sampleFor } from './AgentHome'
+import { addressIn, parseRequest, requestedPlace, sampleFor } from './AgentHome'
 
 describe('agent request parsing', () => {
   it('reads capacity and region from English requests', () => {
@@ -24,6 +24,14 @@ describe('agent request parsing', () => {
     expect(parseRequest('오사카에 12메가와트 데이터센터').region).toBe('osaka')
     expect(parseRequest('a data center in Saitama').matched).toBe(false)
     expect(parseRequest('a data center in Hiroshima')).toMatchObject({ mw: 30, region: '', matched: false })
+  })
+  it('finds a written-out address outside the sample areas, so it can go to the address search', () => {
+    expect(addressIn('静岡県浜松市中央区南伊場町1-1')).toBe('静岡県浜松市中央区南伊場町1-1')
+    expect(addressIn('静岡県浜松市中央区南伊場町１－１で5MWのデータセンター')).toBe('静岡県浜松市中央区南伊場町1-1')
+    expect(addressIn('静岡県浜松市中央区南伊場町1-1を評価して')).toBe('静岡県浜松市中央区南伊場町1-1')
+    expect(addressIn('秋田県にかほ市平沢')).toBe('秋田県にかほ市平沢')
+    expect(addressIn('広島で探して')).toBeUndefined()
+    expect(addressIn('a data center in Hiroshima')).toBeUndefined()
   })
 })
 

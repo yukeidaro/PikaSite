@@ -508,9 +508,11 @@ export default function App() {
     else if (mode === 'block') {
       setBlockLoading(true); setBlockMessage(null)
       const id = request.current
-      const fallbackToDrawing = () => {
+      const fallbackToDrawing = (reason?: Text) => {
         if (request.current !== id) return
-        setBlockMessage(text('ブロックを取得できませんでした。敷地を描くに切り替えました。','Could not retrieve the block. Switched to drawing the parcel.'))
+        setBlockMessage(reason
+          ? text(`ブロックを提案できませんでした（${reason.ja}）敷地を描くに切り替えました。`, `Could not propose a block (${reason.en}) Switched to drawing the parcel.`)
+          : text('ブロックを取得できませんでした。敷地を描くに切り替えました。','Could not retrieve the block. Switched to drawing the parcel.'))
         setMode('polygon'); setVertices([])
       }
       loadPower(rectangle(position, 100, 100), undefined, external).then(data => {
@@ -519,8 +521,8 @@ export default function App() {
           ? { polygon: null, reason: data.featureReason ?? data.reason ?? text('現況データ不明。敷地を描画してください。', 'Existing-feature data unknown. Draw the parcel instead.') }
           : pickBlock(position, data.assets)
         if (proposed.polygon) { setPower(data); invalidate({ ...makeCustom(proposed.polygon), boundaryBasis: text('OSM道路・水路・鉄道で囲まれたブロック。地籍ではありません。筆界は登記所で確認します。', 'Road / waterway / railway-bounded OSM block, not cadastral. Check lot boundaries in the registry.') }); setMode('edit'); setBlockMessage(text('OSM道路ブロック。地籍ではありません。頂点を調整して評価してください。', 'OSM road-bounded block, not cadastral. Adjust vertices and evaluate.')) }
-        else fallbackToDrawing()
-      }).catch(fallbackToDrawing).finally(() => setBlockLoading(false))
+        else fallbackToDrawing(proposed.reason)
+      }).catch(() => fallbackToDrawing()).finally(() => setBlockLoading(false))
     }
   }
   const importLabel = text('ファイルから読み込む', 'Import site from file')[lang]

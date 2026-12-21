@@ -111,6 +111,16 @@ export function requestedPlace(prompt: string) {
     || prompt
 }
 
+/**
+ * A street address written out from the prefecture, such as 「静岡県浜松市中央区南伊場町1-1」, so a request outside
+ * the sample areas can still go to the address search instead of a dead end. Place names alone (「広島」) do not count.
+ */
+export function addressIn(prompt: string) {
+  const found = prompt.normalize('NFKC').match(/(?:東京都|北海道|(?:京都|大阪)府|[^\s\u3000、。,.]{2,3}県)[^\s\u3000、。,.]+?[市郡区町村][^\s\u3000、。,.]*/)?.[0]
+  // Cut the request off the address (「…1-1で5MW」「…を評価して」) without cutting town names such as にかほ市.
+  return found?.replace(/(?:で|に|を|へ)(?=[0-9]|探|検索|建|作|評価|調|見|置|欲|ほし).*$|の(?:土地|候補地|データセンター|敷地|用地).*$/, '')
+}
+
 const cityOf = (sample: Sample) => sample.locationJa.replace(/^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/, '').split(/[\s\u3000]/)[0].replace('付近', '')
 /** The names a request can use for a sample: its municipality, its town or landmark, and its English place name. */
 const placeWords = (sample: Sample) => [cityOf(sample), sample.locationJa.split(/[\s\u3000]+/).slice(1).join('').replace(/付近|沖合.*$/, ''), sample.locationEn.split(',')[0]].filter(word => word.length > 1)
@@ -496,7 +506,7 @@ export function AgentHome({ lang, onOpenSite, onSkip, onAddress }: { lang: Lang;
   useEffect(() => { const query = darkQuery(); if (!query) return; const follow = () => setTheme(query.matches ? 'dark' : 'light'); query.addEventListener('change', follow); return () => query.removeEventListener('change', follow) }, [])
   const replies = unlisted.map((prompt, index) => {
     const asked = parseRequest(prompt)
-    const address = asked.matched ? sampleFor(prompt, asked.region).address : undefined
+    const address = asked.matched ? sampleFor(prompt, asked.region).address : asked.siteKind === 'land' ? addressIn(prompt) : undefined
     const place = requestedPlace(prompt)
     return <div key={index}><p className="agent-bubble">{prompt}</p>{address
       ? <><p className="agent-say">{text(`「${address}」は収録済みのサンプル区画にありません。別の区画を代わりに評価することはしません。地図でこの住所を探して区画を指定すると、その土地を評価できます。`, `"${address}" is not one of the sample parcels, and PikaSite will not evaluate a different parcel in its place. Find the address on the map and mark the parcel to evaluate that land.`)[lang]}</p><button className="agent-primary" data-testid="agent-find-address" onClick={() => onAddress(address, { targetMw: asked.mw, targetStated: asked.mwStated, supplyDate: asked.supplyDate })}>{text('地図でこの住所を探す', 'Find this address on the map')[lang]}</button></>

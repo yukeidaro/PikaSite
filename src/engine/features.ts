@@ -104,12 +104,17 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData):
 
 export type BlockResult = { polygon: Feature<Polygon> | null; reason?: Text }
 export const BLOCK_LIMIT_HA = 30
+// Walkways and yard tracks run inside a site rather than around it. In a factory or rail depot they add
+// thousands of short segments, so the block check gave up as "too complex" (JR Hamamatsu works, 2026-12-21).
+const INNER_HIGHWAYS = new Set(['footway', 'path', 'steps', 'cycleway', 'pedestrian', 'corridor', 'platform', 'bridleway', 'elevator', 'proposed', 'construction'])
+const INNER_RAIL_SERVICES = new Set(['yard', 'siding', 'spur', 'crossover'])
 export function pickBlock(location: Position, assets: Assets): BlockResult {
   // Node every intersection before polygonizing: bridges without a shared level do not bound ground blocks.
   const segments: Feature<LineString>[] = []
   for (const asset of assets.features) {
     const p = asset.properties
     if (!(p.highway || p.railway || p.waterway) || p.bridge === 'yes' || p.tunnel === 'yes' || Number(p.layer ?? 0) !== 0) continue
+    if (INNER_HIGHWAYS.has(String(p.highway)) || (p.railway && INNER_RAIL_SERVICES.has(String(p.service)))) continue
     for (const line of lineParts(asset)) for (let i = 1; i < line.geometry.coordinates.length; i++) {
       const a = line.geometry.coordinates[i - 1], b = line.geometry.coordinates[i]
       if (a[0] !== b[0] || a[1] !== b[1]) segments.push(lineString([a, b]))

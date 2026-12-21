@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { area, booleanWithin, centroid, distance, featureCollection, lineString, polygon } from '@turf/turf'
-import type { Geometry } from 'geojson'
+import type { Geometry, LineString } from 'geojson'
 import { DEFAULTS } from '../config'
 import type { Assets, PowerData } from '../types'
 import { text } from '../types'
@@ -48,6 +48,18 @@ describe('real existing-feature constraints', () => {
     expect(pickBlock([140.12, 35.8], featureCollection([road])).reason?.en).toContain('No enclosing')
     const large = rectangle([140.12, 35.8], 700, 600)
     expect(pickBlock([140.12, 35.8], featureCollection([lineString(large.geometry.coordinates[0], { highway: 'residential' })])).reason?.en).toContain('30ha')
+  })
+  it('ignores walkways and yard tracks inside a site, so a busy factory or depot still gives its block', () => {
+    const block = rectangle([140.12, 35.8], 200, 150)
+    const boundary = lineString(block.geometry.coordinates[0], { highway: 'tertiary' })
+    // 3,000 short footway and siding pieces inside the block used to trip the complexity limit.
+    const inner = Array.from({ length: 3000 }, (_, i) => {
+      const x = 140.1195 + (i % 50) * .00002, y = 35.7995 + Math.floor(i / 50) * .000016
+      return lineString([[x, y], [x + .00001, y + .00001]], (i % 2 ? { highway: 'footway' } : { railway: 'rail', service: 'siding' }) as Record<string, string>)
+    })
+    const picked = pickBlock([140.12, 35.8], featureCollection<LineString, Record<string, string>>([boundary, ...inner]))
+    expect(picked.polygon).not.toBeNull()
+    expect(area(picked.polygon!)).toBeCloseTo(area(block), 0)
   })
 })
 describe('pure irregular layout editing', () => {
