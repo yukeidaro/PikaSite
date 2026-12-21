@@ -2,7 +2,7 @@ import { area, bboxPolygon, lineString, polygon } from '@turf/turf'
 import { describe, expect, it } from 'vitest'
 import { scanCorridor, type Candidate, type RailwayLand } from './corridor'
 import { currentUse, matchRegistry, roadAccess } from './corridorLand'
-import { PROPOSAL, proposalRank, type RankEvidence } from './corridorRank'
+import { PROPOSAL, proposalRank, shortlistOrder, type RankEvidence } from './corridorRank'
 import { siteClipper, subtractArea } from './features'
 
 const site = bboxPolygon([137.7, 34.7, 137.701, 34.701])
@@ -51,11 +51,30 @@ describe('railway proposal evidence', () => {
   it('only snaps connected, essentially contained lots with enough coverage', () => {
     const lot = { ...site, properties: { 市区町村コード: '22138', 地番: '1', 出典: 'Registry|https://example.invalid/lot' } }
     expect(matchRegistry(site, [lot]).snap?.geometry).toBeDefined()
+    expect(matchRegistry(site, [lot], false)).toMatchObject({ ids: ['22138/-/-/-/-/1'], snap: null })
     const larger = { ...lot, geometry: bboxPolygon([137.699, 34.699, 137.702, 34.702]).geometry }
     const partial = matchRegistry(site, [larger])
     expect(partial.ids).toEqual(['22138/-/-/-/-/1'])
     expect(partial.areaM2).toBeGreaterThan(1000)
     expect(partial.snap).toBeNull()
+  })
+
+  it('ranks brownfield ahead of parking and farmland, prefers the area band, and does not treat a roof hint as a blocker', () => {
+    const open = (type: NonNullable<Candidate['openLand']>['type'], areaM2: number, roofLike = .1): Candidate => ({
+      ...candidate, areaM2, openLand: { type, parkingShare: Number(type === 'parking'), thumbnail: null,
+        aerial: { samples: 50, coverage: 1, shares: { vegetation: .2, bareSoil: .2, asphalt: .1, roofLike }, sampleTile: null, suggestsStructures: roofLike >= .28 } },
+    })
+    const brownfield = open('brownfield', 9_000)
+    const parking = open('parking', 8_000)
+    const grass = open('farmland', 10_000)
+    const ranked = [grass, parking, brownfield].sort(shortlistOrder)
+    expect(ranked).toEqual([brownfield, parking, grass])
+    expect(proposalRank(parking, absent).points.area).toBeGreaterThan(proposalRank(open('parking', 21_000), absent).points.area)
+    expect(proposalRank(open('parking', 999), absent).points.area).toBe(0)
+    const flagged = proposalRank(open('parking', 8_000, .55), absent)
+    expect(flagged.points.photo).toBe(0)
+    expect(flagged.adverse).toBe(0)
+    expect(flagged.score).toBeLessThan(proposalRank(parking, absent).score)
   })
 
   it('preserves split lot areas across cached clipping windows and excludes holes', () => {

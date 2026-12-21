@@ -64,7 +64,7 @@ export function roadAccess(site: Feature<Polygon>, features: Assets['features'])
 }
 
 type Lots = NonNullable<Awaited<ReturnType<typeof loadRegistryLots>>>
-export function matchRegistry(site: Feature<Polygon>, lots: Lots | null) {
+export function matchRegistry(site: Feature<Polygon>, lots: Lots | null, allowSnap = true) {
   const total = area(site)
   const bounds = bbox(site)
   const clip = siteClipper(site)
@@ -81,10 +81,10 @@ export function matchRegistry(site: Feature<Polygon>, lots: Lots | null) {
     matches.set(id, entry)
   }
   const clipped = mergeAreas([...matches.values()].flatMap(value => value.shapes))
-  const within = mergeAreas([...matches.values()].flatMap(({ parts, shapes }) => {
+  const within = allowSnap ? mergeAreas([...matches.values()].flatMap(({ parts, shapes }) => {
     const whole = parts.reduce((sum, part) => sum + area(part), 0)
     return shapes.reduce((sum, shape) => sum + area(shape), 0) >= whole * PROPOSAL.lotContainment ? parts : []
-  }))
+  })) : null
   const snap = within?.geometry.type === 'Polygon' && area(within) >= total * PROPOSAL.lotSnapShare
     ? { type: 'Feature' as const, geometry: within.geometry, properties: {} } : null
   const sources = new Map<string, string>()

@@ -23,6 +23,8 @@
 .corridor-candidate .review { color: #b45309; }
 .corridor-candidate svg { float: right; }
 .corridor-candidate-details { margin: 3px 8px 6px; }
+.corridor-photo { margin: 6px 0; color: var(--muted); }
+.corridor-photo img { display: block; width: 128px; height: 128px; border-radius: 6px; }
 .corridor-list-tools input { width: 62px; }
 .corridor-active .map-workspace > :is(.map-search, .parcel-tools, .site-ready-chip),
 .corridor-active .map-column > :is(.power-coverage-notice, .live-osm-loading),

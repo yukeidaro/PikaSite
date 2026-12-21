@@ -5,17 +5,26 @@ import { depthRange, jstDate } from '../format'
 import { VERDICTS } from '../i18n'
 import type { Lang, TileManifest } from '../types'
 import type { Candidate } from './corridor'
+import type { CorridorResult } from './corridorData'
 import { zoneNames } from './planningData'
 import type { Proposal } from './corridorProposal'
-import { PROPOSAL } from './corridorRank'
+import { PROPOSAL, weightsFor } from './corridorRank'
 import type { TranslateCorridor } from './corridorCopy'
 import printStyleUrl from '../components/corridorPrint.css?url&no-inline'
 
 type Copy = (key: Parameters<TranslateCorridor>[0]) => string
 export const useLabels = { open: 'open', built: 'built', unknown: 'undetermined' } as const
-export const pointLabels = {
+const pointLabels = {
   railway: 'railway', vacancy: 'vacancy', hazards: 'hazards', power: 'powerPoint', homes: 'homes', road: 'road', area: 'areaPoint', zoning: 'zoning',
+  photo: 'photoPoint',
 } as const
+export const photoHint = (land: NonNullable<Candidate['openLand']>, t: Copy) =>
+  t(land.aerial.suggestsStructures === null ? 'noPhotoSignal' : land.aerial.suggestsStructures ? 'structureHint' : 'noStructureHint')
+export function breakdown({ candidate, proposal }: RankedProposal, t: Copy) {
+  const weights = weightsFor(candidate)
+  return (Object.keys(pointLabels) as (keyof typeof pointLabels)[]).filter(key => weights[key] > 0)
+    .map(key => `${t(candidate.openLand && key === 'vacancy' ? 'openType' : pointLabels[key])} ${proposal.rank.points[key]}/${weights[key]}`).join(' · ')
+}
 export const zoneLabel = (candidate: Candidate, lang: Lang, t: Copy) => (candidate.zone === null ? undefined : zoneNames[candidate.zone]?.[lang]) ?? t('unknown')
 export const floodLabel = (candidate: Candidate, lang: Lang, t: Copy) => [
   candidate.flood ? depthRange(candidate.flood.lower, candidate.flood.upper, lang) : t(candidate.floodKnown >= .999 ? 'outside' : 'unknown'),
@@ -27,17 +36,20 @@ const html = (value: string | number) => String(value).replace(/[&<>"']/g, char 
 const photoZoom = 14
 let photos: Promise<TileManifest> | undefined
 const dataImages = new Map<string, Promise<string | null>>()
-export async function aerial(candidate: Candidate, proposal?: Proposal) {
-  const location = pointOnFeature(proposal?.site ?? candidate.polygon).geometry.coordinates
-  const [x, y] = worldPixel(location, photoZoom).map(p => Math.floor(p / 256))
-  const key = `seamlessphoto/${photoZoom}/${x}/${y}`
-  const manifest = await (photos ??= fetch(dataUrl('corridor/photos.json'), { signal: AbortSignal.timeout(5000) }).then(response => {
-    if (!response.ok) throw new Error(`GSI thumbnail manifest HTTP ${response.status}`)
-    return response.json() as Promise<TileManifest>
-  }).catch(error => { photos = undefined; throw error }))
-  const tile = manifest.tiles[key]
+async function aerial(candidate: Candidate, proposal: Proposal) {
+  let tile = candidate.openLand?.thumbnail
+  if (!tile) {
+    const [x, y] = worldPixel(pointOnFeature(proposal.site).geometry.coordinates, photoZoom).map(p => Math.floor(p / 256))
+    const manifest = await (photos ??= fetch(dataUrl('corridor/photos.json'), { signal: AbortSignal.timeout(5000) }).then(response => {
+      if (!response.ok) throw new Error(`GSI thumbnail manifest HTTP ${response.status}`)
+      return response.json() as Promise<TileManifest>
+    }).catch(error => { photos = undefined; throw error }))
+    const record = manifest.tiles[`seamlessphoto/${photoZoom}/${x}/${y}`]
+    if (record?.path) tile = { ...record, path: record.path }
+  }
   if (!tile?.path) return null
-  if (!dataImages.has(key)) dataImages.set(key, fetch(dataUrl(tile.path), { signal: AbortSignal.timeout(5000) }).then(async response => {
+  const key = tile.path
+  if (!dataImages.has(key)) dataImages.set(key, fetch(dataUrl(key), { signal: AbortSignal.timeout(5000) }).then(async response => {
     if (!response.ok) throw new Error(`GSI thumbnail HTTP ${response.status}`)
     const blob = await response.blob()
     return new Promise<string>((resolve, reject) => {
@@ -80,7 +92,8 @@ function details(row: RankedProposal, lang: Lang, t: Copy) {
   const evidence = p.power
   const width = p.road?.widthM != null ? number(p.road.widthM, ' m') : p.frontage?.width?.[lang] ?? unknown
   return [
-    [t('source'), t(candidate.source === 'railway' ? 'railwayLand' : 'cut')],
+    [t('source'), [t(candidate.source === 'railway' ? 'railwayLand' : candidate.openLand ? 'openMode' : 'cut'),
+      ...(candidate.openLand ? [t(candidate.openLand.type)] : [])].join(' · ')],
     [t('areaZone'), `${number(candidate.areaM2, ' m²')} · ${zoneLabel(candidate, lang, t)} · ${p.center.map(x => x.toFixed(5)).join(', ')}`],
     [t('use'), `${t(useLabels[p.land.currentUse])} · ${t('buildings')} ${fraction(p.land.buildingShare)} · ${t('parking')} ${fraction(p.land.parkingShare)} · ${t('traffic')} ${fraction(p.land.roadTrackShare)}`],
     [t('contiguous'), `${t('buildingFree')} ${number(p.land.buildingFreeM2, ' m²')} · ${t('clear')} ${number(p.land.clearM2, ' m²')}`],
@@ -92,7 +105,7 @@ function details(row: RankedProposal, lang: Lang, t: Copy) {
   ]
 }
 
-export async function proposalHtml(rows: RankedProposal[], lines: Feature<LineString>[], lang: Lang, context: string, osmDate: string, combined: boolean, t: Copy) {
+export async function proposalHtml(rows: RankedProposal[], scan: CorridorResult, lang: Lang, context: string, combined: boolean, t: Copy) {
   const response = await fetch(printStyleUrl, { headers: { Accept: 'text/css' }, signal: AbortSignal.timeout(5000) })
   if (!response.ok) throw new Error(`Print style HTTP ${response.status}`)
   const style = await response.text()
@@ -102,18 +115,20 @@ export async function proposalHtml(rows: RankedProposal[], lines: Feature<LineSt
     const photo = await aerial(candidate, p).catch(error => { console.warn('Corridor aerial:', error); return null })
     const rankTitle = `${t('rank')} ${rank} · ${t('candidate')} ${candidate.id}`
     const facts = details(row, lang, t).map(([key, value]) => `<tr><th>${html(key)}</th><td>${html(value)}</td></tr>`).join('')
-    const points = (Object.keys(pointLabels) as (keyof typeof pointLabels)[]).map(key => `${t(pointLabels[key])} ${p.rank.points[key]}/${PROPOSAL.weights[key]}`).join(' · ')
+    const points = breakdown(row, t)
+    const buildings = scan.openSources?.buildings
     const sources = [...new Map([
-      ['https://www.openstreetmap.org/copyright', osmDate],
+      ['https://www.openstreetmap.org/copyright', scan.current?.retrievedAt ?? scan.railDate],
       ['https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html', 'FY2024'],
       ...p.hazards.flatMap(h => h?.source ? [[h.source, h.retrievedAt]] : []),
       ...p.registry.sources, ...(photo ? [[photo.source, photo.retrievedAt]] : []),
     ].map(([url, date]) => [url, date])).entries()]
     return `<article class="sheet"><h1>${html(rankTitle)}</h1><p>${html(context)} · ${t('score')} ${p.rank.score}/100 · ${t('confidence')} ${p.rank.confidence}%</p>
-      <div class="maps">${miniMap(p, lines, t)}<figure>${photo?.image ? `<img src="${photo.image}" alt="${t('photoAlt')}">` : `<p>${unknown}</p>`}<figcaption>${t('photoSource')}</figcaption></figure></div>
+      <div class="maps">${miniMap(p, scan.lines, t)}<figure>${photo?.image ? `<img src="${photo.image}" alt="${t('photoAlt')}">` : `<p>${unknown}</p>`}<figcaption>${t('photoSource')}${candidate.openLand ? ` · ${photoHint(candidate.openLand, t)}` : ''}</figcaption></figure></div>
       <table>${facts}</table><h2>${t('breakdown')}</h2><p>${html(points)}</p>
       <h2>${t('unconfirmed')}</h2><p>${t('limits')}</p><p>${t('safety')}</p>
-      <footer>${t('sheetSources')}: ${sources.map(([url, date], i) => `<a href="${html(url)}">${i + 1} · ${html(date?.startsWith('20') && date.length > 4 ? jstDate(date, lang) : date || unknown)}</a>`).join(' / ')}</footer></article>`
+      <footer>${t('sheetSources')}: ${sources.map(([url, date], i) => `<a href="${html(url)}">${i + 1} · ${html(date?.startsWith('20') && date.length > 4 ? jstDate(date, lang) : date || unknown)}</a>`).join(' / ')}${buildings
+        ? ` / <a href="${html(buildings.source)}">${t('gsiBuildings')} · ${html(jstDate(buildings.retrievedAt, lang))}</a>` : ''}</footer></article>`
   }))
   const cover = combined ? `<article class="sheet cover"><h1>${t('sheetTitle')}</h1><p>${html(context)} · ${rows.length} ${t('item')}</p><table>
     <tr><th>${t('rankArea')}</th><th>${t('zoning')}</th><th>${t('area')}</th><th>${t('scoreConfidence')}</th></tr>

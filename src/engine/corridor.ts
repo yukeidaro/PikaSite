@@ -7,6 +7,7 @@ import { SCREENING } from '../config'
 import tileLayers from '../../shared/tile-layers.json'
 import { decodeFlood } from './raster'
 import { boundsOverlap as overlaps } from './lots'
+import { fitsOpenWidth, openLandFor, type OpenLand, type OpenScan, type OpenSource } from './corridorOpen'
 
 export const CORRIDOR = { widthM: 200, minAreaM2: 1000, elevationM: 15, maxWidthM: 1000, maxDrawKm: 35 }
 export type Shape = Feature<Polygon | MultiPolygon>
@@ -18,6 +19,7 @@ export type RailwayLand = Shape & { properties: { railwayArea: string; operatorT
 export type Candidate = {
   id: number; polygon: Feature<Polygon>; areaM2: number; zone: number | null; planning: string | null
   source: 'zoning' | 'railway'; railwayLand?: { id: string } & RailwayLand['properties']
+  openLand?: OpenLand
   flood: FloodBand | null; floodKnown: number; elevated: boolean | null; powerM: number | null; residentialM: number | null
   rating: 'promising' | 'review'; reason: Reason
 }
@@ -165,12 +167,13 @@ function nearest(p: Position, assets: Located[]) {
 
 export type ScanResults = {
   corridor: Shape; missing: Shape | null; unsuitable: Shape | null; candidates: Candidate[]
-  missingShare: number; floodMissingShare: number; floodDates: string[]
+  missingShare: number; floodMissingShare: number; floodDates: string[]; openMissingShare: number | null
 }
 
 export async function scanCorridor(
   corridor: Shape, zones: Zone[], tiles: FloodTile[], elevated: Shape | null, railCoverage: BBox | null,
   substations: Feature<Geometry>[], powerCoverage: number[] | null, minAreaM2: number, signal: AbortSignal, railwayLand: RailwayLand[] = [],
+  open?: OpenScan | null,
 ): Promise<ScanResults> {
   let lastYield = performance.now()
   const checkpoint = async () => {
@@ -216,10 +219,13 @@ export async function scanCorridor(
     .flatMap(group => group.shapes)].map(shape => ({ shape, bounds: bbox(shape) }))
   const candidates: Candidate[] = []
   const bandOrder = bands.sort((a, b) => b.band.lower - a.band.lower)
-  function add(piece: ReturnType<typeof minimumPieces>[number], zone: number | null, planning: string | null, rail?: RailwayLand) {
+  const elevatedBounds = elevated && bbox(elevated)
+  const patches = open?.features.map(shape => ({ shape, bounds: bbox(shape) })) ?? []
+  if (open !== undefined) minAreaM2 = Math.max(minAreaM2, CORRIDOR.minAreaM2)
+  function add(piece: ReturnType<typeof minimumPieces>[number], zone: number | null, planning: string | null, rail?: Candidate['railwayLand'], source?: OpenSource) {
     const bounds = bbox(piece.polygon)
     const p = pointOnFeature(piece.polygon).geometry.coordinates
-    const hit = elevated && overlaps(bbox(elevated), bounds) && clip(elevated, piece.polygon)
+    const hit = elevated && elevatedBounds && overlaps(elevatedBounds, bounds) && clip(elevated, piece.polygon)
     const elevatedTrack = hit ? true : railCoverage && bounds[0] >= railCoverage[0] && bounds[1] >= railCoverage[1]
       && bounds[2] <= railCoverage[2] && bounds[3] <= railCoverage[3] ? false : null
     const floodClass = bandOrder.find(({ bounds: bandBounds, shape, band }) => (rail || band.lower < SCREENING.severeDepthM)
@@ -230,7 +236,8 @@ export async function scanCorridor(
     const residentialM = nearest(p, residential)
     const rating = classifyCandidate(floodClass, elevatedTrack, powerM, residentialM)
     candidates.push({ ...piece, id: candidates.length + 1, zone, planning, source: rail ? 'railway' : 'zoning',
-      ...(rail && { railwayLand: { id: rail.id, ...rail.properties } }), flood: floodClass, floodKnown, elevated: elevatedTrack,
+      ...(rail && { railwayLand: rail }), ...(source && open && { openLand: openLandFor(piece.polygon, source, open.photos, p) }),
+      flood: floodClass, floodKnown, elevated: elevatedTrack,
       powerM, residentialM, ...(zone !== null && zoningClass(zone) === 'residential'
         ? { rating: 'review', reason: 'residentialZoning' } as const : zone === null || floodKnown < .98 && !floodClass
           ? { rating: 'review', reason: 'proximityUnknown' } as const : rating) })
@@ -242,19 +249,27 @@ export async function scanCorridor(
     const bounds = bbox(part)
     const safe = cut(part, excluded.filter(other => overlaps(bounds, other.bounds)).map(other => other.shape))
     if (safe) excluded.push({ shape: safe, bounds })
-    for (const piece of minimumPieces(safe, minAreaM2)) {
-      add(piece, zone, planning)
-      await checkpoint()
+    for (const part of open === undefined ? [{ shape: safe, source: undefined }] : safe
+      ? patches.filter(p => !p.shape.properties.rail && overlaps(bounds, p.bounds)).map(p => ({ shape: clip(safe, p.shape), source: p.shape.properties })) : []) {
+      for (const piece of minimumPieces(part.shape, minAreaM2)) {
+        if (!part.source || fitsOpenWidth(piece.polygon)) add(piece, zone, planning, undefined, part.source)
+        await checkpoint()
+      }
     }
   }
   const known = combine(knownZoning)
   const missing = known ? cut(corridor, [known]) : corridor
-  const unsuitable = known && cut(known, candidates.map(candidate => candidate.polygon))
+  const unsuitable = known && (open === undefined
+    ? cut(known, candidates.map(candidate => candidate.polygon))
+    : combine(severe))
   const railBounds = bbox(corridor)
-  const railPieces = railwayLand.filter(rail => overlaps(railBounds, bbox(rail))).flatMap(rail =>
-    minimumPieces(clip(corridor, rail), minAreaM2).map(piece => ({ piece, rail }))).sort((a, b) => b.piece.areaM2 - a.piece.areaM2)
+  const railSources = open === undefined ? railwayLand.map(shape => ({ shape, bounds: bbox(shape), rail: { id: shape.id, ...shape.properties }, source: undefined }))
+    : patches.flatMap(({ shape, bounds }) => shape.properties.rail ? [{ shape, bounds, rail: shape.properties.rail, source: shape.properties }] : [])
+  const railPieces = railSources.filter(({ bounds }) => overlaps(railBounds, bounds)).flatMap(({ shape, rail, source }) =>
+    minimumPieces(clip(corridor, shape), minAreaM2).map(piece => ({ piece, rail, source }))).sort((a, b) => b.piece.areaM2 - a.piece.areaM2)
   const added: { shape: Shape; bounds: BBox }[] = []
-  for (const { piece, rail } of railPieces) {
+  for (const { piece, rail, source } of railPieces) {
+    if (source && !fitsOpenWidth(piece.polygon)) continue
     const bounds = bbox(piece.polygon)
     if (added.some(other => overlaps(bounds, other.bounds)
       && area(clip(piece.polygon, other.shape) ?? featureCollection([])) >= .95 * piece.areaM2)) continue
@@ -266,13 +281,15 @@ export async function scanCorridor(
       const m2 = overlap ? area(overlap) : 0
       if (m2 > bestArea) { best = zone; bestArea = m2 }
     }
-    add(piece, best?.code ?? null, best?.planning ?? null, rail)
+    add(piece, best?.code ?? null, best?.planning ?? null, rail, source)
     added.push({ shape: piece.polygon, bounds })
     await checkpoint()
   }
   const total = area(corridor)
+  const openCoverage = open && clip(corridor, open.coverage)
   return { corridor, missing, unsuitable, candidates, missingShare: missing ? Math.min(1, area(missing) / total) : 0,
-    floodMissingShare: flood ? Math.max(0, 1 - area(flood) / total) : 1, floodDates: [...dates].sort() }
+    floodMissingShare: flood ? Math.max(0, 1 - area(flood) / total) : 1, floodDates: [...dates].sort(),
+    openMissingShare: open === undefined ? null : openCoverage ? Math.max(0, 1 - area(openCoverage) / total) : 1 }
 }
 
 export function scanMap(result: ScanResults): FeatureCollection<Polygon | MultiPolygon, { rating: Rating | 'corridor'; id?: number }> {

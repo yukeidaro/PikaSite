@@ -30,7 +30,7 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
       const scanDownload = page.waitForEvent('download')
       await results.getByRole('button', { name: 'JSON', exact: true }).click()
       const scan = JSON.parse(await readFile(await (await scanDownload).path(), 'utf8'))
-      const expected = { city, track: line, regional: stretch === 'regional', width_m_each_side: 1000 }
+      const expected = { city, track: line, regional: stretch === 'regional', width_m_each_side: 1000, candidate_mode: 'open' }
       expect(scan.metadata).toMatchObject(expected)
       console.log(`${prefix}: scan ${Date.now() - start} ms · unclassified ${scan.metadata.missing_fraction} · flood unclassified ${scan.metadata.flood_missing_fraction}`)
       const count = await results.getByTestId('corridor-candidate').count()
@@ -49,9 +49,9 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
       }
       const value = JSON.parse(await readFile(join(out, `${prefix}.json`), 'utf8'))
       expect(value.metadata).toMatchObject(expected)
-      if (value.metadata.assessment_errors.length) console.warn(`${prefix}: ${JSON.stringify(value.metadata.assessment_errors)}`)
+      expect(value.metadata.assessment_errors).toEqual([])
       if (count) {
-        expect(value.candidates[0]).toMatchObject({ proposal_rank: 1, owner_checked: false })
+        expect(value.candidates[0]).toMatchObject({ proposal_rank: 1, owner_checked: false, open_land_type: expect.any(String) })
         expect(value.candidates.filter((candidate: { proposal_rank: number | null }) => candidate.proposal_rank !== null)).toHaveLength(Math.min(count, 15))
         const document = await readFile(join(out, `${prefix}.html`), 'utf8')
         expect(document).toContain('未確認事項')
@@ -60,10 +60,12 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
       if (city === 'hamamatsu' && line === 'shinkansen' && stretch === 'station' && count) {
         const screenshot = process.env.CORRIDOR_SCREENSHOTS
         if (screenshot) {
-          await page.screenshot({ path: join(screenshot, 'J-ranked.png') })
+          const name = process.env.CORRIDOR_ARTIFACT_PREFIX ?? 'J'
+          await results.getByText('順位の根拠', { exact: true }).first().click()
+          await page.screenshot({ path: join(screenshot, `${name}-ranked.png`) })
           const print = await page.context().newPage()
           await print.setContent(await readFile(join(out, `${prefix}.html`), 'utf8'))
-          await print.locator('article').nth(1).screenshot({ path: join(screenshot, 'J-sheet.png') })
+          await print.locator('article').nth(1).screenshot({ path: join(screenshot, `${name}-sheet.png`) })
           await print.emulateMedia({ media: 'print' })
           expect(await print.locator('article').first().evaluate(el => getComputedStyle(el).breakAfter)).toBe('page')
           const pdf = await print.pdf({ preferCSSPageSize: true, printBackground: true })

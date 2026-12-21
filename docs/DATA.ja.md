@@ -28,6 +28,10 @@ npm run fetch:zoning
 
 ## 沿線スキャン
 
+空地抽出は[国土地理院ベクトルタイル提供実験](https://github.com/gsi-cyberjapan/gsimaps-vector-experiment)の z16 `building`・`waterarea` を加工して使用します。試験提供タイルは基本測量成果には位置付けられていません。[国土地理院コンテンツ利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)（PDL 1.0）に従い、加工元を明記しています。`corridor/open/index.json` に取得日時、建物タイルのURL、OSMスナップショット、各地域5タイルの比較結果を収録しました。帯内の地理院建物片ごとに、面積の半分以上をOSM建物が覆う場合を一致とし、面積ベースの被覆率も別に計算します。全建物に対する網羅率ではありません。
+
+帯周辺の地理院建物外形・候補の輪郭・航空写真のサンプルは JavaScript には含めず、静的データとして分離しています。[地理院タイル `seamlessphoto`](https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto) は z18 を使用し、取得日を撮影日とはみなしません。更新手順は [英語版](DATA.md#railway-corridor-scan) を参照してください。
+
 浜松・静岡・名古屋の東海道新幹線・東海道本線に加え、名古屋の中央本線を収録しています。[OpenStreetMap](https://www.openstreetmap.org/copyright)（ODbL 1.0）から**2026年12月21日**に取得し、線形・ウェイID・路線区分・橋／階層タグによる高架フラグを抽出しました。クエリ、取得元、取得日時、対象範囲は `public/data/corridor/index.json` にあります。用途地域には既存の[国土数値情報 A55（2024年度）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html)、変電所には既存の地域別OSMデータを使用します。
 
 全収録区間の片側1 kmにかかる市区町村のA55を読み込みます。空白を用途指定なしと断定しません。同じ範囲を対象に、[ハザードマップポータル](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)の z16 洪水（想定最大規模）、高潮、津波、土砂3種と、[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)の標高・航空写真（`seamlessphoto`）を取得します。2026年12月21〜22日の取得日時と実際のHTTP 200／404は `tile-manifest.json` と `corridor/photos.json` に記録しています。配信範囲外と通信未確認は区別します。航空写真の取得日は撮影日ではありません。

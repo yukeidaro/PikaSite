@@ -153,7 +153,11 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
           // Vite preloads dependencies. Avoid repeating transitive side-effect imports in each lazy entry.
           hoistTransitiveImports: false,
           onlyExplicitManualChunks: true,
+          // Amortize import and compression overhead across small compatible chunks.
+          experimentalMinChunkSize: 8000,
           manualChunks(id) {
+            // Keep the separately budgeted check form out of the parcel-map dependency cycle.
+            if (id.endsWith('/components/PublicCheck.tsx')) return 'PublicCheck'
             if (/[/]node_modules[/]three[/]/.test(id)) return 'three3d'
             if (/[/]components[/](FacilityView\.tsx|facility3d[/])/.test(id)) return 'FacilityView'
             if (/[/]components[/](campusModel|officeLens|SiteLens|siteLens|PlantEditor|Orbit|plant)\.(ts|tsx|css)$/.test(id)) return 'site-model'

@@ -60,7 +60,7 @@ export async function evaluateProposal(candidate: Candidate, scan: ProposalEvide
     partial(liquefactionData(city), 'PL'),
   ])
   signal.throwIfAborted()
-  const registry = measure('registry overlay', () => matchRegistry(original, lots)) ?? matchRegistry(original, null)
+  const registry = measure('registry overlay', () => matchRegistry(original, lots, !candidate.openLand)) ?? matchRegistry(original, null)
   const site = registry.snap ?? original
   const bounds = bbox(site)
   const local = mapped?.filter(f => boundsOverlap(pad(bounds, 225), f.bbox!)) ?? null
@@ -114,7 +114,8 @@ export async function evaluateProposal(candidate: Candidate, scan: ProposalEvide
   }))
   const terrainKnown = evaluated.terrain.requested > 0 && evaluated.terrain.count >= evaluated.terrain.requested / 2
   const rank = proposalRank(candidate, { ...land, hazards, voltageMatches, routeKm: route?.roadKm ?? null, homesM: homeM,
-    roadM: road?.distanceM ?? null, roadWidthM: road?.widthM ?? null, registryMatched: registry.snap !== null, terrainKnown })
+    roadM: road?.distanceM ?? null, roadWidthM: road?.widthM ?? null,
+    registryMatched: candidate.openLand ? registry.areaM2 !== null : registry.snap !== null, terrainKnown })
   const cautions = result.knockouts.map(({ code }) => code).filter(code => code !== undefined)
   const caution = rank.adverse || Number(cautions.includes('flood') || cautions.includes('landslide') || cautions.includes('residential')
     || hazards.some(h => !!h && h.affected >= SCREENING.materialHazardFraction))

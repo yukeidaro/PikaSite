@@ -1,0 +1,41 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+
+test('starts with open land, ranks aerial evidence, and retains explicit block mode', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(() => {
+    localStorage.setItem('sitecheck:external-services:v1', 'false')
+    localStorage.setItem('sitecheck:language:v1', 'ja')
+  })
+  await page.goto('/?workspace=map')
+  await page.getByRole('button', { name: '沿線スキャン', exact: true }).click()
+  const panel = page.getByRole('complementary', { name: '沿線スキャン' })
+  const method = panel.getByLabel('候補の抽出方法')
+  const scan = panel.getByRole('button', { name: 'スキャンする' })
+  const results = panel.getByTestId('corridor-results')
+  await expect(method).toHaveValue('open')
+  await scan.click()
+  await expect(results.getByTestId('corridor-candidate').first()).toBeVisible()
+  await results.getByText(/出典・データ時点/).click()
+  await expect(results.getByRole('link', { name: /国土地理院ベクトルタイル提供実験（加工）/ })).toBeVisible()
+  await results.getByLabel('評価件数').fill('1')
+  await results.getByRole('button', { name: '上位候補を評価' }).click()
+  await expect(results.getByTestId('corridor-progress')).toHaveText('提案順位 · 1', { timeout: 60_000 })
+  const details = results.locator('.corridor-candidate-details').first()
+  await details.getByText('順位の根拠', { exact: true }).click()
+  await expect(details.getByText(/周辺航空写真・国土地理院.*(要確認|未確認)/)).toBeVisible()
+  await expect.poll(() => details.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(256)
+  const [download] = await Promise.all([page.waitForEvent('download'), results.getByRole('button', { name: 'JSON', exact: true }).click()])
+  const open = JSON.parse(await readFile(await download.path(), 'utf8'))
+  expect(open.metadata).toMatchObject({ candidate_mode: 'open', assessment_errors: [] })
+  expect(open.candidates[0]).toMatchObject({ proposal_rank: 1, aerial: { samples: expect.any(Number) }, registry: { snap: null } })
+  expect(open.candidates.every((candidate: { area_m2: number; open_land_type: string }) =>
+    candidate.area_m2 >= 1_000 && candidate.open_land_type)).toBe(true)
+
+  await method.selectOption('blocks')
+  await scan.click()
+  const [blockDownload] = await Promise.all([page.waitForEvent('download'), results.getByRole('button', { name: 'JSON', exact: true }).click()])
+  const blocks = JSON.parse(await readFile(await blockDownload.path(), 'utf8'))
+  expect(blocks.metadata.candidate_mode).toBe('blocks')
+  expect(blocks.candidates[0].open_land_type).toBeNull()
+})

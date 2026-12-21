@@ -7,6 +7,7 @@ import gzip
 import sys
 from collections import defaultdict
 from math import floor
+from pathlib import Path
 
 import osmium
 import shapely
@@ -18,19 +19,30 @@ PBF_URL = "https://download.geofabrik.de/asia/japan/chubu-latest.osm.pbf"
 FACILITY = {"yard", "depot", "works", "siding"}
 LINE_KEYS = ("highway", "access", "railway", "service", "width", "bridge", "tunnel", "layer", "waterway")
 HOME = {"residential", "apartments", "house", "detached", "semidetached_house", "terrace", "bungalow", "dormitory"}
+TRACK = {"rail", "light_rail", "subway", "tram", "narrow_gauge", "monorail", "funicular"}
+OPEN = {"brownfield", "greenfield", "construction", "grass", "farmland", "meadow"}
+WATER = {"riverbank", "river", "canal", "stream", "dock"}
 
 
-def area_props(tags):
+def area_props(tags, open_land=False):
     rail = tags.get("railway")
     service = tags.get("service")
     props = {}
     if tags.get("landuse") == "railway" or rail in FACILITY or service in FACILITY and tags.get("area") == "yes":
         props.update(railwayArea=rail if rail in FACILITY else service if service in FACILITY else "railway",
                      operatorTagged="operator" in tags, nameTagged="name" in tags)
-    if tags.get("amenity") == "parking" or tags.get("landuse") == "parking":
+    if (tags.get("amenity") == "parking" or tags.get("landuse") == "parking") and (
+            not open_land or tags.get("parking") not in {"underground", "multi-storey", "rooftop", "garage", "garages", "carports"}):
         props["amenity"] = "parking"
     if tags.get("building") not in (None, "no"):
         props["building"] = tags["building"] if tags["building"] in HOME else "yes"
+    if open_land:
+        if tags.get("landuse") in OPEN:
+            props["landuse"] = tags["landuse"]
+        if tags.get("area:highway") or tags.get("area") == "yes" and tags.get("highway"):
+            props["roadArea"] = True
+        if tags.get("natural") == "water" or tags.get("waterway") in WATER or tags.get("landuse") in {"reservoir", "basin"}:
+            props["waterArea"] = True
     return props
 
 
@@ -55,7 +67,7 @@ def shard(id, data):
     (ROOT / f"{id}-current.json").write_text(json.dumps({**data, "features": railway, "files": files}, separators=(",", ":")) + "\n")
 
 
-def main(path, retrieved):
+def main(path, retrieved, output=None):
     regions = json.loads((ROOT / "index.json").read_text())["regions"]
     bands = [band_for(r) for r in regions]
     for band in bands:
@@ -63,8 +75,11 @@ def main(path, retrieved):
     bounds = [band.bounds for band in bands]
     features = [[] for _ in bands]
     factory = osmium.geom.WKBFactory()
-    tagged = osmium.filter.KeyFilter("highway", "railway", "waterway", "landuse", "amenity", "building")
-    areas = osmium.filter.KeyFilter("railway", "landuse", "amenity", "building")
+    area_keys = ("railway", "landuse", "amenity", "building")
+    if output:
+        area_keys += ("highway", "area:highway", "natural", "waterway")
+    tagged = osmium.filter.KeyFilter(*set((*area_keys, "highway", "waterway")))
+    areas = osmium.filter.KeyFilter(*area_keys)
     reader = osmium.io.Reader(path)
     timestamp = reader.header().get("osmosis_replication_timestamp")
     reader.close()
@@ -73,7 +88,8 @@ def main(path, retrieved):
     for obj in osmium.FileProcessor(path).with_locations().with_areas(areas).with_filter(tagged):
         t = obj.tags
         if obj.is_way():
-            if not (t.get("highway") or t.get("waterway") or t.get("railway") == "rail"):
+            highway = t.get("highway") and (not output or t.get("area") != "yes")
+            if not (highway or t.get("waterway") or t.get("railway") in (TRACK if output else {"rail"})):
                 continue
             props = {k: t[k] for k in LINE_KEYS if k in t}
             object_id = f"way/{obj.id}"
@@ -88,7 +104,7 @@ def main(path, retrieved):
                 continue
             geometry = shapely.geometry.LineString(nodes)
         elif obj.is_area():
-            props = area_props(t)
+            props = area_props(t, open_land=bool(output))
             if not props:
                 continue
             object_id = f"{'way' if obj.from_way() else 'relation'}/{obj.orig_id()}"
@@ -114,7 +130,12 @@ def main(path, retrieved):
         header = {"type": "FeatureCollection", "source": SOURCE, "resource": PBF_URL, "license": "ODbL 1.0",
                   "retrievedAt": retrieved, "osmBase": timestamp, "bandM": 1000}
         print(f"{id}: {len(rows)} mapped features; {sum('railwayArea' in f['properties'] for f in rows)} railway areas", flush=True)
-        shard(id, {**header, "features": rows})
+        if output:
+            file = Path(output) / f"{id}-osm.json.gz"
+            with gzip.open(file, "wt") as stream:
+                json.dump({**header, "features": rows}, stream, separators=(",", ":"))
+        else:
+            shard(id, {**header, "features": rows})
 
 
 if __name__ == "__main__":

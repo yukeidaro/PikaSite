@@ -7,6 +7,7 @@ import { regionalZoneCode, type PlanningFile } from './planningData'
 import { CORRIDOR, corridorBuffer, corridorTileRange, FLOOD_Z, scanCorridor, type FloodTile, type Rail, type RailwayLand, type Zone } from './corridor'
 import { boundsOverlap as overlaps } from './lots'
 import { corridorCities, type CorridorCity, type ScanChoice } from './corridorOptions'
+import { openTypes, type OpenPatch, type OpenScan, type OpenSource, type PhotoTile } from './corridorOpen'
 
 type RailRegion = { id: CorridorCity; center: [number, number]; bbox: BBox; planning: string }
 type RailIndex = { regions: RailRegion[]; source: string; retrievedAt: string; osmBase: string }
@@ -15,6 +16,13 @@ const json = async (file: string, optional = false): Promise<unknown> => {
   const response = await fetch(dataUrl(`corridor/${file}`), { signal: AbortSignal.timeout(20000) })
   if (optional && response.status === 404) return null
   if (!response.ok) throw new Error(`Corridor data HTTP ${response.status}: ${file}`)
+  if (file.endsWith('.gz')) {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    // Hosts with Content-Encoding may have already decompressed the response.
+    return bytes[0] === 0x1f && bytes[1] === 0x8b
+      ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+      : JSON.parse(new TextDecoder().decode(bytes))
+  }
   return response.json()
 }
 const validRegion = (value: unknown): value is RailRegion => isRecord(value)
@@ -62,14 +70,8 @@ export async function currentUseAssets(current: Current | null | undefined, boun
   if (!current) return null
   const files = current.files.filter(file => overlaps(bounds, file.bbox))
   const parts = await waitFor(Promise.all(files.map(({ file }) => {
-    if (!cells.has(file)) cells.set(file, fetch(dataUrl(`corridor/${file}`), { signal: AbortSignal.timeout(25000) })
-      .then(async response => {
-        if (!response.ok || !response.body) throw new Error(`OSM cell HTTP ${response.status}`)
-        // Some static hosts serve .gz with Content-Encoding, which the browser decodes before we read it.
-        const bytes = new Uint8Array(await response.arrayBuffer())
-        const value: unknown = bytes[0] === 0x1f && bytes[1] === 0x8b
-          ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
-          : JSON.parse(new TextDecoder().decode(bytes))
+    if (!cells.has(file)) cells.set(file, json(file)
+      .then(value => {
         const features = validateGeoJSON(value, 'power').features
         for (const feature of features) feature.bbox = bbox(feature)
         return features
@@ -77,6 +79,58 @@ export async function currentUseAssets(current: Current | null | undefined, boun
     return cells.get(file)!
   })), signal)
   return parts.flat().filter(f => overlaps(bounds, f.bbox!))
+}
+
+type OpenReference = { source: string; retrievedAt: string }
+type OpenDataset = OpenScan & { buildings: OpenReference; osm: OpenReference; aerial: OpenReference }
+let openIndex: Promise<unknown> | undefined
+const openSets = new Map<CorridorCity, Promise<OpenDataset>>()
+const photoTile = (value: unknown): value is PhotoTile => isRecord(value)
+  && typeof value.path === 'string' && /^(tiles|corridor\/open)\/seamlessphoto\/18\/\d+\/\d+\.jpg$/.test(value.path)
+  && typeof value.url === 'string' && value.url.startsWith('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/')
+  && typeof value.retrievedAt === 'string'
+
+function loadOpen(city: CorridorCity) {
+  if (!openSets.has(city)) openSets.set(city, (async () => {
+    const manifest = await (openIndex ??= json('open/index.json').catch(error => { openIndex = undefined; throw error }))
+    if (!isRecord(manifest) || !isRecord(manifest.regions) || !isRecord(manifest.photo)) throw new Error('Invalid open-land index')
+    const region = manifest.regions[city]
+    if (!isRecord(region) || !isRecord(region.buildings) || !isRecord(region.osm) || region.file !== `${city}.geojson.gz`
+      || !Array.isArray(region.buildings.tiles) || !Array.isArray(region.photoDates)) throw new Error(`Invalid open-land index: ${city}`)
+    const reference = (source: unknown, dates: unknown[]): OpenReference => {
+      if (typeof source !== 'string' || !source.startsWith('https://') || !dates.length
+        || !dates.every((date): date is string => typeof date === 'string' && Number.isFinite(Date.parse(date)))) throw new Error('Invalid open-land provenance')
+      return { source, retrievedAt: dates.reduce((latest, date) => date > latest ? date : latest) }
+    }
+    const value = await json(`open/${region.file}`)
+    if (!isRecord(value) || !isRecord(value.coverage) || !isRecord(value.photos)) throw new Error('Invalid open-land coverage')
+    const { features } = validateGeoJSON(value, 'zoning')
+    const coverage = validateGeoJSON({ type: 'FeatureCollection', features: [
+      { type: 'Feature', geometry: value.coverage, properties: {} },
+    ] }, 'zoning').features[0]
+    if (coverage.geometry.type !== 'Polygon' && coverage.geometry.type !== 'MultiPolygon') throw new Error('Invalid open-land coverage')
+    const shapes = features.map((shape): OpenPatch => {
+      const { type, grid, rail } = shape.properties
+      const known = openTypes.find(tag => tag === type)
+      if (shape.geometry.type !== 'Polygon' || !known || !Array.isArray(grid) || grid.length !== 4
+        || !grid.slice(0, 3).every(Number.isInteger) || grid[2] < 1 || typeof grid[3] !== 'string'
+        || rail !== null && (!isRecord(rail) || typeof rail.id !== 'string'
+          || typeof rail.railwayArea !== 'string' || typeof rail.operatorTagged !== 'boolean' || typeof rail.nameTagged !== 'boolean')) {
+        throw new Error(`Invalid open-land feature: ${city}`)
+      }
+      return { ...shape, geometry: shape.geometry, properties: {
+        type: known, grid: [grid[0], grid[1], grid[2], grid[3]], rail: rail as OpenSource['rail'],
+      } }
+    })
+    const photos = Object.fromEntries(Object.entries(value.photos).map(([key, tile]) => {
+      if (!photoTile(tile)) throw new Error(`Invalid open-land thumbnail: ${city}/${key}`)
+      return [key, tile] as const
+    }))
+    return { features: shapes, photos, coverage: { ...coverage, geometry: coverage.geometry },
+      buildings: reference(region.buildings.source, region.buildings.tiles.map(tile => isRecord(tile) ? tile.retrievedAt : null)),
+      osm: reference(region.osm.source, [region.osm.retrievedAt]), aerial: reference(manifest.photo.source, region.photoDates) }
+  })().catch(error => { openSets.delete(city); throw error }))
+  return openSets.get(city)!
 }
 
 const liquids = new Map<CorridorCity, Promise<{ features: Assets['features']; source: string; retrievedAt: string } | null>>()
@@ -144,7 +198,7 @@ export function drawnLine(points: Position[]) {
   return km > 0 && km <= CORRIDOR.maxDrawKm ? line : null
 }
 
-export async function runCorridor(choice: ScanChoice, preview: RailPreview, widthM: number, minAreaM2: number, signal: AbortSignal) {
+export async function runCorridor(choice: ScanChoice, preview: RailPreview, widthM: number, minAreaM2: number, signal: AbortSignal, blocks = false) {
   const metadata = await waitFor(railIndex(), signal)
   const drawn = choice.track === 'draw' ? drawnLine(choice.points) : null
   const lines: Feature<LineString>[] = drawn ? [drawn] : preview.lines
@@ -153,9 +207,10 @@ export async function runCorridor(choice: ScanChoice, preview: RailPreview, widt
   const region = drawn ? metadata.regions.find(region => overlaps(region.bbox, bounds)) : preview.region
   const zones: Zone[] = [], tiles: FloodTile[] = []
   let badTiles = 0
-  const [planning, power, nearby, current] = region ? await waitFor(Promise.all([
+  const [planning, power, nearby, current, open] = region ? await waitFor(Promise.all([
     zoningCodes(region).then(codes => Promise.all(codes.map(async code => [code, await loadPlanning(code)] as const))),
     bundledSubstations(region.id), loadTracks(region.id), loadCurrent(region.id),
+    blocks ? null : loadOpen(region.id),
     tileManifest().then(async manifest => {
       const [left, top, right, bottom] = corridorTileRange(bounds)
       const queue: { x: number; y: number }[] = []
@@ -191,9 +246,10 @@ export async function runCorridor(choice: ScanChoice, preview: RailPreview, widt
   const raised = nearby?.filter(rail => rail.properties.elevated && overlaps(bbox(rail), boundsNear)) ?? []
   const elevated = raised.length ? corridorBuffer(raised, CORRIDOR.elevationM) : null
   const result = await scanCorridor(corridor, zones, tiles, elevated, drawn ? null : region?.bbox ?? null,
-    power?.substations ?? [], power?.region.bbox ?? null, minAreaM2, signal, railwayLand)
+    power?.substations ?? [], power?.region.bbox ?? null, minAreaM2, signal, railwayLand, blocks ? undefined : open ?? null)
+  const openSources = open ? { buildings: open.buildings, osm: open.osm, aerial: open.aerial } : null
   return { ...result, badTiles, railSource: metadata.source, railDate: metadata.retrievedAt, osmBase: metadata.osmBase,
-    powerDate: power?.region.retrievedAt, current, lines, bandTracks: nearby, planning: { type: 'FeatureCollection', features: zoningFeatures } satisfies PlanningFile }
+    powerDate: power?.region.retrievedAt, current, openSources, lines, bandTracks: nearby, planning: { type: 'FeatureCollection', features: zoningFeatures } satisfies PlanningFile }
 }
 export type CorridorResult = Awaited<ReturnType<typeof runCorridor>>
 
