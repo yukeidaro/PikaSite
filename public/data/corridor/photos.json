@@ -1,0 +1,1098 @@
+{
+  "catalog": "https://maps.gsi.go.jp/development/ichiran.html",
+  "tiles": {
+    "seamlessphoto/14/14461/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14461/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:01.747Z",
+      "path": "tiles/seamlessphoto/14/14461/6505.jpg",
+      "bytes": 21219
+    },
+    "seamlessphoto/14/14462/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14462/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:01.756Z",
+      "path": "tiles/seamlessphoto/14/14462/6505.jpg",
+      "bytes": 20437
+    },
+    "seamlessphoto/14/14462/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14462/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:01.757Z",
+      "path": "tiles/seamlessphoto/14/14462/6506.jpg",
+      "bytes": 19128
+    },
+    "seamlessphoto/14/14461/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14461/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:01.759Z",
+      "path": "tiles/seamlessphoto/14/14461/6506.jpg",
+      "bytes": 20931
+    },
+    "seamlessphoto/14/14454/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14454/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.115Z",
+      "path": "tiles/seamlessphoto/14/14454/6506.jpg",
+      "bytes": 14030
+    },
+    "seamlessphoto/14/14454/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14454/6507.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.121Z",
+      "path": "tiles/seamlessphoto/14/14454/6507.jpg",
+      "bytes": 11927
+    },
+    "seamlessphoto/14/14455/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14455/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.123Z",
+      "path": "tiles/seamlessphoto/14/14455/6506.jpg",
+      "bytes": 16120
+    },
+    "seamlessphoto/14/14455/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14455/6507.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.124Z",
+      "path": "tiles/seamlessphoto/14/14455/6507.jpg",
+      "bytes": 14372
+    },
+    "seamlessphoto/14/14456/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14456/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.509Z",
+      "path": "tiles/seamlessphoto/14/14456/6506.jpg",
+      "bytes": 17677
+    },
+    "seamlessphoto/14/14456/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14456/6507.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.517Z",
+      "path": "tiles/seamlessphoto/14/14456/6507.jpg",
+      "bytes": 15524
+    },
+    "seamlessphoto/14/14457/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14457/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.520Z",
+      "path": "tiles/seamlessphoto/14/14457/6506.jpg",
+      "bytes": 19486
+    },
+    "seamlessphoto/14/14457/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14457/6507.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.524Z",
+      "path": "tiles/seamlessphoto/14/14457/6507.jpg",
+      "bytes": 17768
+    },
+    "seamlessphoto/14/14459/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14459/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.884Z",
+      "path": "tiles/seamlessphoto/14/14459/6506.jpg",
+      "bytes": 22374
+    },
+    "seamlessphoto/14/14458/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14458/6507.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.910Z",
+      "path": "tiles/seamlessphoto/14/14458/6507.jpg",
+      "bytes": 20199
+    },
+    "seamlessphoto/14/14458/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14458/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.927Z",
+      "path": "tiles/seamlessphoto/14/14458/6506.jpg",
+      "bytes": 21273
+    },
+    "seamlessphoto/14/14459/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14459/6507.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:02.936Z",
+      "path": "tiles/seamlessphoto/14/14459/6507.jpg",
+      "bytes": 21362
+    },
+    "seamlessphoto/14/14465/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14465/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:03.250Z",
+      "path": "tiles/seamlessphoto/14/14465/6505.jpg",
+      "bytes": 20364
+    },
+    "seamlessphoto/14/14465/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14465/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:03.277Z",
+      "path": "tiles/seamlessphoto/14/14465/6506.jpg",
+      "bytes": 18825
+    },
+    "seamlessphoto/14/14466/6504": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14466/6504.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:03.327Z",
+      "path": "tiles/seamlessphoto/14/14466/6504.jpg",
+      "bytes": 20827
+    },
+    "seamlessphoto/14/14466/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14466/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:03.344Z",
+      "path": "tiles/seamlessphoto/14/14466/6505.jpg",
+      "bytes": 19171
+    },
+    "seamlessphoto/14/14467/6504": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14467/6504.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:03.639Z",
+      "path": "tiles/seamlessphoto/14/14467/6504.jpg",
+      "bytes": 18621
+    },
+    "seamlessphoto/14/14466/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14466/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:03.673Z",
+      "path": "tiles/seamlessphoto/14/14466/6506.jpg",
+      "bytes": 15810
+    },
+    "seamlessphoto/14/14468/6504": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14468/6504.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:03.709Z",
+      "path": "tiles/seamlessphoto/14/14468/6504.jpg",
+      "bytes": 17785
+    },
+    "seamlessphoto/14/14467/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14467/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:03.745Z",
+      "path": "tiles/seamlessphoto/14/14467/6505.jpg",
+      "bytes": 17444
+    },
+    "seamlessphoto/14/14462/6504": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14462/6504.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.034Z",
+      "path": "tiles/seamlessphoto/14/14462/6504.jpg",
+      "bytes": 20665
+    },
+    "seamlessphoto/14/14468/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14468/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.053Z",
+      "path": "tiles/seamlessphoto/14/14468/6505.jpg",
+      "bytes": 16739
+    },
+    "seamlessphoto/14/14463/6504": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14463/6504.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.072Z",
+      "path": "tiles/seamlessphoto/14/14463/6504.jpg",
+      "bytes": 17927
+    },
+    "seamlessphoto/14/14463/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14463/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.145Z",
+      "path": "tiles/seamlessphoto/14/14463/6505.jpg",
+      "bytes": 16799
+    },
+    "seamlessphoto/14/14460/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14460/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.416Z",
+      "path": "tiles/seamlessphoto/14/14460/6505.jpg",
+      "bytes": 22001
+    },
+    "seamlessphoto/14/14459/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14459/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.431Z",
+      "path": "tiles/seamlessphoto/14/14459/6505.jpg",
+      "bytes": 23654
+    },
+    "seamlessphoto/14/14460/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14460/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.439Z",
+      "path": "tiles/seamlessphoto/14/14460/6506.jpg",
+      "bytes": 21580
+    },
+    "seamlessphoto/14/14453/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14453/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.509Z",
+      "path": "tiles/seamlessphoto/14/14453/6506.jpg",
+      "bytes": 9416
+    },
+    "seamlessphoto/14/14453/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14453/6507.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.780Z",
+      "path": "tiles/seamlessphoto/14/14453/6507.jpg",
+      "bytes": 10034
+    },
+    "seamlessphoto/14/14463/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14463/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.798Z",
+      "path": "tiles/seamlessphoto/14/14463/6506.jpg",
+      "bytes": 17554
+    },
+    "seamlessphoto/14/14464/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14464/6505.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.803Z",
+      "path": "tiles/seamlessphoto/14/14464/6505.jpg",
+      "bytes": 18852
+    },
+    "seamlessphoto/14/14464/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14464/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:04.873Z",
+      "path": "tiles/seamlessphoto/14/14464/6506.jpg",
+      "bytes": 17173
+    },
+    "seamlessphoto/14/14452/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14452/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.147Z",
+      "path": "tiles/seamlessphoto/14/14452/6506.jpg",
+      "bytes": 18450
+    },
+    "seamlessphoto/14/14460/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14460/6507.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.158Z",
+      "path": "tiles/seamlessphoto/14/14460/6507.jpg",
+      "bytes": 19094
+    },
+    "seamlessphoto/14/14467/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14467/6506.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.163Z",
+      "path": "tiles/seamlessphoto/14/14467/6506.jpg",
+      "bytes": 16975
+    },
+    "seamlessphoto/14/14489/6490": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14489/6490.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.267Z",
+      "path": "tiles/seamlessphoto/14/14489/6490.jpg",
+      "bytes": 24086
+    },
+    "seamlessphoto/14/14490/6490": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14490/6490.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.520Z",
+      "path": "tiles/seamlessphoto/14/14490/6490.jpg",
+      "bytes": 24419
+    },
+    "seamlessphoto/14/14490/6491": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14490/6491.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.525Z",
+      "path": "tiles/seamlessphoto/14/14490/6491.jpg",
+      "bytes": 25402
+    },
+    "seamlessphoto/14/14489/6491": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14489/6491.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.554Z",
+      "path": "tiles/seamlessphoto/14/14489/6491.jpg",
+      "bytes": 24017
+    },
+    "seamlessphoto/14/14491/6489": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14491/6489.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.632Z",
+      "path": "tiles/seamlessphoto/14/14491/6489.jpg",
+      "bytes": 24477
+    },
+    "seamlessphoto/14/14491/6490": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14491/6490.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.889Z",
+      "path": "tiles/seamlessphoto/14/14491/6490.jpg",
+      "bytes": 23138
+    },
+    "seamlessphoto/14/14491/6491": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14491/6491.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.893Z",
+      "path": "tiles/seamlessphoto/14/14491/6491.jpg",
+      "bytes": 22170
+    },
+    "seamlessphoto/14/14492/6490": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14492/6490.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.918Z",
+      "path": "tiles/seamlessphoto/14/14492/6490.jpg",
+      "bytes": 18886
+    },
+    "seamlessphoto/14/14494/6487": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14494/6487.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:05.998Z",
+      "path": "tiles/seamlessphoto/14/14494/6487.jpg",
+      "bytes": 21720
+    },
+    "seamlessphoto/14/14494/6488": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14494/6488.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:06.255Z",
+      "path": "tiles/seamlessphoto/14/14494/6488.jpg",
+      "bytes": 21255
+    },
+    "seamlessphoto/14/14495/6487": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14495/6487.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:06.257Z",
+      "path": "tiles/seamlessphoto/14/14495/6487.jpg",
+      "bytes": 16853
+    },
+    "seamlessphoto/14/14495/6488": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14495/6488.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:06.284Z",
+      "path": "tiles/seamlessphoto/14/14495/6488.jpg",
+      "bytes": 12199
+    },
+    "seamlessphoto/14/14492/6489": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14492/6489.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:06.366Z",
+      "path": "tiles/seamlessphoto/14/14492/6489.jpg",
+      "bytes": 23835
+    },
+    "seamlessphoto/14/14488/6493": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14488/6493.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:06.654Z",
+      "path": "tiles/seamlessphoto/14/14488/6493.jpg",
+      "bytes": 17316
+    },
+    "seamlessphoto/14/14488/6492": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14488/6492.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:06.668Z",
+      "path": "tiles/seamlessphoto/14/14488/6492.jpg",
+      "bytes": 19723
+    },
+    "seamlessphoto/14/14489/6492": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14489/6492.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:06.686Z",
+      "path": "tiles/seamlessphoto/14/14489/6492.jpg",
+      "bytes": 21308
+    },
+    "seamlessphoto/14/14489/6493": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14489/6493.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:06.780Z",
+      "path": "tiles/seamlessphoto/14/14489/6493.jpg",
+      "bytes": 21738
+    },
+    "seamlessphoto/14/14493/6487": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14493/6487.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.052Z",
+      "path": "tiles/seamlessphoto/14/14493/6487.jpg",
+      "bytes": 22715
+    },
+    "seamlessphoto/14/14488/6494": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14488/6494.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.063Z",
+      "path": "tiles/seamlessphoto/14/14488/6494.jpg",
+      "bytes": 13036
+    },
+    "seamlessphoto/14/14489/6494": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14489/6494.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.090Z",
+      "path": "tiles/seamlessphoto/14/14489/6494.jpg",
+      "bytes": 10064
+    },
+    "seamlessphoto/14/14488/6495": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14488/6495.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.142Z",
+      "path": "tiles/seamlessphoto/14/14488/6495.jpg",
+      "bytes": 9893
+    },
+    "seamlessphoto/14/14487/6494": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14487/6494.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.414Z",
+      "path": "tiles/seamlessphoto/14/14487/6494.jpg",
+      "bytes": 12260
+    },
+    "seamlessphoto/14/14488/6491": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14488/6491.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.447Z",
+      "path": "tiles/seamlessphoto/14/14488/6491.jpg",
+      "bytes": 16838
+    },
+    "seamlessphoto/14/14490/6492": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14490/6492.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.452Z",
+      "path": "tiles/seamlessphoto/14/14490/6492.jpg",
+      "bytes": 22886
+    },
+    "seamlessphoto/14/14494/6486": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14494/6486.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.506Z",
+      "path": "tiles/seamlessphoto/14/14494/6486.jpg",
+      "bytes": 19888
+    },
+    "seamlessphoto/14/14495/6486": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14495/6486.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.779Z",
+      "path": "tiles/seamlessphoto/14/14495/6486.jpg",
+      "bytes": 15573
+    },
+    "seamlessphoto/14/14489/6495": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14489/6495.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.808Z",
+      "path": "tiles/seamlessphoto/14/14489/6495.jpg",
+      "bytes": 4375
+    },
+    "seamlessphoto/14/14496/6486": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14496/6486.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.815Z",
+      "path": "tiles/seamlessphoto/14/14496/6486.jpg",
+      "bytes": 17250
+    },
+    "seamlessphoto/14/14496/6487": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14496/6487.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:07.868Z",
+      "path": "tiles/seamlessphoto/14/14496/6487.jpg",
+      "bytes": 11063
+    },
+    "seamlessphoto/14/14494/6489": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14494/6489.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.141Z",
+      "path": "tiles/seamlessphoto/14/14494/6489.jpg",
+      "bytes": 21474
+    },
+    "seamlessphoto/14/14493/6488": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14493/6488.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.177Z",
+      "path": "tiles/seamlessphoto/14/14493/6488.jpg",
+      "bytes": 22348
+    },
+    "seamlessphoto/14/14495/6489": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14495/6489.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.184Z",
+      "path": "tiles/seamlessphoto/14/14495/6489.jpg",
+      "bytes": 16490
+    },
+    "seamlessphoto/14/14493/6489": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14493/6489.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.230Z",
+      "path": "tiles/seamlessphoto/14/14493/6489.jpg",
+      "bytes": 20079
+    },
+    "seamlessphoto/14/14492/6488": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14492/6488.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.503Z",
+      "path": "tiles/seamlessphoto/14/14492/6488.jpg",
+      "bytes": 20708
+    },
+    "seamlessphoto/14/14421/6479": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14421/6479.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.545Z",
+      "path": "tiles/seamlessphoto/14/14421/6479.jpg",
+      "bytes": 21620
+    },
+    "seamlessphoto/14/14421/6480": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14421/6480.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.547Z",
+      "path": "tiles/seamlessphoto/14/14421/6480.jpg",
+      "bytes": 21615
+    },
+    "seamlessphoto/14/14422/6479": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14422/6479.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.594Z",
+      "path": "tiles/seamlessphoto/14/14422/6479.jpg",
+      "bytes": 21477
+    },
+    "seamlessphoto/14/14422/6480": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14422/6480.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.867Z",
+      "path": "tiles/seamlessphoto/14/14422/6480.jpg",
+      "bytes": 23224
+    },
+    "seamlessphoto/14/14417/6471": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14417/6471.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.912Z",
+      "path": "tiles/seamlessphoto/14/14417/6471.jpg",
+      "bytes": 19172
+    },
+    "seamlessphoto/14/14417/6472": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14417/6472.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.913Z",
+      "path": "tiles/seamlessphoto/14/14417/6472.jpg",
+      "bytes": 19903
+    },
+    "seamlessphoto/14/14417/6473": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14417/6473.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:08.958Z",
+      "path": "tiles/seamlessphoto/14/14417/6473.jpg",
+      "bytes": 18743
+    },
+    "seamlessphoto/14/14418/6472": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14418/6472.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.236Z",
+      "path": "tiles/seamlessphoto/14/14418/6472.jpg",
+      "bytes": 19963
+    },
+    "seamlessphoto/14/14418/6473": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14418/6473.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.279Z",
+      "path": "tiles/seamlessphoto/14/14418/6473.jpg",
+      "bytes": 19739
+    },
+    "seamlessphoto/14/14419/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14419/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.279Z",
+      "path": "tiles/seamlessphoto/14/14419/6476.jpg",
+      "bytes": 18229
+    },
+    "seamlessphoto/14/14419/6477": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14419/6477.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.321Z",
+      "path": "tiles/seamlessphoto/14/14419/6477.jpg",
+      "bytes": 17791
+    },
+    "seamlessphoto/14/14420/6477": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14420/6477.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.599Z",
+      "path": "tiles/seamlessphoto/14/14420/6477.jpg",
+      "bytes": 19520
+    },
+    "seamlessphoto/14/14423/6485": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6485.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.646Z",
+      "path": "tiles/seamlessphoto/14/14423/6485.jpg",
+      "bytes": 19465
+    },
+    "seamlessphoto/14/14423/6486": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6486.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.646Z",
+      "path": "tiles/seamlessphoto/14/14423/6486.jpg",
+      "bytes": 19682
+    },
+    "seamlessphoto/14/14424/6485": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6485.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.689Z",
+      "path": "tiles/seamlessphoto/14/14424/6485.jpg",
+      "bytes": 20753
+    },
+    "seamlessphoto/14/14424/6486": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6486.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:09.967Z",
+      "path": "tiles/seamlessphoto/14/14424/6486.jpg",
+      "bytes": 19672
+    },
+    "seamlessphoto/14/14422/6484": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14422/6484.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.010Z",
+      "path": "tiles/seamlessphoto/14/14422/6484.jpg",
+      "bytes": 18296
+    },
+    "seamlessphoto/14/14422/6483": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14422/6483.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.010Z",
+      "path": "tiles/seamlessphoto/14/14422/6483.jpg",
+      "bytes": 20988
+    },
+    "seamlessphoto/14/14423/6483": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6483.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.050Z",
+      "path": "tiles/seamlessphoto/14/14423/6483.jpg",
+      "bytes": 21145
+    },
+    "seamlessphoto/14/14423/6484": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6484.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.328Z",
+      "path": "tiles/seamlessphoto/14/14423/6484.jpg",
+      "bytes": 21005
+    },
+    "seamlessphoto/14/14424/6483": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6483.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.375Z",
+      "path": "tiles/seamlessphoto/14/14424/6483.jpg",
+      "bytes": 20728
+    },
+    "seamlessphoto/14/14424/6484": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6484.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.376Z",
+      "path": "tiles/seamlessphoto/14/14424/6484.jpg",
+      "bytes": 20466
+    },
+    "seamlessphoto/14/14421/6481": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14421/6481.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.414Z",
+      "path": "tiles/seamlessphoto/14/14421/6481.jpg",
+      "bytes": 20688
+    },
+    "seamlessphoto/14/14421/6482": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14421/6482.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.694Z",
+      "path": "tiles/seamlessphoto/14/14421/6482.jpg",
+      "bytes": 20718
+    },
+    "seamlessphoto/14/14422/6481": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14422/6481.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.741Z",
+      "path": "tiles/seamlessphoto/14/14422/6481.jpg",
+      "bytes": 22766
+    },
+    "seamlessphoto/14/14422/6482": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14422/6482.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.742Z",
+      "path": "tiles/seamlessphoto/14/14422/6482.jpg",
+      "bytes": 21028
+    },
+    "seamlessphoto/14/14417/6474": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14417/6474.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:10.781Z",
+      "path": "tiles/seamlessphoto/14/14417/6474.jpg",
+      "bytes": 15168
+    },
+    "seamlessphoto/14/14418/6474": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14418/6474.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.057Z",
+      "path": "tiles/seamlessphoto/14/14418/6474.jpg",
+      "bytes": 17533
+    },
+    "seamlessphoto/14/14418/6475": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14418/6475.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.108Z",
+      "path": "tiles/seamlessphoto/14/14418/6475.jpg",
+      "bytes": 17985
+    },
+    "seamlessphoto/14/14418/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14418/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.137Z",
+      "path": "tiles/seamlessphoto/14/14418/6476.jpg",
+      "bytes": 16688
+    },
+    "seamlessphoto/14/14419/6474": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14419/6474.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.144Z",
+      "path": "tiles/seamlessphoto/14/14419/6474.jpg",
+      "bytes": 18181
+    },
+    "seamlessphoto/14/14423/6481": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6481.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.468Z",
+      "path": "tiles/seamlessphoto/14/14423/6481.jpg",
+      "bytes": 21806
+    },
+    "seamlessphoto/14/14419/6478": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14419/6478.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.503Z",
+      "path": "tiles/seamlessphoto/14/14419/6478.jpg",
+      "bytes": 18940
+    },
+    "seamlessphoto/14/14419/6475": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14419/6475.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.502Z",
+      "path": "tiles/seamlessphoto/14/14419/6475.jpg",
+      "bytes": 17805
+    },
+    "seamlessphoto/14/14420/6478": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14420/6478.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.506Z",
+      "path": "tiles/seamlessphoto/14/14420/6478.jpg",
+      "bytes": 19772
+    },
+    "seamlessphoto/14/14423/6482": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6482.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.835Z",
+      "path": "tiles/seamlessphoto/14/14423/6482.jpg",
+      "bytes": 21037
+    },
+    "seamlessphoto/14/14421/6478": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14421/6478.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.868Z",
+      "path": "tiles/seamlessphoto/14/14421/6478.jpg",
+      "bytes": 19432
+    },
+    "seamlessphoto/14/14420/6479": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14420/6479.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.865Z",
+      "path": "tiles/seamlessphoto/14/14420/6479.jpg",
+      "bytes": 18750
+    },
+    "seamlessphoto/14/14418/6477": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14418/6477.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:11.926Z",
+      "path": "tiles/seamlessphoto/14/14418/6477.jpg",
+      "bytes": 16958
+    },
+    "seamlessphoto/14/14420/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14420/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.196Z",
+      "path": "tiles/seamlessphoto/14/14420/6476.jpg",
+      "bytes": 18722
+    },
+    "seamlessphoto/14/14424/6487": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6487.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.230Z",
+      "path": "tiles/seamlessphoto/14/14424/6487.jpg",
+      "bytes": 19335
+    },
+    "seamlessphoto/14/14424/6488": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6488.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.274Z",
+      "path": "tiles/seamlessphoto/14/14424/6488.jpg",
+      "bytes": 19177
+    },
+    "seamlessphoto/14/14425/6487": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14425/6487.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.289Z",
+      "path": "tiles/seamlessphoto/14/14425/6487.jpg",
+      "bytes": 20683
+    },
+    "seamlessphoto/14/14425/6488": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14425/6488.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.559Z",
+      "path": "tiles/seamlessphoto/14/14425/6488.jpg",
+      "bytes": 19780
+    },
+    "seamlessphoto/14/14425/6486": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14425/6486.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.592Z",
+      "path": "tiles/seamlessphoto/14/14425/6486.jpg",
+      "bytes": 20649
+    },
+    "seamlessphoto/14/14414/6472": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14414/6472.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.637Z",
+      "path": "tiles/seamlessphoto/14/14414/6472.jpg",
+      "bytes": 15724
+    },
+    "seamlessphoto/14/14414/6473": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14414/6473.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.654Z",
+      "path": "tiles/seamlessphoto/14/14414/6473.jpg",
+      "bytes": 17293
+    },
+    "seamlessphoto/14/14415/6472": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14415/6472.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.923Z",
+      "path": "tiles/seamlessphoto/14/14415/6472.jpg",
+      "bytes": 20863
+    },
+    "seamlessphoto/14/14415/6473": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14415/6473.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.957Z",
+      "path": "tiles/seamlessphoto/14/14415/6473.jpg",
+      "bytes": 19211
+    },
+    "seamlessphoto/14/14413/6472": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14413/6472.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:12.998Z",
+      "path": "tiles/seamlessphoto/14/14413/6472.jpg",
+      "bytes": 19422
+    },
+    "seamlessphoto/14/14413/6473": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14413/6473.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.014Z",
+      "path": "tiles/seamlessphoto/14/14413/6473.jpg",
+      "bytes": 17701
+    },
+    "seamlessphoto/14/14416/6475": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14416/6475.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.291Z",
+      "path": "tiles/seamlessphoto/14/14416/6475.jpg",
+      "bytes": 16350
+    },
+    "seamlessphoto/14/14416/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14416/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.321Z",
+      "path": "tiles/seamlessphoto/14/14416/6476.jpg",
+      "bytes": 17173
+    },
+    "seamlessphoto/14/14417/6475": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14417/6475.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.396Z",
+      "path": "tiles/seamlessphoto/14/14417/6475.jpg",
+      "bytes": 17976
+    },
+    "seamlessphoto/14/14417/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14417/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.426Z",
+      "path": "tiles/seamlessphoto/14/14417/6476.jpg",
+      "bytes": 16574
+    },
+    "seamlessphoto/14/14421/6483": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14421/6483.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.653Z",
+      "path": "tiles/seamlessphoto/14/14421/6483.jpg",
+      "bytes": 20018
+    },
+    "seamlessphoto/14/14412/6472": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14412/6472.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.683Z",
+      "path": "tiles/seamlessphoto/14/14412/6472.jpg",
+      "bytes": 19838
+    },
+    "seamlessphoto/14/14412/6473": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14412/6473.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.763Z",
+      "path": "tiles/seamlessphoto/14/14412/6473.jpg",
+      "bytes": 14751
+    },
+    "seamlessphoto/14/14417/6477": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14417/6477.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:13.790Z",
+      "path": "tiles/seamlessphoto/14/14417/6477.jpg",
+      "bytes": 16277
+    },
+    "seamlessphoto/14/14415/6475": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14415/6475.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.021Z",
+      "path": "tiles/seamlessphoto/14/14415/6475.jpg",
+      "bytes": 17616
+    },
+    "seamlessphoto/14/14416/6474": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14416/6474.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.051Z",
+      "path": "tiles/seamlessphoto/14/14416/6474.jpg",
+      "bytes": 17164
+    },
+    "seamlessphoto/14/14415/6474": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14415/6474.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.127Z",
+      "path": "tiles/seamlessphoto/14/14415/6474.jpg",
+      "bytes": 18096
+    },
+    "seamlessphoto/14/14414/6474": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14414/6474.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.156Z",
+      "path": "tiles/seamlessphoto/14/14414/6474.jpg",
+      "bytes": 18698
+    },
+    "seamlessphoto/14/14416/6473": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14416/6473.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.384Z",
+      "path": "tiles/seamlessphoto/14/14416/6473.jpg",
+      "bytes": 17631
+    },
+    "seamlessphoto/14/14426/6487": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14426/6487.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.412Z",
+      "path": "tiles/seamlessphoto/14/14426/6487.jpg",
+      "bytes": 18874
+    },
+    "seamlessphoto/14/14426/6488": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14426/6488.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.491Z",
+      "path": "tiles/seamlessphoto/14/14426/6488.jpg",
+      "bytes": 16774
+    },
+    "seamlessphoto/14/14423/6480": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6480.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.520Z",
+      "path": "tiles/seamlessphoto/14/14423/6480.jpg",
+      "bytes": 22889
+    },
+    "seamlessphoto/14/14423/6478": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6478.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.746Z",
+      "path": "tiles/seamlessphoto/14/14423/6478.jpg",
+      "bytes": 20999
+    },
+    "seamlessphoto/14/14423/6479": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14423/6479.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.777Z",
+      "path": "tiles/seamlessphoto/14/14423/6479.jpg",
+      "bytes": 22485
+    },
+    "seamlessphoto/14/14424/6478": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6478.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.855Z",
+      "path": "tiles/seamlessphoto/14/14424/6478.jpg",
+      "bytes": 20295
+    },
+    "seamlessphoto/14/14424/6479": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6479.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:14.885Z",
+      "path": "tiles/seamlessphoto/14/14424/6479.jpg",
+      "bytes": 21396
+    },
+    "seamlessphoto/14/14424/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.108Z",
+      "path": "tiles/seamlessphoto/14/14424/6476.jpg",
+      "bytes": 19284
+    },
+    "seamlessphoto/14/14424/6477": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6477.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.141Z",
+      "path": "tiles/seamlessphoto/14/14424/6477.jpg",
+      "bytes": 18380
+    },
+    "seamlessphoto/14/14425/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14425/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.220Z",
+      "path": "tiles/seamlessphoto/14/14425/6476.jpg",
+      "bytes": 19758
+    },
+    "seamlessphoto/14/14425/6477": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14425/6477.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.251Z",
+      "path": "tiles/seamlessphoto/14/14425/6477.jpg",
+      "bytes": 18486
+    },
+    "seamlessphoto/14/14425/6475": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14425/6475.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.472Z",
+      "path": "tiles/seamlessphoto/14/14425/6475.jpg",
+      "bytes": 19670
+    },
+    "seamlessphoto/14/14426/6475": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14426/6475.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.504Z",
+      "path": "tiles/seamlessphoto/14/14426/6475.jpg",
+      "bytes": 19052
+    },
+    "seamlessphoto/14/14426/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14426/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.580Z",
+      "path": "tiles/seamlessphoto/14/14426/6476.jpg",
+      "bytes": 17754
+    },
+    "seamlessphoto/14/14427/6474": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14427/6474.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.615Z",
+      "path": "tiles/seamlessphoto/14/14427/6474.jpg",
+      "bytes": 21270
+    },
+    "seamlessphoto/14/14427/6475": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14427/6475.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.836Z",
+      "path": "tiles/seamlessphoto/14/14427/6475.jpg",
+      "bytes": 22018
+    },
+    "seamlessphoto/14/14427/6476": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14427/6476.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.866Z",
+      "path": "tiles/seamlessphoto/14/14427/6476.jpg",
+      "bytes": 22225
+    },
+    "seamlessphoto/14/14424/6480": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14424/6480.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.945Z",
+      "path": "tiles/seamlessphoto/14/14424/6480.jpg",
+      "bytes": 22358
+    },
+    "seamlessphoto/14/14425/6478": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/14/14425/6478.jpg",
+      "status": 200,
+      "retrievedAt": "2026-12-21T17:41:15.978Z",
+      "path": "tiles/seamlessphoto/14/14425/6478.jpg",
+      "bytes": 20957
+    }
+  },
+  "retrievedAt": "2026-12-21T17:41:16.330Z"
+}

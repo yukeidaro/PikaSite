@@ -10,6 +10,8 @@ async function write(path, value) {
 }
 const layers = JSON.parse(await readFile('shared/tile-layers.json', 'utf8'))
 const { regions } = await read('corridor/index.json')
+const photoOnly = process.argv.includes('--photos-only')
+const manifestPath = photoOnly ? 'corridor/photos.json' : 'tile-manifest.json'
 const planning = await read('planning/index.json')
 const bands = []
 const zoning = {}
@@ -25,17 +27,22 @@ for (const [code, types] of Object.entries(planning.municipalities)) {
   const extent = bbox(await read(`planning/${code}.json`))
   for (const [region, band] of relevant) if (intersects(extent, bbox(band))) zoning[region.id].push(code)
 }
-await write('corridor/zoning.json', { source: planning.url, license: planning.license, vintage: 'FY2024', reviewedAt: new Date().toISOString(), regions: zoning })
+if (!photoOnly) await write('corridor/zoning.json', { source: planning.url, license: planning.license, vintage: 'FY2024', reviewedAt: new Date().toISOString(), regions: zoning })
 
-const manifest = await read('tile-manifest.json')
+const manifest = await read(manifestPath).catch(error => {
+  if (!photoOnly || error.code !== 'ENOENT') throw error
+  return { catalog: 'https://maps.gsi.go.jp/development/ichiran.html', tiles: {} }
+})
 const jobs = new Map()
 const rad = Math.PI / 180
 const tx = (lon, n) => Math.floor((lon + 180) / 360 * n)
 const ty = (lat, n) => Math.floor((1 - Math.asinh(Math.tan(lat * rad)) / Math.PI) / 2 * n)
 const lat = (y, n) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) / rad
 const lon = (x, n) => x / n * 360 - 180
-const selected = process.argv.includes('--hazards') ? layers.hazards : { flood: layers.hazards.flood }
-for (const [key, config] of Object.entries({ ...selected, ...layers.terrain })) {
+const selected = photoOnly ? { seamlessphoto: { ...layers.basemaps.seamlessphoto, z: 14 } } :
+  process.argv.includes('--flood-only') ? { flood: layers.hazards.flood } :
+  { flood: layers.hazards.flood, ...layers.terrain, ...(process.argv.includes('--hazards') && layers.hazards) }
+for (const [key, config] of Object.entries(selected)) {
   const { z, extension } = config
   const n = 2 ** z
   for (const [, group] of bands) for (const band of group.features) {
@@ -57,7 +64,7 @@ let saved = Promise.resolve()
 function checkpoint() {
   saved = saved.then(() => {
     for (const [id, record] of results) manifest.tiles[id] = record
-    return write('tile-manifest.json', { ...manifest, retrievedAt: new Date().toISOString() })
+    return write(manifestPath, { ...manifest, retrievedAt: new Date().toISOString() })
   })
   return saved
 }
@@ -71,8 +78,9 @@ await Promise.all(Array.from({ length: 4 }, async () => {
         const record = { url, status: response.status, retrievedAt: new Date().toISOString() }
         if (response.ok) {
           const bytes = Buffer.from(await response.arrayBuffer())
-          if (bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('Invalid PNG')
-          record.path = `tiles/${id}.png`
+          if (photoOnly ? bytes.subarray(0, 3).toString('hex') !== 'ffd8ff' : bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a')
+            throw new Error('Invalid image signature')
+          record.path = `tiles/${id}.${photoOnly ? 'jpg' : 'png'}`
           record.bytes = bytes.length
           await mkdir(`${root}/${record.path.slice(0, record.path.lastIndexOf('/'))}`, { recursive: true })
           await writeFile(`${root}/${record.path}`, bytes)
