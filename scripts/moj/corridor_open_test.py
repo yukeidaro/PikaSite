@@ -3,9 +3,11 @@ import unittest
 import numpy as np
 from PIL import Image
 import shapely
-from shapely.geometry import box, GeometryCollection
+from shapely.geometry import box, GeometryCollection, LineString, Point
 
 from corridor_open import classify_photo, cut_open, open_parts, open_sources
+from corridor_screen import same_block, school_evidence
+from corridor_tags import screening_tags
 
 
 class OpenLandTests(unittest.TestCase):
@@ -69,6 +71,27 @@ class OpenLandTests(unittest.TestCase):
         self.assertEqual(classes[98, 121], 8)
         self.assertNotEqual(classes[151, 60], 8)
         self.assertEqual(classes[211, 210], 7)
+
+
+    def test_infers_school_from_nearby_building_only_on_same_side_of_public_road(self):
+        yard, opposite = box(55, 10, 90, 60), box(55, -65, 90, -15)
+        school, point = box(20, 10, 45, 50), Point(31, 30)
+        grounds = shapely.STRtree([])
+        buildings = shapely.STRtree([school])
+        [(anchor, reach)] = school_evidence([point], grounds, [], buildings)
+        self.assertTrue(anchor.equals(school))
+        barriers = shapely.STRtree([LineString([(0, 0), (100, 0)])])
+        self.assertLess(yard.distance(anchor), reach)
+        self.assertLess(opposite.distance(anchor), reach)
+        self.assertTrue(same_block(yard, anchor, barriers))
+        self.assertFalse(same_block(opposite, anchor, barriers))
+        self.assertEqual(school_evidence([point], shapely.STRtree([box(0, 0, 90, 90)]), [], buildings), [])
+
+    def test_distinguishes_school_buildings_and_waterfront_lines_from_grounds(self):
+        self.assertEqual(screening_tags({"amenity": "school", "building": "yes"}, "area"), ["schoolBuilding"])
+        self.assertEqual(screening_tags({"landuse": "education"}, "area"), ["school"])
+        self.assertEqual(screening_tags({"man_made": "quay"}, "line"), ["port"])
+        self.assertEqual(screening_tags({"waterway": "river", "tunnel": "culvert"}, "line"), [])
 
 
 if __name__ == "__main__":

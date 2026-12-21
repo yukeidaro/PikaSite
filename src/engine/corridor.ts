@@ -8,7 +8,7 @@ import type { Assets } from '../types'
 import tileLayers from '../../shared/tile-layers.json'
 import { decodeFlood } from './raster'
 import { boundsOverlap as overlaps } from './lots'
-import { fitsOpenWidth, openLandFor, type OpenLand, type OpenScan, type OpenSource } from './corridorOpen'
+import { openLandFor, screenOpen, type Exclusion, type OpenLand, type OpenScan, type OpenSource } from './corridorOpen'
 import { parseVoltages } from './powerLabels'
 
 export const CORRIDOR = { widthM: 200, minAreaM2: 1000, elevationM: 15, maxWidthM: 1000, maxDrawKm: 35 }
@@ -25,6 +25,7 @@ export type Candidate = {
   id: number; polygon: Feature<Polygon>; areaM2: number; zone: number | null; planning: string | null
   source: 'zoning' | 'railway'; railwayLand?: { id: string } & RailwayLand['properties']
   openLand?: OpenLand
+  readjustment?: true
   publicPlans?: PlanNotice[]
   flood: FloodBand | null; floodKnown: number; elevated: boolean | null; substation: Substation | null; residentialM: number | null
   rating: 'promising' | 'review'; reason: Reason
@@ -192,6 +193,7 @@ function substationAt(p: Position, feature: Assets['features'][number]): Substat
 export type ScanResults = {
   corridor: Shape; missing: Shape | null; unsuitable: Shape | null; candidates: Candidate[]
   missingShare: number; floodMissingShare: number; floodDates: string[]; openMissingShare: number | null
+  excludedPatches: Partial<Record<Exclusion, number[]>>
 }
 
 export async function scanCorridor(
@@ -243,6 +245,7 @@ export async function scanCorridor(
   const excluded = [...severe, ...[...combined.values()].filter(({ zone }) => zoningClass(zone) === 'residential')
     .flatMap(group => group.shapes)].map(shape => ({ shape, bounds: bbox(shape) }))
   const candidates: Candidate[] = []
+  const rejected = new Map<Exclusion, Set<number>>()
   const bandOrder = bands.sort((a, b) => b.band.lower - a.band.lower)
   const elevatedBounds = elevated && bbox(elevated)
   const patches = open?.features.map(shape => ({ shape, bounds: bbox(shape) })) ?? []
@@ -250,6 +253,16 @@ export async function scanCorridor(
   function add(piece: ReturnType<typeof minimumPieces>[number], zone: number | null, planning: string | null, rail?: Candidate['railwayLand'], source?: OpenSource) {
     const bounds = bbox(piece.polygon)
     const p = pointOnFeature(piece.polygon).geometry.coordinates
+    const openLand = source && open ? openLandFor(piece.polygon, source, open, p, bounds) : undefined
+    const screening = source && openLand ? screenOpen(piece.polygon, piece.areaM2, source, openLand.aerial) : undefined
+    if (source && screening?.reasons.length) {
+      for (const reason of screening.reasons) {
+        const patches = rejected.get(reason) ?? new Set<number>()
+        patches.add(source.patch)
+        rejected.set(reason, patches)
+      }
+      return false
+    }
     const hit = elevated && elevatedBounds && overlaps(elevatedBounds, bounds) && clip(elevated, piece.polygon)
     const elevatedTrack = hit ? true : railCoverage && bounds[0] >= railCoverage[0] && bounds[1] >= railCoverage[1]
       && bounds[2] <= railCoverage[2] && bounds[3] <= railCoverage[3] ? false : null
@@ -263,12 +276,13 @@ export async function scanCorridor(
     const affectedPlans = publicPlans.filter(plan => overlaps(bounds, plan.bounds) && area(clip(piece.polygon, plan.shape) ?? featureCollection([])) > 1)
     const rating = classifyCandidate(floodClass, elevatedTrack, substation?.km ?? null, residentialM)
     candidates.push({ ...piece, id: candidates.length + 1, zone, planning, source: rail ? 'railway' : 'zoning',
-      ...(rail && { railwayLand: rail }), ...(source && open && { openLand: openLandFor(piece.polygon, source, open, p, bounds) }),
+      ...(rail && { railwayLand: rail }), ...(openLand && { openLand }), ...(screening?.readjustment && { readjustment: true as const }),
       ...(affectedPlans.length && { publicPlans: affectedPlans.map(plan => plan.shape.properties) }),
       flood: floodClass, floodKnown, elevated: elevatedTrack,
       substation, residentialM, ...(zone !== null && zoningClass(zone) === 'residential'
         ? { rating: 'review', reason: 'residentialZoning' } as const : zone === null || floodKnown < .98 && !floodClass
           ? { rating: 'review', reason: 'proximityUnknown' } as const : rating) })
+    return true
   }
   for (const { zone, shapes, planning } of [...combined.values()].sort((a, b) => b.zone - a.zone)) {
     if (zoningClass(zone) !== 'eligible') continue
@@ -280,7 +294,7 @@ export async function scanCorridor(
     for (const part of open === undefined ? [{ shape: safe, source: undefined }] : safe
       ? patches.filter(p => !p.shape.properties.rail && overlaps(bounds, p.bounds)).map(p => ({ shape: clip(safe, p.shape), source: p.shape.properties })) : []) {
       for (const piece of minimumPieces(part.shape, minAreaM2)) {
-        if (!part.source || fitsOpenWidth(piece.polygon)) add(piece, zone, planning, undefined, part.source)
+        add(piece, zone, planning, undefined, part.source)
         await checkpoint()
       }
     }
@@ -297,7 +311,6 @@ export async function scanCorridor(
     minimumPieces(clip(corridor, shape), minAreaM2).map(piece => ({ piece, rail, source }))).sort((a, b) => b.piece.areaM2 - a.piece.areaM2)
   const added: { shape: Shape; bounds: BBox }[] = []
   for (const { piece, rail, source } of railPieces) {
-    if (source && !fitsOpenWidth(piece.polygon)) continue
     const bounds = bbox(piece.polygon)
     if (added.some(other => overlaps(bounds, other.bounds)
       && area(clip(piece.polygon, other.shape) ?? featureCollection([])) >= .95 * piece.areaM2)) continue
@@ -309,13 +322,13 @@ export async function scanCorridor(
       const m2 = overlap ? area(overlap) : 0
       if (m2 > bestArea) { best = zone; bestArea = m2 }
     }
-    add(piece, best?.code ?? null, best?.planning ?? null, rail, source)
-    added.push({ shape: piece.polygon, bounds })
+    if (add(piece, best?.code ?? null, best?.planning ?? null, rail, source)) added.push({ shape: piece.polygon, bounds })
     await checkpoint()
   }
   const total = area(corridor)
   const openCoverage = open && clip(corridor, open.coverage)
   return { corridor, missing, unsuitable, candidates, missingShare: missing ? Math.min(1, area(missing) / total) : 0,
+    excludedPatches: Object.fromEntries([...rejected].map(([key, ids]) => [key, [...ids].sort((a, b) => a - b)])),
     floodMissingShare: flood ? Math.max(0, 1 - area(flood) / total) : 1, floodDates: [...dates].sort(),
     openMissingShare: open === undefined ? null : openCoverage ? Math.max(0, 1 - area(openCoverage) / total) : 1 }
 }

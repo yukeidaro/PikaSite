@@ -15,6 +15,12 @@ SIZE = 768
 REGIONS = {"hamamatsu": "浜松", "shizuoka": "静岡", "nagoya": "名古屋"}
 LINE = {"main": "本線", "shinkansen": "新幹線", "chuo": "中央線"}
 UNCONFIRMED = "未確認"
+EXCLUSIONS = {
+    "school": "学校（敷地）", "likelySchool": "学校（同街区の可能性）", "park": "公園・運動場・墓地", "woodland": "樹林地",
+    "worship": "宗教施設", "river": "河川敷・堤防", "riverStrip": "河川沿い細長地", "waterfront": "海岸線・水面近接",
+    "port": "港湾・岸壁", "constructionStructure": "建設中の可能性・構造物あり", "constructionUnverified": "工事区域で裸地未確認",
+    "roofLike": "屋根状の写真", "narrow": "幅不足・細長形状",
+}
 
 
 def ranked_sites(directory):
@@ -97,7 +103,35 @@ def land_reason(values):
         label += "・写真で裸地・砂利の可能性"
     elif values["reuse_tier"] == 1 and values["open_land_type"] == "plain":
         label += "・写真で植生の可能性"
+    if values.get("readjustment"):
+        label += f'・{values["readjustment"]}'
     return label
+
+
+def exclusion_tables(directory):
+    seen = defaultdict(lambda: defaultdict(set))
+    per_stretch = {}
+    for path in sorted(directory.glob("*-*.geojson")):
+        data = read_json(path)
+        if data.get("excluded_patches") is None:
+            continue
+        city = data["metadata"]["city"]
+        counts = data["metadata"]["exclusion_counts"]
+        per_stretch[path.stem] = counts
+        for key, ids in data["excluded_patches"].items():
+            if len(set(ids)) != counts[key] or key not in EXCLUSIONS:
+                raise ValueError(f"{path.name}: inconsistent exclusion counts ({key})")
+            seen[city][key].update(ids)
+    if not per_stretch:
+        return []
+    summary = {city: {key: len(seen[city][key]) for key in EXCLUSIONS} for city in REGIONS}
+    write_json(directory / "exclusions.json", {"regions": summary, "stretches": per_stretch})
+    return ["## 除外の内訳", "",
+            "片側1 kmの全14スキャンで、除外した元の空地ポリゴンを地域・理由ごとに重複排除。"
+            "同じポリゴンが複数の理由に該当することがあります。0件は取得範囲の判定件数で、地物の不存在を示しません。", "",
+            "| 理由 | 浜松 | 静岡 | 名古屋 |", "|---|---:|---:|---:|",
+            *[f"| {label} | " + " | ".join(str(summary[city][key]) for city in REGIONS) + " |"
+              for key, label in EXCLUSIONS.items()], ""]
 
 
 def main(directory, cache):
@@ -108,7 +142,7 @@ def main(directory, cache):
         for record in read_json(OUT / region["photoCoverage"]):
             key = record["url"].split("/xyz/")[-1].removesuffix(".jpg")
             photo_records[key] = record
-    markdown, index = [], []
+    markdown, index = exclusion_tables(directory), []
     with ThreadPoolExecutor(max_workers=6) as pool:
         for city, selected in ranked_sites(directory):
             markdown += [f"### {REGIONS[city]}", "",

@@ -147,12 +147,12 @@ def projector(region):
     return project, unproject
 
 
-def vector_tile(cache, key):
+def vector_tile(cache, key, layers=("building", "waterarea")):
     x, y = key
     path, record = download(cache, f"vector/{VZ}/{x}/{y}.pbf", f"{GSI}/experimental_bvmap/{VZ}/{x}/{y}.pbf")
     decoded = mapbox_vector_tile.decode(path.read_bytes(), default_options={"y_coord_down": True})
     bounds = tile_box(VZ, x, y)
-    for layer in ("building", "waterarea"):
+    for layer in layers:
         data = decoded.get(layer)
         rows = []
         for entry in data["features"] if data else []:

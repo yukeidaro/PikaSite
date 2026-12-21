@@ -1,0 +1,32 @@
+{
+  "type": "FeatureCollection",
+  "source": "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto",
+  "terms": "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
+  "method": "Approximate outlines traced against GSI z18 imagery. These are visible obstructions at capture, not confirmed work status or surveyed building outlines.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "interpretation": "elongated structure adjacent to railway",
+        "tiles": [
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231477/104083.jpg", "retrievedAt": "2026-12-21T19:05:19Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231477/104084.jpg", "retrievedAt": "2026-12-21T19:05:19Z"}
+        ]
+      },
+      "geometry": {"type": "Polygon", "coordinates": [[[137.88583931,34.71911819],[137.88630139,34.71945122],[137.88636101,34.71947461],[137.88638269,34.71946013],[137.88643147,34.71934764],[137.88645993,34.71932202],[137.8861713,34.71912933],[137.8859721,34.71905137],[137.88588673,34.7190625],[137.88583931,34.71911819]]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "interpretation": "possible building foundations and construction work",
+        "tiles": [
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231842/103852.jpg", "retrievedAt": "2026-12-21T19:42:47Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231842/103853.jpg", "retrievedAt": "2026-12-21T19:42:47Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231843/103852.jpg", "retrievedAt": "2026-12-21T19:42:47Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231843/103853.jpg", "retrievedAt": "2026-12-21T19:07:13Z"}
+        ]
+      },
+      "geometry": {"type": "Polygon", "coordinates": [[[138.38804909,34.9787851],[138.3883331,34.97919832],[138.38848572,34.97909936],[138.38845122,34.97902977],[138.38817252,34.97872856],[138.38810085,34.9787427],[138.38804909,34.9787851]]]}
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import { regionalZoneCode, type PlanningFile } from './planningData'
 import { CORRIDOR, corridorBuffer, corridorTileRange, FLOOD_Z, scanCorridor, type FloodTile, type PublicPlan, type Rail, type RailwayLand, type Zone } from './corridor'
 import { boundsOverlap as overlaps } from './lots'
 import { corridorCities, type CorridorCity, type ScanChoice } from './corridorOptions'
-import { openTypes, type OpenPatch, type OpenScan, type OpenSource, type PhotoTile } from './corridorOpen'
+import { maskTypes, openTypes, type OpenPatch, type OpenScan, type OpenSource, type PhotoTile } from './corridorOpen'
 
 type RailRegion = { id: CorridorCity; center: [number, number]; bbox: BBox; planning: string }
 type RailIndex = { regions: RailRegion[]; source: string; retrievedAt: string; osmBase: string }
@@ -82,7 +82,8 @@ export async function currentUseAssets(current: Current | null | undefined, boun
 }
 
 type OpenReference = { source: string; retrievedAt: string }
-type OpenDataset = OpenScan & { buildings: OpenReference; osm: OpenReference; aerial: OpenReference }
+type ScreeningSource = 'osm' | 'schools' | 'planning' | 'water'
+type OpenDataset = OpenScan & { buildings: OpenReference; osm: OpenReference; aerial: OpenReference; screening: Record<ScreeningSource, OpenReference> }
 let openIndex: Promise<unknown> | undefined
 const openSets = new Map<CorridorCity, Promise<OpenDataset>>()
 const photoTile = (value: unknown): value is PhotoTile => isRecord(value)
@@ -109,7 +110,7 @@ function loadOpen(city: CorridorCity) {
       { type: 'Feature', geometry: value.coverage, properties: {} },
     ] }, 'zoning').features[0]
     if (coverage.geometry.type !== 'Polygon' && coverage.geometry.type !== 'MultiPolygon') throw new Error('Invalid open-land coverage')
-    const shapes = features.map((shape): OpenPatch => {
+    const shapes = features.map((shape, patch): OpenPatch => {
       const { type, grid, rail } = shape.properties
       const known = openTypes.find(tag => tag === type)
       if (shape.geometry.type !== 'Polygon' || !known || !Array.isArray(grid) || grid.length !== 4
@@ -119,9 +120,18 @@ function loadOpen(city: CorridorCity) {
         throw new Error(`Invalid open-land feature: ${city}`)
       }
       return { ...shape, geometry: shape.geometry, properties: {
-        type: known, grid: [grid[0], grid[1], grid[2], grid[3]], rail: rail as OpenSource['rail'],
+        type: known, grid: [grid[0], grid[1], grid[2], grid[3]], rail: rail as OpenSource['rail'], patch,
       } }
     })
+    for (const mask of validateGeoJSON(value.screening, 'zoning').features) {
+      const { geometry, properties: { patch, kind } } = mask
+      const key = maskTypes.find(key => key === kind)
+      const source = typeof patch === 'number' && shapes[patch]?.properties
+      if (!key || !source || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) throw new Error('Invalid corridor screening mask')
+      const masks = source.masks ??= {}
+      if (masks[key]) throw new Error('Duplicate corridor screening mask')
+      masks[key] = { ...mask, geometry }
+    }
     const photos = Object.fromEntries(Object.entries(value.photos).map(([key, tile]) => {
       if (!photoTile(tile)) throw new Error(`Invalid open-land thumbnail: ${city}/${key}`)
       return [key, tile] as const
@@ -131,9 +141,16 @@ function loadOpen(city: CorridorCity) {
       if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') throw new Error('Invalid large-building buffer')
       return { ...feature, geometry, bbox: bbox(feature) }
     })
+    const sources = region.screening
+    const screeningReference = (key: ScreeningSource) => {
+      const row = isRecord(sources) ? sources[key] : null
+      if (!isRecord(row)) throw new Error('Invalid corridor screening source')
+      return reference(row.source, [row.retrievedAt])
+    }
     return { features: shapes, photos, largeBuildingBuffers, coverage: { ...coverage, geometry: coverage.geometry },
       buildings: reference(region.buildings.source, region.buildings.tiles.map(tile => isRecord(tile) ? tile.retrievedAt : null)),
-      osm: reference(region.osm.source, [region.osm.retrievedAt]), aerial: reference(manifest.photo.source, region.photoDates) }
+      osm: reference(region.osm.source, [region.osm.retrievedAt]), aerial: reference(manifest.photo.source, region.photoDates),
+      screening: { osm: screeningReference('osm'), schools: screeningReference('schools'), planning: screeningReference('planning'), water: screeningReference('water') } }
   })().catch(error => { openSets.delete(city); throw error }))
   return openSets.get(city)!
 }
@@ -270,7 +287,7 @@ export async function runCorridor(choice: ScanChoice, preview: RailPreview, widt
   const elevated = raised.length ? corridorBuffer(raised, CORRIDOR.elevationM) : null
   const result = await scanCorridor(corridor, zones, tiles, elevated, drawn ? null : region?.bbox ?? null,
     power?.substations ?? [], power?.region.bbox ?? null, minAreaM2, signal, railwayLand, blocks ? undefined : open ?? null, plans)
-  const openSources = open ? { buildings: open.buildings, osm: open.osm, aerial: open.aerial } : null
+  const openSources = open ? { buildings: open.buildings, osm: open.osm, aerial: open.aerial, screening: open.screening } : null
   return { ...result, badTiles, railSource: metadata.source, railDate: metadata.retrievedAt, osmBase: metadata.osmBase,
     powerDate: power?.region.retrievedAt, utilityArea: power?.region.utilityArea, current, openSources, lines, bandTracks: nearby,
     planning: { type: 'FeatureCollection', features: zoningFeatures } satisfies PlanningFile }

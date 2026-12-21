@@ -32,6 +32,8 @@ npm run fetch:zoning
 
 帯周辺の地理院建物外形・候補の輪郭・航空写真のサンプルは JavaScript には含めず、静的データとして分離しています。[地理院タイル `seamlessphoto`](https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto) は z18 を使用し、取得日を撮影日とはみなしません。更新手順は [英語版](DATA.md#railway-corridor-scan) を参照してください。
 
+空地の除外には、[国土数値情報 P29 学校（2023年度）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P29-2023.html)の地点、[A55（2024年度）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html)の都市公園・土地区画整理事業区域（ともに CC BY 4.0）、地理院 z16 の水域、Geofabrik の OSM 抽出を使用します。配布元・取得日時（2026年12月22日 JST）は地域別マニフェストに、個々の水域タイルは `*-water-coverage.json.gz` に記録しています。[P13 都市公園（2011年度）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P13.html)は非商用のため同梱せず、A55 を使用しました。都市計画上の指定であり、供用開始、区画整理の進捗、保留地の有無や売却状況は未確認です。`corridor/aerial-obstructions.geojson` は地理院の写真で見える構造物2件を概略で図化したもので、元タイルと取得日時を記録しています。現況や工事種別の確定資料ではありません。
+
 浜松・静岡・名古屋の東海道新幹線・東海道本線に加え、名古屋の中央本線を収録しています。[OpenStreetMap](https://www.openstreetmap.org/copyright)（ODbL 1.0）から**2026年12月21日**に取得し、線形・ウェイID・路線区分・橋／階層タグによる高架フラグを抽出しました。クエリ、取得元、取得日時、対象範囲は `public/data/corridor/index.json` にあります。用途地域には既存の[国土数値情報 A55（2024年度）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html)、変電所には既存の地域別OSMデータを使用します。
 
 全収録区間の片側1 kmにかかる市区町村のA55を読み込みます。空白を用途指定なしと断定しません。同じ範囲を対象に、[ハザードマップポータル](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)の z16 洪水（想定最大規模）、高潮、津波、土砂3種と、[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)の標高・航空写真（`seamlessphoto`）を取得します。2026年12月21〜22日の取得日時と実際のHTTP 200／404は `tile-manifest.json` と `corridor/photos.json` に記録しています。配信範囲外と通信未確認は区別します。航空写真の取得日は撮影日ではありません。

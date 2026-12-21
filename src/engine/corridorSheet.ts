@@ -111,7 +111,8 @@ function details(row: RankedProposal, lang: Lang, t: Copy) {
   const width = p.road?.widthM != null ? number(p.road.widthM, ' m') : p.frontage?.width?.[lang] ?? unknown
   return [
     [t('source'), [t(candidate.source === 'railway' ? 'railwayLand' : candidate.openLand ? 'openMode' : 'cut'),
-      ...(candidate.openLand ? [t(candidate.openLand.type)] : []), ...(candidate.openLand?.attachedParking ? [t('attachedParking')] : [])].join(' · ')],
+      ...(candidate.openLand ? [t(candidate.openLand.type)] : []), ...(candidate.openLand?.attachedParking ? [t('attachedParking')] : []),
+      ...(candidate.readjustment ? [t('readjustment')] : [])].join(' · ')],
     [t('areaZone'), `${number(candidate.areaM2, ' m²')} · ${zoneLabel(candidate, lang, t)} · ${p.center.map(x => x.toFixed(5)).join(', ')}`],
     [t('use'), `${t(useLabels[p.land.currentUse])} · ${t('buildings')} ${fraction(p.land.buildingShare)} · ${t('parking')} ${fraction(p.land.parkingShare)} · ${t('traffic')} ${fraction(p.land.roadTrackShare)}`],
     [t('contiguous'), `${t('buildingFree')} ${number(p.land.buildingFreeM2, ' m²')} · ${t('clear')} ${number(p.land.clearM2, ' m²')}`],
@@ -135,10 +136,11 @@ export async function proposalHtml(rows: RankedProposal[], scan: CorridorResult,
     const rankTitle = `${t('rank')} ${rank} · ${t('candidate')} ${candidate.id}`
     const facts = details(row, lang, t).map(([key, value]) => `<tr><th>${html(key)}</th><td>${html(value)}</td></tr>`).join('')
     const points = breakdown(row, t)
-    const buildings = scan.openSources?.buildings
+    const { buildings, screening } = scan.openSources ?? {}
     const sources = [...new Map([
       ['https://www.openstreetmap.org/copyright', scan.current?.retrievedAt ?? scan.railDate],
       ['https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html', 'FY2024'],
+      ...Object.values(screening ?? {}).map(({ source, retrievedAt }) => [source, retrievedAt]),
       ...p.hazards.flatMap(h => h?.source ? [[h.source, h.retrievedAt]] : []),
       ...p.registry.sources, ...(photo ? [[photo.source, photo.retrievedAt]] : []),
     ].map(([url, date]) => [url, date])).entries()]

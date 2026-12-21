@@ -13,6 +13,7 @@ import osmium
 import shapely
 from shapely.geometry import shape
 from corridor_band import ROOT, band_for
+from corridor_tags import SCREEN_KEYS, screening_tags
 
 SOURCE = "https://download.geofabrik.de/asia/japan/chubu.html"
 PBF_URL = "https://download.geofabrik.de/asia/japan/chubu-latest.osm.pbf"
@@ -69,7 +70,7 @@ def shard(id, data):
 
 def main(path, retrieved, output=None):
     regions = json.loads((ROOT / "index.json").read_text())["regions"]
-    bands = [band_for(r) for r in regions]
+    bands = [band_for(r).buffer(.0013) if output else band_for(r) for r in regions]
     for band in bands:
         shapely.prepare(band)
     bounds = [band.bounds for band in bands]
@@ -77,8 +78,8 @@ def main(path, retrieved, output=None):
     factory = osmium.geom.WKBFactory()
     area_keys = ("railway", "landuse", "amenity", "building")
     if output:
-        area_keys += ("highway", "area:highway", "natural", "waterway")
-    tagged = osmium.filter.KeyFilter(*set((*area_keys, "highway", "waterway")))
+        area_keys += ("highway", "area:highway", *SCREEN_KEYS)
+    tagged = osmium.filter.KeyFilter(*set((*area_keys, "highway", "waterway", "railway")))
     areas = osmium.filter.KeyFilter(*area_keys)
     reader = osmium.io.Reader(path)
     timestamp = reader.header().get("osmosis_replication_timestamp")
@@ -88,8 +89,9 @@ def main(path, retrieved, output=None):
     for obj in osmium.FileProcessor(path).with_locations().with_areas(areas).with_filter(tagged):
         t = obj.tags
         if obj.is_way():
+            screening = screening_tags(t, "line") if output else []
             highway = t.get("highway") and (not output or t.get("area") != "yes")
-            if not (highway or t.get("waterway") or t.get("railway") in (TRACK if output else {"rail"})):
+            if not (highway or screening or t.get("waterway") or t.get("railway") in (TRACK if output else {"rail"})):
                 continue
             props = {k: t[k] for k in LINE_KEYS if k in t}
             object_id = f"way/{obj.id}"
@@ -104,8 +106,9 @@ def main(path, retrieved, output=None):
                 continue
             geometry = shapely.geometry.LineString(nodes)
         elif obj.is_area():
+            screening = screening_tags(t, "area") if output else []
             props = area_props(t, open_land=bool(output))
-            if not props:
+            if not (props or screening):
                 continue
             object_id = f"{'way' if obj.from_way() else 'relation'}/{obj.orig_id()}"
             try:
@@ -117,8 +120,16 @@ def main(path, retrieved, output=None):
             if geometry.geom_type == "MultiPolygon" and len(geometry.geoms) == 1:
                 geometry = geometry.geoms[0]
             selected = range(len(bands))
+        elif output and obj.is_node():
+            screening = screening_tags(t, "point")
+            if not screening or not obj.location.valid():
+                continue
+            geometry = shapely.geometry.Point(obj.location.lon, obj.location.lat)
+            object_id, props, selected = f"node/{obj.id}", {}, range(len(bands))
         else:
             continue
+        if screening:
+            props["screening"] = screening
         for i in selected:
             if bands[i].intersects(geometry):
                 features[i].append({"type": "Feature", "id": object_id, "properties": props,

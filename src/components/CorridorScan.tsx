@@ -263,7 +263,9 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
       mapped_use_source: result.current?.source ?? null, mapped_use_retrieved_at: result.current?.retrievedAt ?? null,
       mapped_use_osm_base: result.current?.osmBase ?? null, proposal_assumptions: PROPOSAL, assessment_errors: assessmentErrors,
       candidate_mode: blocks ? 'blocks' : 'open', open_land_sources: result.openSources, open_land_missing_fraction: result.openMissingShare,
+      exclusion_counts: blocks || !result.openSources ? null : Object.fromEntries(Object.entries(result.excludedPatches).map(([key, ids]) => [key, ids.length])),
     }
+    const debug = { metadata, excluded_patches: metadata.exclusion_counts ? result.excludedPatches : null }
     const rows = [...ranked.map(row => row.candidate), ...candidates.filter(candidate => !rankedById.has(candidate.id))]
     const properties = (candidate: Candidate) => {
       const row = rankedById.get(candidate.id)
@@ -275,6 +277,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
           source: candidate.source, railway_land: candidate.railwayLand ?? null,
           open_land_type: land?.type ?? null, open_land_label: land ? t(land.type) : null, reuse_tier: land ? reuseTier(land) : null,
           likely_attached_parking: land?.attachedParking ?? null, aerial: land?.aerial ?? null, public_plans: candidate.publicPlans ?? null,
+          readjustment: candidate.readjustment ? t('readjustment') : null,
           mapped_parking_share: land?.type === 'parking' ? 1 : null,
           flood_class: depth(candidate), flood_band_m: candidate.flood, flood_coverage: candidate.floodKnown,
           elevated_osm_proximity: candidate.elevated === null ? 'unknown' : candidate.elevated ? 'tagged' : 'not_tagged',
@@ -288,15 +291,15 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
           hazards: p?.hazards ?? null, power: p?.power ?? null, home_m: p?.homeM ?? null, road: p?.road ?? null, frontage: p?.frontage ?? null,
           terrain_known: p?.terrainKnown ?? null, evaluation: p?.evaluation ?? null, center: p?.center ?? null }
     }
-    if (format === 'geojson') downloadFile(JSON.stringify({ type: 'FeatureCollection', metadata, features: (ranked.length ? rows : candidates).map(candidate => ({
+    if (format === 'geojson') downloadFile(JSON.stringify({ type: 'FeatureCollection', ...debug, features: (ranked.length ? rows : candidates).map(candidate => ({
       ...(rankedById.get(candidate.id)?.proposal.registry.snap ?? candidate.polygon), properties: properties(candidate),
     })) }), 'corridor-candidates.geojson', 'application/geo+json')
-    else if (format === 'json') downloadFile(JSON.stringify({ metadata, candidates: rows.map(properties) }), 'corridor-candidates.json', 'application/json')
+    else if (format === 'json') downloadFile(JSON.stringify({ ...debug, candidates: rows.map(properties) }), 'corridor-candidates.json', 'application/json')
     else {
       const values = rows.map(properties)
       downloadCsv(spreadsheet([
-        [...Object.keys(values[0]), t('vintage')],
-        ...values.map(value => [...Object.values(value).map(v => v == null ? t('unknown') : typeof v === 'object' ? JSON.stringify(v) : String(v)), JSON.stringify(metadata)]),
+        [...Object.keys(values[0] ?? {}), t('vintage')],
+        ...(values.length ? values.map(value => [...Object.values(value).map(v => v == null ? t('unknown') : typeof v === 'object' ? JSON.stringify(v) : String(v)), JSON.stringify(metadata)]) : [[JSON.stringify(metadata)]]),
       ]), 'corridor-candidates.csv')
     }
   }
@@ -354,9 +357,13 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
           const { source, retrievedAt } = result.openSources![key]
           return <a key={key} href={source} target="_blank" rel="noreferrer">{t((['openOsm', 'gsiBuildings', 'photoSource'] as const)[i])} · {jstDate(retrievedAt, lang)}</a>
         })}
+        {result.openSources && (['schools', 'planning'] as const).map(key => {
+          const { source, retrievedAt } = result.openSources!.screening[key]
+          return <a key={key} href={source} target="_blank" rel="noreferrer">{t(key === 'schools' ? 'schoolSource' : 'readjustmentSource')} · {jstDate(retrievedAt, lang)}</a>
+        })}
         <p>{t('notes')}</p>
       </details>
-      {candidates.length > 0 ? <>
+      {candidates.length > 0 && <>
         <form className="corridor-list-tools" onSubmit={event => {
           event.preventDefault()
           void assessCandidates([...result.candidates].sort(shortlistOrder).slice(0, Number(count)))
@@ -374,12 +381,14 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
             {(['rank', 'sortArea', 'sortRating', 'sortPower', 'sortResidential'] as const).map(sort => <option key={sort} value={sort}>{t(sort)}</option>)}
           </select>
         </div>
-        <div className="corridor-export">
-          <button className="button secondary" onClick={() => exportCandidates('csv')}>CSV</button>
-          <button className="button secondary" onClick={() => exportCandidates('geojson')}>GeoJSON</button>
-          <button className="button secondary" onClick={() => exportCandidates('json')}>JSON</button>
-          {ranked.length > 0 && <button className="button secondary" disabled={!!progress || sheetBusy} onClick={() => void exportSheets(ranked, true)}>{t('combined')}</button>}
-        </div>
+      </>}
+      <div className="corridor-export">
+        <button className="button secondary" onClick={() => exportCandidates('csv')}>CSV</button>
+        <button className="button secondary" onClick={() => exportCandidates('geojson')}>GeoJSON</button>
+        <button className="button secondary" onClick={() => exportCandidates('json')}>JSON</button>
+        {ranked.length > 0 && <button className="button secondary" disabled={!!progress || sheetBusy} onClick={() => void exportSheets(ranked, true)}>{t('combined')}</button>}
+      </div>
+      {candidates.length > 0 ?
         <ul className="corridor-list">{candidates.map(candidate => {
           const row = rankedById.get(candidate.id)
           const p = row?.proposal
@@ -392,6 +401,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
             {row && <span>{t('rank')} {row.rank} · {row.proposal.rank.score}/100 · {t('confidence')} {row.proposal.rank.confidence}%{!land && ` · ${t(useLabels[row.proposal.land.currentUse])}`}</span>}
             {land && <span>{t(land.type)}{land.attachedParking ? ` · ${t('attachedParking')}` : ''}
               {(land.aerial.suggestsBare || land.aerial.suggestsInUse || land.aerial.suggestsStructures) && ` · ${photoHint(land, t)}`}</span>}
+            {candidate.readjustment && <span>{t('readjustment')}</span>}
             <span>{areaFormat.format(candidate.areaM2)} m² · {depth(candidate)}</span>
             <span>{t('power')} {candidate.substation ? `${distance(candidate.substation.km * 1000)} · ${substationLabel(candidate.substation, t)}` : t('unknown')}</span>
             <span>{t('residential')} {distance(candidate.residentialM)} · {reasons.length ? reasons.join(' / ') : t(candidate.reason)}
@@ -407,7 +417,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
           {candidate.publicPlans?.map(plan => <a className="corridor-candidate-details" href={plan.source} target="_blank" rel="noreferrer" key={plan.id}>
             {t(plan.status)} · {plan.publishedOn}</a>)}
         </li>})}</ul>
-      </> : result.missingShare < .999 && (result.openMissingShare ?? 0) < .999 && <p role="status">{t('noCandidates')}</p>}
+      : result.missingShare < .999 && (result.openMissingShare ?? 0) < .999 && <p role="status">{t('noCandidates')}</p>}
     </section>}
   </aside>
 }
