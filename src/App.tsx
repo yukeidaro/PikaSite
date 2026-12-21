@@ -185,22 +185,28 @@ export default function App() {
     if (!external || !siteId || !parcel || mode !== 'none' || localityCached) return
     const abort = new AbortController()
     const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(12000)])
-    void reverseAddress(centroid(parcel).geometry.coordinates,signal).then(address => {
-      if (abort.signal.aborted) return
+    const applyLocality = (address: Awaited<ReturnType<typeof reverseAddress>>) => {
+      if (signal.aborted) return
       setSite(current => {
         if (current?.id !== siteId || current.polygon !== parcel) return current
         const municipality = address.municipality ?? (current.municipalityCode === address.code ? current.municipality : undefined)
         return {...current, reverseLocality:address.address, municipalityCode:address.code, municipality, localityVerified:!!municipality}
       })
-    }).catch(() => {
+    }
+    void reverseAddress(centroid(parcel).geometry.coordinates,signal,applyLocality).then(applyLocality).catch(() => {
       if (!abort.signal.aborted) setSite(current => current?.polygon === parcel ? {...current,localityVerified:false} : current)
     }).finally(()=>{if (!abort.signal.aborted) setLocalityAttempt({parcel,retry:fillRetry})})
     return () => abort.abort()
   }, [external,siteId,parcel,mode,localityCached,fillRetry])
   const planning = usePlanningEvaluation(ocean ? null : site,fillRetry,external && mode==='none' && !localityCached && (localityAttempt?.parcel!==parcel || localityAttempt?.retry!==fillRetry))
-  const baseEvaluation = useMemo(() => siteId && parcel && evidence
-    ? evaluateSite({id:siteId, polygon:parcel, ocean}, assumptions, {...evidence,planning}, layout, routeAssets)
-    : null, [siteId, parcel, ocean, assumptions, evidence, planning, layout, routeAssets])
+  const calculation = useMemo(() => {
+    if (!siteId || !parcel || !evidence) return null
+    try { return { result: evaluateSite({id:siteId, polygon:parcel, ocean}, assumptions, {...evidence,planning}, layout, routeAssets) } }
+    catch { return { failed: true } }
+  }, [siteId, parcel, ocean, assumptions, evidence, planning, layout, routeAssets])
+  const computationFailed = calculation?.failed === true
+  useEffect(() => { if (calculation?.failed) setNotice('evaluateError') }, [calculation])
+  const baseEvaluation = calculation?.result ?? null
   const evaluated = useLotEvaluation(site, baseEvaluation)
   const {pp,fill} = useFillEvaluation(site,!!evaluated && !ocean,fillRetry)
   const landUse = useLandUseEvaluation(evaluated && !ocean ? site : null,pp,fillRetry)
@@ -286,6 +292,12 @@ export default function App() {
   }, [mode, modal, drawerOpen, parcelToolsOpen])
 
   const chooseDrawMode = (next: DrawMode) => {
+    if (blockLoading) {
+      controller.current?.abort()
+      request.current++
+      setLoading(false); setBlockLoading(false); setIntake(null)
+    }
+    setAddressFocus(undefined)
     setMode(mode === next ? 'none' : next)
     setVertices([]); setBlockMessage(null); setNotice(null); setParcelToolsOpen(false)
     parcelToolsToggle.current?.focus()
@@ -317,16 +329,16 @@ export default function App() {
     controller.current?.abort()
     request.current++
     updateMapUrl(next.id)
-    setBasemap('seamlessphoto'); setSite(next); setView('site'); setEvidence(null); setLoading(false); setNotice(null)
+    setBasemap('seamlessphoto'); setSite(next); setView('site'); setEvidence(null); setLoading(false); setBlockLoading(false); setNotice(null)
     setLayout({ option: 'A', rotation: 0, edited: false }); setLayoutReason(null); removedHalls.current = []
   }
-  const runEvaluation = async (next: Site, nextAssumptions?: Assumptions, allowLive = external) => {
+  const runEvaluation = async (next: Site, nextAssumptions?: Assumptions, allowLive = external, animate = true) => {
     controller.current?.abort()
     const abort = new AbortController()
     controller.current = abort
     const id = ++request.current
     updateMapUrl(next.id,undefined,nextAssumptions ?? assumptions)
-    setEvaluationError(false)
+    setEvaluationError(false); setBlockLoading(false)
     setRoadExtras(undefined)
     setSite(next); if (site?.polygon !== next.polygon) setEvidence(null); setPower(null); setLoading(true); setStages([]); setMode('none'); setVertices([]); setNotice(null); setDiscipline('all')
     setView('site')
@@ -334,7 +346,7 @@ export default function App() {
     const signal = abort.signal
     const started = performance.now()
     const complete = new Set<string>()
-    let fast = false
+    let fast = !animate
     const presentation = (async () => {
       for (const stage of ['power', 'hazards', 'site', 'regulation', 'fit']) {
         while (!complete.has(stage)) {
@@ -355,9 +367,8 @@ export default function App() {
     try {
       const collected = await collectEvidence(next.polygon, stage => complete.add(stage), signal, allowLive, publish)
       if (next.ocean) collected.bathy = await Promise.race([bathyStats(next.polygon), new Promise<undefined>(resolve => setTimeout(resolve, 6000))])
-      evaluateSite(next, nextAssumptions ?? assumptions, collected)
       complete.add('fit')
-      fast = !!collected.pending?.length || performance.now() - started >= 7500
+      fast ||= !!collected.pending?.length || performance.now() - started >= 7500
       if (!fast) await presentation
       if (id !== request.current) return
       setStages([...complete])
@@ -410,7 +421,7 @@ export default function App() {
     map.current?.resetJapan()
     controller.current?.abort(); request.current++
     setPower(null); setView('japan'); setSite(null); setEvidence(null); setLoading(false); setMode('none'); setVertices([]); setBasemap('pale')
-    setEditingLayout(false); setBlockMessage(null); setLayoutReason(null); setDiscipline('all')
+    setEditingLayout(false); setBlockLoading(false); setBlockMessage(null); setLayoutReason(null); setDiscipline('all')
   }
   const chooseRegion = (region: string) => {
     updateMapUrl(undefined, region)
@@ -419,7 +430,7 @@ export default function App() {
     setParcelToolsOpen(false)
     controller.current?.abort()
     const id = ++request.current
-    setPower(null); setView(region); setSite(null); setEvidence(null); setLoading(false); setMode('none'); setVertices([]); setBasemap('pale'); setNotice(null); setBlockMessage(null)
+    setPower(null); setView(region); setSite(null); setEvidence(null); setLoading(false); setMode('none'); setVertices([]); setBasemap('pale'); setNotice(null); setBlockLoading(false); setBlockMessage(null)
     const sample = SAMPLES.find(sample => sample.region === region && sample.kind !== 'ocean')!
     loadPower(samplePolygon(sample), undefined, false).then(value => { if (request.current === id) setPower(value) })
   }
@@ -522,21 +533,24 @@ export default function App() {
           : pickBlock(position, data.assets)
         if (proposed.polygon) { setPower(data); invalidate({ ...makeCustom(proposed.polygon), boundaryBasis: text('OSM道路・水路・鉄道で囲まれたブロック。地籍ではありません。筆界は登記所で確認します。', 'Road / waterway / railway-bounded OSM block, not cadastral. Check lot boundaries in the registry.') }); setMode('edit'); setBlockMessage(text('OSM道路ブロック。地籍ではありません。頂点を調整して評価してください。', 'OSM road-bounded block, not cadastral. Adjust vertices and evaluate.')) }
         else fallbackToDrawing(proposed.reason)
-      }).catch(() => fallbackToDrawing()).finally(() => setBlockLoading(false))
+      }).catch(() => fallbackToDrawing()).finally(() => { if (request.current === id) setBlockLoading(false) })
     }
   }
   /**
    * Turn a searched address into a site at once, so it can be typed in during a meeting: the road block that holds the
    * point (as 「街区を選ぶ」 would give), or else a rectangle of the set area on the point. Then evaluate it.
    */
-  const quickSite = (position: Position, seed: NonNullable<ReturnType<typeof addressLots>>) => {
+  const quickSite = (position: Position, seed: LotSeed) => {
+    controller.current?.abort()
+    const abort = new AbortController()
+    controller.current = abort
+    const id = ++request.current
     setBlockLoading(true); setBlockMessage(text('住所を含む区画を探しています…', 'Finding the block at this address…'))
-    const id = request.current
     const finish = (polygon: Site['polygon'], basis: Text, message: Text, extra: Partial<Site> = {}) => {
       if (request.current !== id) return
       const next = { ...makeCustom(polygon), ...seed, ...extra, boundaryBasis: basis }
       setBoundaryEdited(false); setMode('none'); setVertices([]); invalidate(next); setBlockMessage(message)
-      map.current?.focus(next); void runEvaluation(next)
+      map.current?.focus(next); void runEvaluation(next, undefined, external, false)
     }
     const square = (why?: Text) => {
       const width = Math.sqrt(rectangleHa * 10000 * 1.25)
@@ -545,15 +559,25 @@ export default function App() {
         text(`道路ブロックを取れなかったため${why ? `（${why.ja}）` : ''}、住所の位置に ${rectangleHa} ha の矩形を置いて評価しました。「区画を指定」から描き直せます。`,
           `No road block${why ? ` (${why.en})` : ''}, so a ${rectangleHa} ha rectangle was placed on the address and evaluated. Redraw it from "Select parcel".`))
     }
-    const block = () => loadPower(rectangle(position, 100, 100), undefined, external).then(data => {
-      const proposed = data.state === 'unavailable' || data.featuresUnknown ? { polygon: null, reason: data.featureReason ?? data.reason } : pickBlock(position, data.assets)
+    const block = async () => {
+      const footprint = rectangle(position, 100, 100)
+      const local = await loadPower(footprint, abort.signal, false)
+      if (abort.signal.aborted) return
+      let proposed = local.roadsUnknown ? { polygon: null, reason: local.roadReason ?? local.reason } : pickBlock(position, local.assets)
+      if (!proposed.polygon && local.featuresUnknown && external) {
+        const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(3000)])
+        const live = await loadPower(footprint, signal, true)
+        if (abort.signal.aborted) return
+        if (!live.featuresUnknown && live.state !== 'unavailable') proposed = pickBlock(position, live.assets)
+        else if (live.featureReason || live.reason) proposed = { polygon: null, reason: live.featureReason ?? live.reason }
+      }
       if (proposed.polygon) finish(proposed.polygon,
         text('OSM道路・水路・鉄道で囲まれたブロック。地籍ではありません。筆界は登記所で確認します。', 'Road / waterway / railway-bounded OSM block, not cadastral. Check lot boundaries in the registry.'),
         text('住所を含む道路ブロックを仮の敷地にして評価しました。地籍ではありません。「区画を指定」から調整できます。', 'Evaluated the road block that holds the address as a provisional site. Not cadastral; adjust it from "Select parcel".'))
       else square(proposed.reason)
-    }).catch(() => square())
+    }
     // Where the registry map is bundled, the lot itself is the site: the typed lot number in the typed locality,
-    // or else the lot under the address point when it is large enough to matter (1,000 m², JR's smallest site).
+    // or else the lot under the address point when it meets the minimum area for automatic selection.
     const registryLot = async () => {
       const d = 0.015
       const lots = await loadRegistryLots([position[0] - d, position[1] - d, position[0] + d, position[1] + d]).catch(() => null)
@@ -575,14 +599,15 @@ export default function App() {
         { lotText: p.地番, municipalityCode: p.市区町村コード, registryParts: [here], registryRetrievedAt: new Date().toISOString() })
       return true
     }
-    registryLot().catch(() => undefined).then(found => { if (!found) return block() }).finally(() => setBlockLoading(false))
+    registryLot().catch(() => undefined).then(found => { if (!found && !abort.signal.aborted) return block() })
+      .catch(() => square(text('区画データの取得に失敗','Could not retrieve parcel data')))
   }
   /** Use a search result: evaluate it at once, or open the lot-number lookup when that was asked for. */
-  const pickAddress = (center: Position, input: string, parsed: LotSeed | undefined, lotLookup = false) => {
-    const seed = parsed ?? addressLots(input) ?? { addressText: input, lotText: '' }
+  const pickAddress = (center: Position, input: string, parsed: LotSeed | undefined, code: string) => {
+    const seed = { ...(parsed ?? addressLots(input) ?? { addressText: input, lotText: '' }), municipalityCode: code || undefined }
     setIntake(seed); setAddressFocus(center); setAddresses([]); setVertices([]); setParcelToolsOpen(false)
-    if (lotLookup && parsed) { setLotSeed({ ...parsed, center, start: true }); setMode('none') }
-    else quickSite(center, seed)
+    setMode('none')
+    quickSite(center, seed)
   }
   const importLabel = text('ファイルから読み込む', 'Import site from file')[lang]
   const japanTool = <span className="hover-tip japan-tip"><button className="map-tool" aria-label={tr('japanView', lang)} aria-describedby="national-coverage" onClick={japan}><Icon name="globe" size={16} />{tr('japanShort', lang)}</button><span id="national-coverage" role="tooltip" className="tip-bubble national-coverage">{text('日本全体を表示','Show all Japan')[lang]}</span></span>
@@ -714,13 +739,14 @@ export default function App() {
       if (!external) { setSearchState('idle'); setNotice('enableForSearch'); return }
       setParsedSearch(parsed.lots.length?parsed:undefined)
       if(parsed.lots.length && !parsed.addressText){setLotSeed(parsed);setSearchState('idle');return}
-      let found = await searchAddress(parsed.addressText || entered, signal)
+      let found = parsed.lots.length === 1 && !parsed.unknown ? await searchAddress(entered, signal) : []
+      if (!found.length) found = await searchAddress(parsed.addressText || entered, signal)
       const locality = geocoderLocality(parsed.addressText)
       if (!found.length && locality && locality !== parsed.addressText) found = await searchAddress(locality, signal)
       if (abort.signal.aborted) return
       setSearchInput(entered); setAddresses(found.slice(0, 6)); setSearchState(found.length ? 'idle' : 'empty')
       // From the home chat the first match is what was asked for: evaluate it without another click.
-      if (auto && found[0]) pickAddress(found[0].geometry.coordinates, entered, parsed.lots.length ? parsed : undefined)
+      if (auto && found[0]) pickAddress(found[0].geometry.coordinates, entered, parsed.lots.length ? parsed : undefined, found[0].properties.addressCode)
     } catch { if (!abort.signal.aborted) setSearchState('error') }
   }
   const jumpToInquiry = (id: string) => {
@@ -742,7 +768,7 @@ export default function App() {
     } catch { /* The header offers a retry and row 10 stays unconfirmed. */ }
     finally { if (!abort.signal.aborted) setRoadLoading(false) }
   }
-  const evaluationFailed = !!(result?.powerFailed || evaluationError || evidence?.power.gsiFailed || evidence?.zoning.reason
+  const evaluationFailed = !!(result?.powerFailed || computationFailed || evaluationError || evidence?.power.gsiFailed || evidence?.zoning.reason
     || evidence && Object.values(evidence.hazards).some(h=>h.state === 'error') || roadExtras?.parcel === parcel && roadExtras?.failed)
   const forest = useSurveyForest(!ocean && (modal==='survey' || modal==='report' || !!result && !agent) ? parcel : undefined,pp,fillRetry)
   const surveyState = {
@@ -753,6 +779,7 @@ export default function App() {
     failedParts:[
       ...(forest?.state==='failed' ? [text('森林地域','Forest regions')] : []),
       ...(result?.powerFailed || evaluationError ? [text('電力設備（OpenStreetMap）','Power assets (OpenStreetMap)')] : []),
+      ...(computationFailed ? [text('評価の計算','Evaluation calculation')] : []),
       ...(evidence?.power.gsiFailed ? [text('送電線（国土地理院）','Transmission lines (GSI)')] : []),
       ...(!ocean && planning.state==="failed" || evidence?.zoning.reason ? [text('用途地域・都市計画','Zoning and city planning')] : []),
       ...(fill?.state === "failed" || !ocean && landUse.state === "failed" ? [text('土地利用・盛土規制','Land use and embankment zones')] : []),
@@ -872,7 +899,7 @@ export default function App() {
         {searchState !== 'idle' && <p className={`search-message ${searchState === 'error' || searchState === 'invalid' ? 'error-text' : ''}`} role="status">{tr(searchState === 'loading' ? 'searching' : searchState === 'empty' ? 'searchEmpty' : searchState === 'invalid' ? 'searchRequired' : 'searchError', lang)}</p>}
         {addresses.length > 0 && <div className="address-results">{addresses.map((address,i)=>{
           const center=address.geometry.coordinates
-          const pick=(start=false)=>start && parsedSearch ? (setLotSeed({...parsedSearch,center,municipalityCode:address.properties.addressCode,start}),setIntake(parsedSearch),setAddressFocus(center),setAddresses([]),setVertices([]),setParcelToolsOpen(false),setMode('none')) : pickAddress(center,searchInput,parsedSearch)
+          const pick=(start=false)=>start && parsedSearch ? (setLotSeed({...parsedSearch,center,municipalityCode:address.properties.addressCode,start}),setIntake(parsedSearch),setAddressFocus(center),setAddresses([]),setVertices([]),setParcelToolsOpen(false),setMode('none')) : pickAddress(center,searchInput,parsedSearch,address.properties.addressCode)
           return <div key={i}><button onClick={()=>pick()}><Icon name="pin" size={14}/>{address.properties.title}</button>{parsedSearch && <button onClick={()=>pick(true)}>{lotSearchPlaceLabel(address.properties.title,parsedSearch.addressText,parsedSearch.lotText)} · {text('地番で区画を探す','Find parcels by lot number')[lang]}</button>}</div>
         })}</div>}
         {lotSeed && (external || lotSeed.municipalityCode) && !agent && <SectionBoundary lang={lang}><Suspense fallback={null}><LotLookup key={JSON.stringify(lotSeed)} seed={lotSeed} clicked={clickedLot} lang={lang} onClose={closeLookup} onMap={setLotResults} selected={selectedLots} setSelected={setSelectedLots} onFocus={setAddressFocus} onApply={(shape,details)=>{

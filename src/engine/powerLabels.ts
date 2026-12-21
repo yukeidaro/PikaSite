@@ -1,5 +1,7 @@
 import { text } from '../types'
 
+export const stationDistanceNote = text('直線距離・接続可否は要確認', 'Straight-line distance · confirm connection with the utility')
+
 export const gsiLineLabel = (km: number) => text(
   `送電線まで 約${km.toFixed(1)} km（国土地理院の地図データ。鉄塔の位置データなし）`,
   `Transmission line about ${km.toFixed(1)} km away (GSI map data, tower locations unavailable)`,

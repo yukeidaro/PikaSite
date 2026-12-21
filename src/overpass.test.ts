@@ -101,8 +101,9 @@ describe('fetching with fallback and retry', () => {
   it('stops at once when the user moves on', async () => {
     serve({ [A]: [hang] })
     const controller = new AbortController()
-    const request = fetchOverpass('q', 'k', { ...fast, timeoutMs: 5000, endpoints: [A], signal: controller.signal })
-    setTimeout(() => controller.abort(), 20)
-    await expect(request).rejects.toBeTruthy()
+    const request = fetchOverpass('q', 'k', { ...fast, staggerMs: 5000, timeoutMs: 5000, endpoints: [A, B], signal: controller.signal })
+    setTimeout(() => controller.abort(new Error('New parcel selected')), 20)
+    await expect(request).rejects.toThrow('New parcel selected')
+    expect(calls).toEqual([A])
   })
 })

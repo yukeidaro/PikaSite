@@ -932,7 +932,8 @@ describe('site brief', () => {
     data.power.assets.features=[]
     const result=evaluate(site,DEFAULTS,data)
     expect(briefCallouts(result,'ja',data.hazards.flood).map(v=>v.section)).toEqual(['fit'])
-    expect(facts(result,'ja').map(f=>f.value).slice(0,3)).toEqual(['不明','該当なし','公開データなし'])
+    expect(facts(result,'ja').map(f=>f.value).slice(0,3)).toEqual(['不明','該当なし','不明'])
+    expect(facts({...result, planning:{state:'loading'}},'ja')[2]).toMatchObject({value:'取得中…',note:'都市計画区域を確認中',status:'pending'})
     expect(facts(null,'ja')[1].value).toBe('不明')
   })
 })

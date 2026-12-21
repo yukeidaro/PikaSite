@@ -6,7 +6,7 @@ const directory = 'public/data'
 const read = async file => JSON.parse(await readFile(`${directory}/${file}`, 'utf8'))
 const write = (file, value) => writeFile(`${directory}/${file}`, JSON.stringify(value))
 const round = value => Array.isArray(value) ? value.map(round) : Math.round(value * 1e6) / 1e6
-const properties = new Set(['id', 'power', 'voltage', 'name', 'name:en', 'operator', 'ref', 'highway', 'railway', 'waterway', 'landuse', 'bridge', 'tunnel', 'layer', 'height', 'building:levels', 'telecom', 'building', 'man_made', 'industrial', 'construction', 'proposed', 'start_date', 'opening_date', 'disused', 'abandoned'])
+const properties = new Set(['id', 'power', 'voltage', 'name', 'name:en', 'operator', 'ref', 'highway', 'railway', 'waterway', 'landuse', 'bridge', 'tunnel', 'layer', 'service', 'access', 'height', 'building:levels', 'telecom', 'building', 'man_made', 'industrial', 'construction', 'proposed', 'start_date', 'opening_date', 'disused', 'abandoned'])
 const collection = features => ({ type: 'FeatureCollection', features })
 const slim = feature => ({
   ...feature,

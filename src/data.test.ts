@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { DOMParser } from '@xmldom/xmldom'
 import type { FeatureCollection } from 'geojson'
+import { PNG } from 'pngjs'
 import { validateGeoJSON } from './validation'
 
 const index = (tiles: Record<string, [number, string, string | null]> = {}) => new Response(JSON.stringify({ tiles, retrievedAt: '2026-12-04', catalog: '' }))
@@ -47,6 +48,33 @@ describe('geocoder runtime boundaries', () => {
     expect(await searchAddress('none', new AbortController().signal)).toEqual([])
     expect(await reverseAddress([140, 35], new AbortController().signal)).toMatchObject({code:'12231', address:'千葉県印西市Test locality'})
   })
+  it('publishes the official ward code before a slow municipality-name lookup', async () => {
+    const { reverseAddress } = await import('./data')
+    const signal = new AbortController().signal
+    const onLocality = vi.fn()
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ results: { lv01Nm: '南伊場町', muniCd: '22138' } })))
+      .mockImplementationOnce(() => {
+        expect(onLocality).toHaveBeenCalledWith(expect.objectContaining({ code: '22138' }))
+        return Promise.resolve(new Response(JSON.stringify([{ ...address, properties: { title: '静岡県浜松市中央区南伊場町', addressCode: '22138' } }])))
+      }))
+    await expect(reverseAddress([137.712906, 34.698795], signal, onLocality)).resolves.toMatchObject({
+      code: '22138', municipality: { ja: '静岡県浜松市中央区' },
+    })
+  })
+})
+
+it('decodes the official geocoded Hamamatsu pixel as a class below 3 m', async () => {
+  const { worldPixel } = await import('./data')
+  const { decodeFlood, summarizeRaster } = await import('./engine/raster')
+  const [x, y] = worldPixel([137.712906, 34.698795], 16).map(Math.floor)
+  const { width, data } = PNG.sync.read(readFileSync(new URL('../public/data/tiles/flood/16/57837/26025.png', import.meta.url)))
+  expect([x >> 8, y >> 8]).toEqual([57837, 26025])
+  const offset = ((y % 256) * width + x % 256) * 4
+  const rgba = data.subarray(offset, offset + 4)
+  expect([...rgba]).toEqual([255, 216, 192, 255])
+  expect(decodeFlood(rgba)).toEqual({ lower: .5, upper: 3 })
+  expect(summarizeRaster([{ status: 'ok', rgba }], true).severe).toBe(0)
 })
 it('keeps acquired hazard URLs consistent with the shared runtime layer metadata', async () => {
   const { HAZARD_KEYS, TILE_LAYERS } = await import('./data')

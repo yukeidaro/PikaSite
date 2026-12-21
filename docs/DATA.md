@@ -18,6 +18,10 @@ npm run fetch:zoning
 
 Attribution: [GSI](https://maps.gsi.go.jp/development/ichiran.html), [Hazard Map Portal](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html), [MLIT National Land Numerical Information A29](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A29-v2_1.html), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
 
+For the Hamamatsu address demo, [MLIT A55 (FY2024)](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html) was checked on 2026-12-21. The bundled city file `planning/22130.json` covers the point returned by GSI in ward `22138`. A55 maps it inside an urbanization area and an industrial use zone; check the current designation with the city.
+
+The [OSM map window](https://api.openstreetmap.org/api/0.6/map?bbox=137.705,34.692,137.721,34.705) was downloaded on 2026-12-21. `node scripts/prepare-osm-window.mjs hamamatsu INPUT.osm RETRIEVAL_TIMESTAMP` extracts roads, buildings, railways, waterways and farmland without names or contributor metadata. `power-manifest.json` records its exact coverage and retrieval date. The [Hazard Map Portal flood tile](https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26025.png) and nearby hazard/DEM tiles were acquired on 2026-12-21; the tile manifest keeps the individual URLs, dates and coverage responses. The GSI address point is in the **0.5 m to under 3.0 m** class according to the [official legend](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/img/shinsui_legend3.png).
+
 ## Survey evidence maps
 
 Open **Survey results → Evidence maps** to compare the same parcel and scale across the location, zoning, agriculture, forest and hazard maps. Hatching marks missing tiles. Uncoloured areas can also have incomplete coverage. The submission sheet can append the location map to the printout.

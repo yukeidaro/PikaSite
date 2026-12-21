@@ -167,7 +167,7 @@ export function EvaluationPanel({ comparison,sectionRequest,jump,evaluationPendi
       return <button {...link} key={f.section} title={!busy && f.section === 'hazards' ? f.tooltip : undefined} aria-busy={busy} disabled={!failed && (!result || busy)} onClick={()=>{link?.onClick();if(failed)onEvaluate();else jump(f.section)}}>
         <span>{f.title}</span>{busy ? <strong className="fact-skeleton" aria-label={tr('evaluating',lang)}>&nbsp;</strong> : <strong>{failed?text('取得できませんでした','Could not retrieve data')[lang]:!result ? text('未評価','Not evaluated')[lang] :number ? <>{number[1]} <em>{number[2]}</em></> : f.value}</strong>}
         <small>{busy?text('取得中…','Loading…')[lang]:failed?tr('retry',lang):result && f.note}</small>
-        {result && !busy && <small><i className={'status-dot '+({estimate:'unknown',office:'caution',unknown:'unknown'}[status])}/>{busy?'…':({estimate:text('目安（公開データ）','Estimate (public data)'),office:text('窓口確認が必要','Office confirmation needed'),unknown:text('不明','Unknown')})[status][lang]}</small>}
+        {result && !busy && status !== 'pending' && <small><i className={'status-dot '+({estimate:'unknown',office:'caution',unknown:'unknown'}[status])}/>{({estimate:text('目安（公開データ）','Estimate (public data)'),office:text('窓口確認が必要','Office confirmation needed'),unknown:text('不明','Unknown')})[status][lang]}</small>}
       </button>
     })}</div>
     {picker.controls}

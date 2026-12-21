@@ -151,42 +151,41 @@ async function round(query: string, endpoints: string[], options: OverpassOption
   if (!live.length) return undefined
   const controller = new AbortController()
   const outer = options.signal
-  const stop = () => controller.abort(outer?.reason)
-  outer?.addEventListener('abort', stop, { once: true })
-  try {
-    return await new Promise(resolve => {
-      let pending = live.length
-      let next = 0
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const settle = () => { if (--pending === 0) { clearTimeout(timer); resolve(undefined) } }
-      const start = () => {
-        if (next >= live.length || controller.signal.aborted) return
-        const endpoint = live[next++]
-        clearTimeout(timer)
-        timer = setTimeout(start, options.staggerMs ?? overpassTiming.staggerMs)
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(options.timeoutMs ?? overpassTiming.timeoutMs)])
-        fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { signal })
-          .then(async response => {
-            if (!response.ok) throw new OverpassError(`HTTP ${response.status}`)
-            return readOverpass(await response.text())
-          })
-          .then(elements => {
-            if (controller.signal.aborted) return
-            clearTimeout(timer)
-            controller.abort()
-            resolve({ elements, endpoint })
-          }, error => {
-            if (controller.signal.aborted && !outer?.aborted && error?.name === 'AbortError') return settle()
-            errors.push(`${endpoint}: ${String(error?.message ?? error)}`)
-            if (error instanceof OverpassError && error.permanent) skipped.set(endpoint, { reason: error.message, until: Date.now() + SKIP_MS })
-            // A fast failure hands over to the next server at once instead of waiting for the stagger.
-            start()
-            settle()
-          })
-      }
-      start()
-    })
-  } finally { outer?.removeEventListener('abort', stop) }
+  return new Promise((resolve, reject) => {
+    let pending = live.length
+    let next = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const cleanup = () => { clearTimeout(timer); outer?.removeEventListener('abort', stop) }
+    const stop = () => { cleanup(); controller.abort(outer?.reason); reject(outer?.reason) }
+    const settle = () => { if (--pending === 0) { cleanup(); resolve(undefined) } }
+    const start = () => {
+      if (next >= live.length || controller.signal.aborted) return
+      const endpoint = live[next++]
+      clearTimeout(timer)
+      timer = setTimeout(start, options.staggerMs ?? overpassTiming.staggerMs)
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(options.timeoutMs ?? overpassTiming.timeoutMs)])
+      fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { signal })
+        .then(async response => {
+          if (!response.ok) throw new OverpassError(`HTTP ${response.status}`)
+          return readOverpass(await response.text())
+        })
+        .then(elements => {
+          if (controller.signal.aborted) return
+          cleanup()
+          controller.abort()
+          resolve({ elements, endpoint })
+        }, error => {
+          if (controller.signal.aborted) return
+          errors.push(`${endpoint}: ${String(error?.message ?? error)}`)
+          if (error instanceof OverpassError && error.permanent) skipped.set(endpoint, { reason: error.message, until: Date.now() + SKIP_MS })
+          // A fast failure hands over to the next server at once instead of waiting for the stagger.
+          start()
+          settle()
+        })
+    }
+    if (outer?.aborted) stop()
+    else { outer?.addEventListener('abort', stop, { once: true }); start() }
+  })
 }
 
 /** Fetch one Overpass query with the cache and retry policy described at the top of this file. */

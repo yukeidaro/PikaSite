@@ -428,9 +428,10 @@ async function municipalityPrefix(code: string, signal: AbortSignal) {
   return (await waitFor(municipalityTable, signal)).get(code)
 }
 
-export async function reverseAddress(position: Position, signal: AbortSignal) {
+export async function reverseAddress(position: Position, signal: AbortSignal, onLocality?: (value: ReturnType<typeof validateReverseAddress>) => void) {
   const result = validateReverseAddress(await json<unknown>(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${position[1]}&lon=${position[0]}`, signal))
   if (result.municipality) return result
+  onLocality?.(result)
   // The reverse service gives a locality and code. Only accept a matching address-search record.
   try {
     const matches = await searchAddress(result.address, signal)

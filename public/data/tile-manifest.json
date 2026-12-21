@@ -1,5 +1,5 @@
 {
-  "retrievedAt": "2026-12-18T16:49:14.797Z",
+  "retrievedAt": "2026-12-21T10:24:04.751Z",
   "catalog": "https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html",
   "tiles": {
     "flood/16/58278/25779": {
@@ -97258,6 +97258,179 @@
       "retrievedAt": "2026-12-18T16:49:14.794Z",
       "path": "tiles/steep/16/57245/26148.png",
       "bytes": 1783
+    },
+    "flood/16/57837/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.220Z",
+      "path": "tiles/flood/16/57837/26025.png",
+      "bytes": 1607
+    },
+    "flood/16/57837/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57837/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.294Z",
+      "path": "tiles/flood/16/57837/26026.png",
+      "bytes": 2835
+    },
+    "flood/16/57838/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.297Z",
+      "path": "tiles/flood/16/57838/26025.png",
+      "bytes": 1940
+    },
+    "flood/16/57838/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/01_flood_l2_shinsuishin_data/16/57838/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.297Z",
+      "path": "tiles/flood/16/57838/26026.png",
+      "bytes": 2096
+    },
+    "surge/16/57837/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/03_hightide_l2_shinsuishin_data/16/57837/26025.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.303Z"
+    },
+    "surge/16/57837/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/03_hightide_l2_shinsuishin_data/16/57837/26026.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.382Z"
+    },
+    "surge/16/57838/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/03_hightide_l2_shinsuishin_data/16/57838/26025.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.384Z"
+    },
+    "surge/16/57838/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/03_hightide_l2_shinsuishin_data/16/57838/26026.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.385Z"
+    },
+    "tsunami/16/57837/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/04_tsunami_newlegend_data/16/57837/26025.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.385Z"
+    },
+    "debris/16/57837/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_dosekiryukeikaikuiki/16/57837/26025.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.477Z"
+    },
+    "tsunami/16/57837/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/04_tsunami_newlegend_data/16/57837/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.477Z",
+      "path": "tiles/tsunami/16/57837/26026.png",
+      "bytes": 2715
+    },
+    "tsunami/16/57838/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/04_tsunami_newlegend_data/16/57838/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.478Z",
+      "path": "tiles/tsunami/16/57838/26025.png",
+      "bytes": 750
+    },
+    "tsunami/16/57838/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/04_tsunami_newlegend_data/16/57838/26026.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.478Z",
+      "path": "tiles/tsunami/16/57838/26026.png",
+      "bytes": 3293
+    },
+    "debris/16/57837/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_dosekiryukeikaikuiki/16/57837/26026.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.582Z"
+    },
+    "debris/16/57838/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_dosekiryukeikaikuiki/16/57838/26025.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.583Z"
+    },
+    "debris/16/57838/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_dosekiryukeikaikuiki/16/57838/26026.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.583Z"
+    },
+    "steep/16/57837/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_kyukeishakeikaikuiki/16/57837/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.583Z",
+      "path": "tiles/steep/16/57837/26025.png",
+      "bytes": 4858
+    },
+    "steep/16/57837/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_kyukeishakeikaikuiki/16/57837/26026.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.660Z"
+    },
+    "landslip/16/57837/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_jisuberikeikaikuiki/16/57837/26025.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.663Z"
+    },
+    "steep/16/57838/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_kyukeishakeikaikuiki/16/57838/26026.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.663Z"
+    },
+    "steep/16/57838/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_kyukeishakeikaikuiki/16/57838/26025.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.663Z",
+      "path": "tiles/steep/16/57838/26025.png",
+      "bytes": 4626
+    },
+    "dem/14/14459/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14459/6506.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.706Z",
+      "path": "tiles/dem/14/14459/6506.png",
+      "bytes": 35623
+    },
+    "dem/14/14460/6505": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14460/6505.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.724Z",
+      "path": "tiles/dem/14/14460/6505.png",
+      "bytes": 34161
+    },
+    "landslip/16/57837/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_jisuberikeikaikuiki/16/57837/26026.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.736Z"
+    },
+    "dem/14/14460/6506": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14460/6506.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.738Z",
+      "path": "tiles/dem/14/14460/6506.png",
+      "bytes": 19476
+    },
+    "landslip/16/57838/26025": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_jisuberikeikaikuiki/16/57838/26025.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.739Z"
+    },
+    "landslip/16/57838/26026": {
+      "url": "https://disaportaldata.gsi.go.jp/raster/05_jisuberikeikaikuiki/16/57838/26026.png",
+      "status": 404,
+      "retrievedAt": "2026-12-21T10:24:04.742Z"
+    },
+    "dem/14/14460/6504": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14460/6504.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.745Z",
+      "path": "tiles/dem/14/14460/6504.png",
+      "bytes": 48931
+    },
+    "dem/14/14460/6507": {
+      "url": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14460/6507.png",
+      "status": 200,
+      "retrievedAt": "2026-12-21T10:24:04.751Z",
+      "path": "tiles/dem/14/14460/6507.png",
+      "bytes": 14312
     }
   }
 }

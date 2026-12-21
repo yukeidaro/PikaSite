@@ -1,6 +1,7 @@
 import { BriefMap, ring } from './BriefMap'
+import { depthRange } from '../format'
 import { lazyRetry } from '../lazyRetry'
-import { assetLabel } from '../engine/powerLabels'
+import { assetLabel, stationDistanceNote } from '../engine/powerLabels'
 import { briefCallouts, voltageLegend, type Section } from './siteBrief'
 import { officialLayers, type OverlayId } from '../officialLayers'
 import { visiblePadding } from './mapFrame'
@@ -37,8 +38,10 @@ const mapLayers = [...DISPLAY_LAYERS, 'slope'] as const
 
 
 function overviewPoints(evaluation?: Evaluation | null) {
-  return evaluation?.candidates?.flatMap(route => route.road ?? route.straight) ??
-    (evaluation?.nearestSupply ? [evaluation.nearestSupply.coordinates] : [])
+  return [
+    ...(evaluation?.candidates?.flatMap(route => route.road ?? route.straight) ?? []),
+    ...(evaluation?.nearestSupply ? [evaluation.nearestSupply.coordinates] : []),
+  ]
 }
 
 export type DrawMode = 'none' | 'polygon' | 'rectangle' | 'edit' | 'block'
@@ -372,7 +375,6 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
       map.addLayer({id:'fill-zones',source:'fill-zones',type:'fill',filter:['in','k','1','2'],paint:{'fill-color':['match',['get','k'],'1','#0072b2','#e69f00'],'fill-opacity':0.36}},'lot-fill')
       map.addSource('gsiLines', GSI_POWER_SOURCE)
       map.addLayer(GSI_POWER_LAYER)
-      map.addLayer({id:'survey-roads', type:'line', source:'gsiLines', 'source-layer':'road', minzoom:14, layout:{visibility:'none'}, paint:{'line-opacity':0}})
       map.addLayer({ id: 'substation-points', type: 'circle', source: 'asset-points', filter: ['==', ['get', 'kind'], 'substation'], paint: { 'circle-radius': 5, 'circle-color': '#a9742f', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } })
       map.addLayer({ id: 'dc-points', type: 'circle', source: 'asset-points', filter: ['in', ['get', 'kind'], ['literal', ['dc', 'dc-uncommissioned']]], paint: { 'circle-radius': 5, 'circle-color': ['case', ['==', ['get', 'kind'], 'dc'], '#346e9c', '#858d96'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } })
       map.addLayer({ id: 'site-fill', type: 'fill', source: 'site', paint: { 'fill-color': '#35877e', 'fill-opacity': .1 } })
@@ -503,7 +505,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     if (!ready || !map) return
     const normal = new Map<string, boolean>([
       ['pale', props.basemap === 'pale'], ['std', props.basemap === 'std'], ['seamlessphoto', props.basemap === 'seamlessphoto'],
-      ['survey-roads', props.view === 'site' && props.external], ['slope', props.layers.slope],
+      ['slope', props.layers.slope],
       ['gsiLines', props.layers.gsiLines && props.external], ['power-lines', props.layers.lines && props.view !== 'japan'],
       ['substation-points', props.layers.substations && props.view !== 'japan'], ['substation-area', props.layers.substations && props.view !== 'japan'],
       ['dc-points', props.layers.dc && props.view !== 'japan'], ['water-volume', waterVisible], ['water-top-edge', waterVisible],
@@ -689,7 +691,9 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map || (props.mode === 'none' && !props.addressFocus)) return
-    if (props.addressFocus) {
+    if (props.mode !== 'none') {
+      map.stop().jumpTo({pitch:0, bearing:0})
+    } else if (props.addressFocus) {
       setBrief(false)
       const [lng, lat] = props.addressFocus
       const results=latest.current.registryResults
@@ -699,7 +703,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
         const width=map.getContainer().clientWidth
         map.fitBounds([[w,s],[e,n]],{...camera,maxZoom:18,padding:{left:width>850?450:36,top:50,right:50,bottom:50}})
       } else map.flyTo({...camera,center:[lng,lat],zoom:15})
-    } else map.jumpTo({pitch:0, bearing:0})
+    }
     setAutoRotate(false)
     setOverview(false); setInspection(null)
   }, [ready, props.mode, props.addressFocus])
@@ -752,6 +756,16 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     const markers: maplibregl.Marker[] = []
     const endpoints = candidates.map(r => ({ point: r.straight[1], name: r.label?.[props.lang], tap: r.kind === 'tap' }))
     if (landing && nearest) endpoints.push({ point: nearest.coordinates, name: assetLabel(nearest)[props.lang], tap: false })
+    const distinctNearest = nearest && !landing && !candidates.some(r => r.kind === 'substation' && r.candidateId === nearest.id)
+    if (!brief && overview && distinctNearest) {
+      const element = document.createElement('button')
+      element.className = 'supply-endpoint'
+      element.dataset.testid = 'nearest-station'
+      element.textContent = assetLabel(nearest, 'substation')[props.lang]
+      element.title = stationDistanceNote[props.lang]
+      element.onclick = event => { event.stopPropagation(); latest.current.jump('power') }
+      markers.push(new maplibregl.Marker({ element, anchor: 'top', offset: [0, 7] }).setLngLat([nearest.coordinates[0], nearest.coordinates[1]]).addTo(map))
+    }
     if (!brief && overview) for (const endpoint of endpoints) {
       const element = document.createElement('button')
       element.className = 'supply-endpoint'
@@ -1020,7 +1034,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView(props, ref)
     {capacityNote(props.evaluation, props.lang) && <p className="capacity-note">{capacityNote(props.evaluation, props.lang)}</p>}
     {fallback && props.basemap === 'seamlessphoto' && <span className="aerial-fallback">{aerialNote[props.lang]}</span>}
       {props.mode === 'none' && props.evaluation && <>
-        {!brief && waterVisible && props.flood && (props.flood.maxLower ?? 0) > 0 && <span data-testid="water-volume">{props.flood.maxLower}–{props.flood.maxUpper ?? '∞'} m · {tr('waterVolume',props.lang)}</span>}
+        {!brief && waterVisible && props.flood && (props.flood.maxLower ?? 0) > 0 && <span data-testid="water-volume">{depthRange(props.flood.maxLower, props.flood.maxUpper, props.lang)} · {tr('waterVolume',props.lang)}</span>}
       {overview && !props.evaluation.ocean && <div className="connection-caption mono">{routeSummary(props.evaluation.gridEstimate, props.lang)}</div>}
       {overview && props.evaluation.ocean && props.evaluation.nearestSupply && <div className="connection-caption mono">{props.evaluation.nearestSupply.km.toFixed(2)} km · {props.evaluation.nearestSupply.voltage ? `${props.evaluation.nearestSupply.voltage / 1000} kV` : tr('voltageUnknown', props.lang)} · {tr('candidateOnly', props.lang)}</div>}
       </>}
