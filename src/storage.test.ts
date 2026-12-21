@@ -112,10 +112,21 @@ describe('persisted shortlist boundary', () => {
     expect(answerLog(restored.sites)[0].record.capacityKva).toBe('2500')
   })
   it('explicitly clears the shortlist and all precise-coordinate recovery copies, not unrelated data', () => {
-    const store = new Map([['sitecheck:shortlist:v1', 'coordinates'], ['sitecheck:shortlist:v1:recovery', 'backup'], ['sitecheck:shortlist:v1:recovery:123', 'backup2'], ['sitecheck:external-services:v1', 'false'], ['another-app', 'keep']])
+    const store = new Map([['sitecheck:shortlist:v1', 'coordinates'], ['sitecheck:shortlist:v1:recovery', 'backup'], ['sitecheck:shortlist:v1:recovery:123', 'backup2'], ['pika:requirement-profile:test', 'profile'], ['sitecheck:external-services:v1', 'false'], ['another-app', 'keep']])
     vi.stubGlobal('localStorage', { get length() { return store.size }, key: (index: number) => [...store.keys()][index], removeItem: (key: string) => store.delete(key) })
     clearLocalSiteData()
     expect([...store.keys()]).toEqual(['sitecheck:external-services:v1', 'another-app'])
+  })
+  it('round-trips candidate matching evidence without losing the candidate if optional evidence is damaged', () => {
+    const saved = valid()
+    saved.matchFacts = { fiberGbps: 100, fiberRoutes: 2, residenceM: 0 }
+    saved.evaluation.floodDepth = { lower: 3, upper: 5, complete: false }
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) })
+    writeSaved([saved])
+    expect(readSaved()).toMatchObject({ error: false, sites: [{ matchFacts: saved.matchFacts, evaluation: { floodDepth: saved.evaluation.floodDepth } }] })
+    store.set('sitecheck:shortlist:v1', JSON.stringify({ version: 1, sites: [{ ...saved, matchFacts: { fiberRoutes: -1 } }] }))
+    expect(readSaved()).toMatchObject({ error: true, sites: [{ site: { id: saved.site.id }, matchFacts: undefined }] })
   })
   it('accepts and round-trips the complete current schema', () => {
     const saved = valid()

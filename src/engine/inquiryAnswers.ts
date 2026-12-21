@@ -49,7 +49,7 @@ export function boundaryRecords(saved: Pick<SavedSite, 'site' | 'inquiries'> | u
   if (!saved || saved.site.polygon === site?.polygon || JSON.stringify(saved.site.polygon.geometry) === JSON.stringify(site?.polygon.geometry)) return records
   return Object.fromEntries(Object.entries(records).map(([id, record]) => {
     const next = record.mapCheck ? { ...record, mapCheck: undefined } : record
-    return [id, hasRecordedAnswer(record) ? { ...next, beforeBoundary: true } : next]
+    return [id, hasRecordedAnswer(record) || record.registryChecked || record.prefecture?.outcome ? { ...next, beforeBoundary: true } : next]
   }))
 }
 

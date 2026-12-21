@@ -123,7 +123,7 @@ export const UI = {
   viewSavedAssumptions: text('保存時の前提を表示', 'View saved assumptions'),
   draftInputs: text('希望受電時期・増設計画（入力すると文面に入ります）', 'Supply date and expansion plan (included in the generated draft)'),
   localData: text('このブラウザの候補地データ', 'Candidate data in this browser'),
-  clearDataWarning: text('復旧用コピーにも正確な座標・計画・前提が含まれます。全削除は保存候補地とすべての復旧コピーを消去します。', 'Recovery copies also contain precise coordinates, plans and assumptions. Clear all removes the shortlist and every recovery copy.'),
+  clearDataWarning: text('復旧用コピーにも正確な座標・計画・前提が含まれます。全削除は保存候補地、要件プロファイル、すべての復旧コピーを消去します。', 'Recovery copies also contain precise coordinates, plans and assumptions. Clear all removes the shortlist, requirement profiles and every recovery copy.'),
   clearData: text('ローカル候補地データを全削除', 'Clear all local candidate data'),
   confirmClearData: text('保存候補地と復旧コピーの削除を確定', 'Confirm deletion of candidates and recovery copies'),
   dataCleared: text('候補地と復旧コピーを削除しました', 'Candidates and recovery copies deleted'),

@@ -173,6 +173,8 @@ export type ExistingFeatures = {
 export type Evaluation = {
   powerAnswer?: PowerAnswer
   separation?: { minimumM: number; nearestM: number | null; verdict: Verdict; source?: 'zoning' | 'osm' }
+  /** Highest sampled flood depth bounds and whether every sampled point was classified. */
+  floodDepth?: { lower: number; upper: number | null; complete: boolean }
   zoningNames?: Text
   planning?: import("./engine/planningData").PlanningResult
   landUse?: import("./engine/landUseData").LandResult
@@ -243,4 +245,11 @@ export type RegulatorySource = { url: string; title: string; section: string; qu
 export type MunicipalRule = { id: string; topic: string; excerpt: Text; sources: RegulatorySource[] }
 export type MunicipalOffice = { id: string; name: string; division: string; url: string; phone?: string; email?: string; sources: RegulatorySource[] }
 export type MunicipalData = { municipality: string; retrievedAt: string; offices: MunicipalOffice[]; rules: MunicipalRule[] }
-export type SavedSite = { site: Site; assumptions: Assumptions; evaluation: Evaluation; savedAt: string; layout?: LayoutInput; inquiries?: InquiryRecords }
+export type CandidateMatchFacts = {
+  powerMw?: number
+  fiberGbps?: number
+  powerLines?: number
+  fiberRoutes?: number
+  residenceM?: number
+}
+export type SavedSite = { site: Site; assumptions: Assumptions; evaluation: Evaluation; savedAt: string; layout?: LayoutInput; inquiries?: InquiryRecords; matchFacts?: CandidateMatchFacts }
