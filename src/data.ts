@@ -255,41 +255,34 @@ export function mergeAssets(collections: Assets[]): Assets {
 
 const powerCache = new Map<string, Promise<Assets>>()
 let regionsPromise: Promise<{ regions: Region[] }> | undefined
+export function bundledPowerRegions() {
+  return regionsPromise ??= json<{ regions: Region[] }>(dataUrl('power-manifest.json')).catch(error => { regionsPromise = undefined; throw error })
+}
+export function bundledPowerAssets(file: string) {
+  let request = powerCache.get(file)
+  if (!request) {
+    request = json<unknown>(dataUrl(file)).then(value => validateGeoJSON(value, 'power')).catch(error => { powerCache.delete(file); throw error })
+    powerCache.set(file, request)
+  }
+  return request
+}
 export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, allowLive = externalServices, onPrimary?: (value: PowerData) => void, runtimeOnly = false, surroundingsOnly = false): Promise<PowerData> {
   const [lon, lat] = centroid(site).geometry.coordinates
   let bundledRegion: Region | undefined
   try {
-    regionsPromise ??= json<{ regions: Region[] }>(dataUrl('power-manifest.json')).catch(error => { regionsPromise = undefined; throw error })
-    const manifest = await (signal ? waitFor(regionsPromise, signal) : regionsPromise)
+    const request = bundledPowerRegions()
+    const manifest = await (signal ? waitFor(request, signal) : request)
     const region = runtimeOnly ? undefined : manifest.regions.find(r => lon >= r.bbox[0] && lat >= r.bbox[1] && lon <= r.bbox[2] && lat <= r.bbox[3])
     bundledRegion = region
     if (region) {
-      let request = powerCache.get(region.id)
-      if (!request) {
-        request = json<unknown>(dataUrl(region.file)).then(value => validateGeoJSON(value, 'power')).catch(error => { powerCache.delete(region.id); throw error })
-        powerCache.set(region.id, request)
-      }
+      const request = bundledPowerAssets(region.file)
       const roadFiles = region.roadFiles?.filter(({ bbox: [w, s, e, n] }) =>
         lon + .05 / Math.cos(lat * Math.PI / 180) >= w && lon - .05 / Math.cos(lat * Math.PI / 180) <= e && lat + .05 >= s && lat - .05 <= n) ?? []
-      const roads = roadFiles.map(({ file }) => {
-        let cached = powerCache.get(file)
-        if (!cached) {
-          cached = json<unknown>(dataUrl(file)).then(value => validateGeoJSON(value, 'power')).catch(error => { powerCache.delete(file); throw error })
-          powerCache.set(file, cached)
-        }
-        return cached
-      })
+      const roads = roadFiles.map(({ file }) => bundledPowerAssets(file))
       const settledRoads = Promise.allSettled(roads)
       const siteBounds = bbox(site)
       const featureFiles = region.featureFiles?.filter(({ bbox: [w, s, e, n] }) => siteBounds[0] >= w && siteBounds[1] >= s && siteBounds[2] <= e && siteBounds[3] <= n) ?? []
-      const localFeatures = Promise.allSettled(featureFiles.map(({ file }) => {
-        let cached = powerCache.get(file)
-        if (!cached) {
-          cached = json<unknown>(dataUrl(file)).then(value => validateGeoJSON(value, 'power')).catch(error => { powerCache.delete(file); throw error })
-          powerCache.set(file, cached)
-        }
-        return cached
-      }))
+      const localFeatures = Promise.allSettled(featureFiles.map(({ file }) => bundledPowerAssets(file)))
       const primary = await (signal ? waitFor(request, signal) : request)
       if (roads.length || featureFiles.length) onPrimary?.({ assets: primary, region, state: 'bundled', retrievedAt: region.retrievedAt, roadsUnknown: true, roadsPending: true, featuresUnknown: true, roadReason: text('道路・現況データ取得待ち（電力・既存DCデータは保持）。到着後に自動更新します。', 'Road / existing feature data pending (power / existing DC retained). Updates automatically on arrival.') })
       const roadResults = await (signal ? waitFor(settledRoads, signal) : settledRoads)
@@ -524,7 +517,7 @@ export async function loadLotCells(bounds: number[], knownInzai = false): Promis
   return parts.flat()
 }
 
-const prefectureNames = '北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ')
+export const prefectureNames = '北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ')
 export function fillPrefecture(code:string|undefined,address:string) {
   if (code && /^(0[1-9]|[1-3]\d|4[0-7])\d{3}$/.test(code)) return code.slice(0,2)
   const index = prefectureNames.findIndex(name=>address.trim().startsWith(name))

@@ -1,0 +1,34 @@
+.match-toolbar, .match-pair-summary, .match-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.match-toolbar h3 { margin-right: auto }
+.requirement-matching > * + *, .match-detail > * + * { margin-top: 16px }
+.match-scroll { overflow: auto; max-height: 48dvh; border: 1px solid var(--border); border-radius: var(--radius-md) }
+.match-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px }
+.match-table th, .match-table td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere }
+.match-table tbody tr:last-child > * { border-bottom: 0 }
+.match-table thead th { background: var(--secondary) }
+.match-matrix thead th { position: sticky; top: 0; z-index: 1 }
+.match-matrix tr > :first-child { min-width: 190px; width: 30%; position: sticky; left: 0; background: var(--card); border-right: 1px solid var(--border) }
+.match-matrix thead tr > :first-child { background: var(--secondary); z-index: 2 }
+.match-matrix td { min-width: 140px; padding: 6px }
+.match-table small, .match-dc-list small, .match-metros small { display: block; color: var(--muted) }
+.match-link { color: var(--ink); text-align: left; text-decoration: underline; text-underline-offset: 3px }
+.match-cell { width: 100%; padding: 6px; display: block; background: transparent; border: 0; border-radius: var(--radius-sm); font: inherit; text-align: left; cursor: pointer }
+.match-cell:hover { background: var(--secondary) }
+.match-cell:focus-visible { outline-offset: -2px }
+.match-ranking ol, .match-dc-list { padding-inline-start: 22px }
+.match-ranking li + li, .match-dc-list li + li { margin-top: 8px }
+.match-ranking li > * { margin-inline-end: 10px }
+.match-ranking small { color: var(--muted) }
+.match-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin-top: 12px }
+.match-editor label { display: grid; gap: 4px; font-size: 13px }
+.match-editor input, .match-editor select { width: 100%; min-width: 0; font: inherit; padding: 8px 10px; min-height: 40px }
+.match-editor .notice { margin-top: 12px }
+.match-choices ul { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 6px 0 0; list-style: none }
+.match-footer { justify-content: flex-end }
+.match-delete { margin-right: auto }
+.match-detail h3 { font-size: 14px }
+.match-dialog .match-detail td:nth-child(3) { min-width: 96px }
+.match-metros { margin-top: 6px }
+.match-metros div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding-block: 4px }
+.match-metros dd { margin: 0 }
+.match-km { white-space: nowrap }

@@ -43,13 +43,18 @@ export function clearProjects() {
   if (user) for (const e of entries()) projectWrite(e.key,null,localStorage)
 }
 const shortlist = 'sitecheck:shortlist:v1'
+export const profilePrefix = 'pika:requirement-profile:'
+export function profileKeys() {
+  const account = user ? prefix() : ''
+  return keys(localStorage).filter(key => key.startsWith(account + profilePrefix)).map(key => key.slice(account.length))
+}
 /**
  * The keys kept in the account. Every key saved with projectWrite must be listed: one that was missing
  * was uploaded once, never read back, and then refused as a duplicate on each later save.
  * The email sender's own name and phone stay in this browser.
  */
 export function allowed(key:string) {
-  return key !== 'pika:mail:sender' && (['site:', 'pika:draft:', 'pika:working:', 'pika:survey:', 'pika:mail:', 'pika:mail-sent:'].some(p=>key.startsWith(p)) || ['pika:survey-author','pika:agent-conversation','pikasite:conversation:v1'].includes(key))
+  return key !== 'pika:mail:sender' && (['site:', 'pika:draft:', 'pika:working:', 'pika:survey:', 'pika:mail:', 'pika:mail-sent:', profilePrefix].some(p=>key.startsWith(p)) || ['pika:survey-author','pika:agent-conversation','pikasite:conversation:v1'].includes(key))
 }
 export function cleanSurvey(raw:string) {
   const form = JSON.parse(raw)

@@ -130,6 +130,7 @@ const offices = {
 } satisfies Record<string, { topic: Text; questions: Text[] }>
 
 export type PhoneOffice = keyof typeof offices
+export const inquiryTopics = () => Object.entries(offices).map(([id, { topic }]) => [id, topic] as const)
 
 export function phoneInquiry(id: PhoneOffice, site: Site, lang: Lang, ai = false, override?:Text[]) {
   const office = offices[id]

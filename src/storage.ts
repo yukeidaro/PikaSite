@@ -1,4 +1,4 @@
-import { clearProjects, cloudAccount, projectRead, projectWrite, savedProjects } from './backend/cloudStore'
+import { clearProjects, cloudAccount, profilePrefix, projectRead, projectWrite, savedProjects } from './backend/cloudStore'
 import samples from '../public/data/samples.json'
 import { restoreImport } from './engine/addressLots'
 import { UTILITIES } from './data/utilitySources'
@@ -92,7 +92,7 @@ export function clearLocalSiteData() {
     for (const key of keys) if (key?.startsWith(workingPrefix) || key === "pika:agent-conversation" || key === "pikasite:conversation:v1") sessionStorage.removeItem(key)
   }
   const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-  for (const key of keys) if (key === KEY || key?.startsWith(`${KEY}:recovery`) || key?.startsWith('pika:survey:') || key?.startsWith('pika:draft:')) localStorage.removeItem(key)
+  for (const key of keys) if (key === KEY || key?.startsWith(`${KEY}:recovery`) || key?.startsWith('pika:survey:') || key?.startsWith('pika:draft:') || key?.startsWith(profilePrefix)) localStorage.removeItem(key)
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'
@@ -229,6 +229,20 @@ export function isSaved(value: unknown): value is SavedSite {
     && isAssumptions(assumptions)
     && (value.inquiries === undefined || isInquiries(value.inquiries))
 }
+function restoreMatchingEvidence(saved: SavedSite) {
+  // Invalid optional evidence must not hide an otherwise readable candidate.
+  const { matchFacts: facts, evaluation: { floodDepth: depth, ...evaluation } } = saved
+  const matchFacts = isRecord(facts) && !Array.isArray(facts) && (['powerMw', 'fiberGbps', 'powerLines', 'fiberRoutes', 'residenceM'] as const).every(key => {
+    const value = facts[key]
+    return value === undefined || finite(value) && value >= 0 && (!(key === 'powerLines' || key === 'fiberRoutes') || Number.isInteger(value))
+  }) ? facts : undefined
+  const floodDepth = isRecord(depth) && finite(depth.lower) && depth.lower >= 0
+    && (depth.upper === null || finite(depth.upper) && depth.upper >= depth.lower) && typeof depth.complete === 'boolean' ? depth : undefined
+  return {
+    site: { ...saved, matchFacts, evaluation: { ...evaluation, floodDepth } },
+    error: facts !== matchFacts || depth !== floodDepth,
+  }
+}
 export function readSaved(): { sites: SavedSite[]; error: boolean } {
   try {
     const raw = cloudAccount() ? JSON.stringify({version:1,sites:savedProjects()}) : localStorage.getItem(KEY)
@@ -247,7 +261,9 @@ export function readSaved(): { sites: SavedSite[]; error: boolean } {
         }))
         const score = Math.min(evaluation.score, Math.round(categories.reduce((sum, category) => sum + category.score, 0)))
         const verdict = score < 50 ? 'fail' : evaluation.verdict === 'pass' && (score < 70 || categories.some(c => c.verdict === 'fail')) ? 'caution' : evaluation.verdict
-        sites.push({ ...migrated, site:restoreSite(migrated.site), evaluation: { ...evaluation, categories, score, verdict } })
+        const restored = restoreMatchingEvidence({ ...migrated, site:restoreSite(migrated.site), evaluation: { ...evaluation, categories, score, verdict } })
+        sites.push(restored.site)
+        error ||= restored.error
       }
       else error = true
     }
