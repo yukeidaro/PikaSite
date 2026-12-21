@@ -140,10 +140,16 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
     preview: { headers: securityHeaders },
     server: { headers: securityHeaders },
     build: {
+      // Modern browsers preload modules natively; older browsers still follow the import graph.
+      modulePreload: { polyfill: false },
       minify: 'terser',
       terserOptions: { ecma: 2020, compress: { passes: 3 }, format: { comments: false } },
       rollupOptions: {
         output: {
+          // Avoid repeating long chunk names throughout lazy import dependency lists.
+          entryFileNames: 'assets/[hash].js',
+          chunkFileNames: 'assets/[hash].js',
+          assetFileNames: 'assets/[hash][extname]',
           // Vite preloads dependencies. Avoid repeating transitive side-effect imports in each lazy entry.
           hoistTransitiveImports: false,
           onlyExplicitManualChunks: true,

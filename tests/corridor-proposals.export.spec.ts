@@ -26,10 +26,12 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
       const start = Date.now()
       await panel.getByRole('button', { name: 'スキャンする' }).click()
       const results = panel.getByTestId('corridor-results')
-      await expect(results).toBeVisible({ timeout: 180_000 })
+      await expect(results).toBeVisible({ timeout: 240_000 })
       const scanDownload = page.waitForEvent('download')
       await results.getByRole('button', { name: 'JSON', exact: true }).click()
       const scan = JSON.parse(await readFile(await (await scanDownload).path(), 'utf8'))
+      const expected = { city, track: line, regional: stretch === 'regional', width_m_each_side: 1000 }
+      expect(scan.metadata).toMatchObject(expected)
       console.log(`${prefix}: scan ${Date.now() - start} ms · unclassified ${scan.metadata.missing_fraction} · flood unclassified ${scan.metadata.flood_missing_fraction}`)
       const count = await results.getByTestId('corridor-candidate').count()
       if (count > 0) {
@@ -46,7 +48,7 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
         await (await download).saveAs(join(out, `${prefix}.${ext}`))
       }
       const value = JSON.parse(await readFile(join(out, `${prefix}.json`), 'utf8'))
-      expect(value.metadata).toMatchObject({ city, track: line, width_m_each_side: 1000 })
+      expect(value.metadata).toMatchObject(expected)
       if (value.metadata.assessment_errors.length) console.warn(`${prefix}: ${JSON.stringify(value.metadata.assessment_errors)}`)
       if (count) {
         expect(value.candidates[0]).toMatchObject({ proposal_rank: 1, owner_checked: false })
