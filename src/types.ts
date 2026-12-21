@@ -81,6 +81,7 @@ export type RasterStats = {
   severe: number
   unclassified: number
   depthBands?: {lower:number; upper:number|null}[]
+  materialDepthSamples?: number
   maxLower: number | null
   maxUpper: number | null
   meanLower: number | null

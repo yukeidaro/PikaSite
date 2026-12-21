@@ -57,6 +57,19 @@ class OpenLandTests(unittest.TestCase):
         image = classify_photo(Image.fromarray(data))
         self.assertEqual([int(image[100, x]) for x in (32, 96, 160, 224)], [1, 2, 3, 4])
 
+    def test_looks_for_compact_contrast_on_asphalt_and_gray_gravel_texture(self):
+        data = np.full((256, 256, 3), 100, dtype=np.uint8)
+        data[36:42, 39:43] = 178
+        data[96:102, 119:123] = 25
+        data[150:152, 10:140] = 190
+        yy, xx = np.indices((60, 60))
+        data[190:250, 170:230] = (144 + 8 * ((yy + xx) % 2 * 2 - 1))[..., None]
+        classes = classify_photo(Image.fromarray(data))
+        self.assertEqual(classes[38, 41], 8)
+        self.assertEqual(classes[98, 121], 8)
+        self.assertNotEqual(classes[151, 60], 8)
+        self.assertEqual(classes[211, 210], 7)
+
 
 if __name__ == "__main__":
     unittest.main()

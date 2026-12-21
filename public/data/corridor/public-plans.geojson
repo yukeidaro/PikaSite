@@ -1,0 +1,35 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "higashi-shizuoka-south-west",
+        "status": "soundingResults",
+        "publishedOn": "2024-02-26",
+        "retrievedOn": "2026-12-22",
+        "source": "https://www.pref.shizuoka.jp/machizukuri/chiikishinko/miryokuchiiki/1040208/1056713.html",
+        "geometrySource": "https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/056/713/02.pdf"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[138.412381,34.983331],[138.412397,34.983439],[138.413407,34.984049],[138.414215,34.983217],[138.413261,34.982594],[138.413076,34.982611],[138.412381,34.983331]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "higashi-shizuoka-south-east",
+        "status": "interimUseTender",
+        "publishedOn": "2026-12-21",
+        "retrievedOn": "2026-12-22",
+        "source": "https://www.pref.shizuoka.jp/kensei/nyusatsukobai/nyusatsusports/1087017.html",
+        "geometrySource": "https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/087/017/03_siryou1.pdf"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[138.413847,34.984316],[138.414204,34.983946],[138.414658,34.984243],[138.414766,34.984232],[138.415106,34.983881],[138.415093,34.983792],[138.414215,34.983217],[138.413407,34.984049],[138.413847,34.984316]]]
+      }
+    }
+  ]
+}

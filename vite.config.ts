@@ -154,7 +154,7 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
           hoistTransitiveImports: false,
           onlyExplicitManualChunks: true,
           // Amortize import and compression overhead across small compatible chunks.
-          experimentalMinChunkSize: 8000,
+          experimentalMinChunkSize: 14000,
           manualChunks(id) {
             // Keep the separately budgeted check form out of the parcel-map dependency cycle.
             if (id.endsWith('/components/PublicCheck.tsx')) return 'PublicCheck'

@@ -40,6 +40,8 @@ npm run fetch:zoning
 
 [AIGIDの法務省登記所備付地図（2026年版）](https://www.geospatial.jp/ckan/dataset?q=aigid-moj)（CC BY 4.0）は、対象範囲にかかる公共座標の筆だけを既存の形式で同梱しています。市区町村ごとの出典・取得日・収録可否は `corridor/registry.json` にあります。所有者情報はありません。液状化は[静岡県の第4次地震被害想定・南海トラフ基本ケース](https://www.geospatial.jp/ckan/dataset/shizuokakenhigaisoutei1811-02)（CC BY）と[名古屋市の地震ハザードマップ](https://data.bodik.jp/dataset/231002_0200030000_31)（CC BY 4.0）のPL値を使います。公表範囲外または有効値がない範囲は未確認です。地域別ファイルに配布元と取得日を記録しています。
 
+任意の `corridor/public-plans.geojson` には、静岡県が公表した東静岡駅南口県有地の[西側のサウンディング調査結果](https://www.pref.shizuoka.jp/machizukuri/chiikishinko/miryokuchiiki/1040208/1056713.html)と[東側の暫定利用公募](https://www.pref.shizuoka.jp/kensei/nyusatsukobai/nyusatsusports/1087017.html)を収録しています（**2026年12月22日**取得）。[西側の対象用地図](https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/056/713/02.pdf)と[東側の公募資料の配置図](https://www.pref.shizuoka.jp/_res/projects/default_project/_page_/001/087/017/03_siryou1.pdf)を[登記所備付地図](https://www.geospatial.jp/ckan/dataset/aigid-moj-22102)（CC BY 4.0、**2026年12月21日 UTC**取得）の道路・筆の縁と照合して概略範囲を作成しました。計画の網羅や現時点の利用可否、法的な境界は保証しません。
+
 更新は `node scripts/fetch-corridor.mjs`、`node scripts/fetch-corridor-coverage.mjs --hazards` と `--photos-only`、最後に `node scripts/prepare-data.mjs` を実行します。OSM・登記・液状化の再生成手順は各取得スクリプト（`scripts/fetch-corridor-osm.mjs`、`scripts/moj/corridor_osm.py`、`scripts/moj/corridor.py`、`scripts/moj/corridor_liquefaction.py`）を参照してください。
 
 ## 調査成果表の根拠図

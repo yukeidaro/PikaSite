@@ -1,5 +1,5 @@
 import { parcelPercent, depthRange } from '../format'
-import { assetLabel, hasAssetName } from './powerLabels'
+import { assetLabel, hasAssetName, parseVoltages } from './powerLabels'
 import { lotNote } from './lots'
 import { lotsLabel, registryCheck } from './checklist'
 import { gridEstimate, routeNote, routeSummary, straightLabel } from './roadRoute'
@@ -16,16 +16,7 @@ import { checkExistingFeatures, FEATURE_LIMITATION } from './features'
 import { earthworkLevelText, earthworkSummary, estimateEarthwork, estimateGradingCost, gradingCostText, roughM3 } from './earthwork'
 
 export const routeScoring = text('接続距離は道路沿いの最短候補を使用。未算定なら敷地境界から最寄り変電所までの直線距離を使用。5 km以内で受電電圧の目安に合えば良好。', 'Score the shortest available road route. If none is available, use the straight distance from the parcel boundary to the nearest substation. Pass within 5 km when the voltage matches the receiving guide.')
-export function parseVoltages(value: unknown): number[] {
-  if (typeof value !== 'string' && typeof value !== 'number') return []
-  const parsed = String(value).split(';').map(part => {
-    const match = part.trim().match(/^(\d+(?:\.\d+)?)\s*(kv|v)?$/i)
-    if (!match) return NaN
-    const n = Number(match[1]) * (match[2]?.toLowerCase() === 'kv' ? 1000 : 1)
-    return n >= 1000 ? n : NaN
-  }).filter(Number.isFinite)
-  return [...new Set(parsed)].sort((a, b) => a - b)
-}
+export { parseVoltages } from './powerLabels'
 
 export function parseVoltage(value: unknown): number | null {
   const parsed = parseVoltages(value)
@@ -134,7 +125,7 @@ export function capCategoryScore(id: CategoryKey, score: number, metrics: Metric
   return Math.round(Math.min(score, weight * cap) * 10) / 10
 }
 
-export type PreliminaryScreen = { receivingKw: number; reference: Position; existing?: Evaluation['existing'] }
+export type PreliminaryScreen = { receivingKw: number; reference: Position; existing?: Evaluation['existing']; supply: Nearest | null }
 export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evidence: Evidence, layout?: LayoutInput, routeAssets?: Assets, screen?: PreliminaryScreen): Evaluation {
   const a = assumptions
   const areaM2 = area(site)
@@ -171,8 +162,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   )
   const receiving = receivingVoltages(receivingKw, power.region?.utilityArea)
   const nearestLine = nearestAsset(origin, lines, receiving)
-  const matching = screen ? substations.filter(f => parseVoltages(f.properties.voltage).some(v => receiving.includes(v))) : []
-  const nearestSupply = nearestAsset(site, matching.length ? matching : substations, receiving)
+  const nearestSupply = screen ? screen.supply : nearestAsset(site, substations, receiving)
   const yard = fit.features.features.find(f => f.properties.role === 'substation')
   const yardPoint = screen ? point(screen.reference) : yard && centroid(yard)
   const tapLines = lines.filter(f => f.geometry.type === 'LineString' || f.geometry.type === 'MultiLineString')

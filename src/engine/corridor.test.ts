@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { area, bboxPolygon, booleanPointInPolygon, destination, lineString, multiPolygon, point } from '@turf/turf'
-import { classifyCandidate, corridorBuffer, minimumPieces, scanCorridor, zoningClass } from './corridor'
+import { classifyCandidate, corridorBuffer, minimumPieces, scanCorridor, zoningClass, type PublicPlan } from './corridor'
 
 describe('rail corridor geometry', () => {
   it('buffers the line on both sides by the selected width', () => {
@@ -50,12 +50,15 @@ describe('rail corridor evidence', () => {
     for (let row = 0; row < 256; row++) for (const [left, right, rgb] of [
       [80, 100, [255, 183, 183, 255]], [130, 150, [1, 2, 3, 255]], [175, 180, [255, 216, 192, 255]],
     ] as const) for (let col = left; col < right; col++) pixels.set(rgb, (row * 256 + col) * 4)
+    const closest = point([lon(24), lat(50)], { name: 'Test substation' }, { id: 'node/1' })
+    const farther = point([lon(253), lat(50)], { voltage: '6600' }, { id: 'node/2' })
     const result = await scanCorridor(corridor, zones, [{ x, y, pixels, retrievedAt: '2026-01-01' }], stripe(8, 12),
-      coverage, [point([lon(24), lat(50)])], coverage, 1000, new AbortController().signal)
+      coverage, [closest, farther], coverage, 1000, new AbortController().signal)
     expect(result.candidates).toHaveLength(3)
     expect(result.candidates.some(candidate => candidate.elevated && candidate.reason === 'elevated')).toBe(true)
     expect(result.candidates.some(candidate => candidate.flood?.upper === 3 && candidate.reason === 'flood')).toBe(true)
-    expect(result.candidates.every(candidate => candidate.powerM !== null && candidate.residentialM !== null)).toBe(true)
+    expect(result.candidates.every(candidate => candidate.substation !== null && candidate.residentialM !== null)).toBe(true)
+    expect(result.candidates.find(candidate => candidate.elevated)?.substation).toMatchObject({ id: 'node/1', name: 'Test substation', voltageTag: null })
     const at = (column: number) => [lon(column), lat(128)]
     for (const column of [90, 200]) expect(booleanPointInPolygon(at(column), result.unsuitable!)).toBe(true)
     for (const column of [140, 230]) expect(booleanPointInPolygon(at(column), result.missing!)).toBe(true)
@@ -69,8 +72,17 @@ describe('rail corridor evidence', () => {
     expect(missing.missingShare).toBe(1)
     const outside = await scanCorridor(corridor, zones, [{ x, y, outside: true, retrievedAt: '2026-01-01' }], null, coverage, [], null, 1000, signal)
     expect(outside.candidates).toHaveLength(1)
-    expect(outside.candidates[0]).toMatchObject({ flood: null, powerM: null, rating: 'review' })
+    expect(outside.candidates[0]).toMatchObject({ flood: null, substation: null, rating: 'review' })
     expect(outside.missingShare).toBeLessThan(1)
+  })
+
+  it('flags positive area of a published plan, not a shared edge', async () => {
+    const properties = { id: 'test', status: 'soundingResults', source: 'https://example.invalid/notice',
+      geometrySource: 'https://example.invalid/outline', publishedOn: '2026-01-01', retrievedOn: '2026-01-02' } as const
+    const plans: PublicPlan[] = [{ ...stripe(10, 15), properties }, { ...stripe(190, 210), properties: { ...properties, id: 'edge' } }]
+    const result = await scanCorridor(corridor, zones, [{ x, y, outside: true, retrievedAt: '2026-01-01' }],
+      null, coverage, [], null, 1000, new AbortController().signal, [], undefined, plans)
+    expect(result.candidates[0].publicPlans?.map(plan => plan.id)).toEqual(['test'])
   })
 
   it('cuts severe flood on both sides of a flood tile boundary', async () => {

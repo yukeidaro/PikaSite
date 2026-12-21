@@ -28,7 +28,7 @@ export function currentUseDetails(site: Feature<Polygon>, features: Assets['feat
   const parkingShare = parking ? Math.min(1, area(parking) / total) : null
   const roadTrackShare = Math.min(1, existing.corridorAreaM2 / total)
   const mostlyTraffic = roadTrackShare >= .5
-  const currentUse = buildingShare > 0 ? 'built' : parkingShare !== null && parkingShare >= PROPOSAL.parkingMajority && !mostlyTraffic ? 'open' : 'unknown'
+  const currentUse = buildingShare > 0 ? 'built' : parkingShare !== null && parkingShare >= PROPOSAL.parkingMajority && !mostlyTraffic ? 'parking' : 'unknown'
   const mapped = buildingShare > 0 || parkingShare !== null
   const land = { currentUse, buildingShare: mapped ? buildingShare : null,
     buildingFreeM2: mapped ? largest(buildings ? subtractArea(site, buildings) : site) : null,

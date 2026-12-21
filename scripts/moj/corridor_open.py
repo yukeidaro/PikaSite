@@ -16,7 +16,7 @@ from time import sleep
 
 import mapbox_vector_tile
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 import requests
 import shapely
 from shapely.geometry import box, mapping, MultiPolygon, shape
@@ -34,6 +34,7 @@ OUT = ROOT / "open"
 VZ, PZ, STEP = 16, 18, 6
 GRID = .05  # metric overlay precision; finer than either source
 AREA, RADIUS = 1000, 10
+LARGE_BUILDING_M2, ATTACHED_PARKING_M = 3000, 30
 LAND_TYPES = ("parking", "brownfield", "greenfield", "construction", "grass", "farmland")
 WIDTHS = {"motorway": 30, "motorway_link": 20, "trunk": 24, "trunk_link": 16, "primary": 20,
           "secondary": 16, "tertiary": 12, "service": 6, "track": 4, "path": 3, "footway": 3,
@@ -330,17 +331,73 @@ def get_photo(cache, existing, xy, bundle=False):
 
 
 def classify_photo(image):
-    rgb = np.asarray(image.convert("RGB"), dtype=np.int16)
+    image = image.convert("RGB")
+    rgb = np.asarray(image, dtype=np.int16)
     r, g, b = rgb.transpose((2, 0, 1))
     avg = rgb.mean(axis=2)
     spread = rgb.max(axis=2) - rgb.min(axis=2)
     lo = np.pad(avg, 1, mode="edge")
     neighbors = np.stack([lo[dy:dy+256, dx:dx+256] for dy in range(3) for dx in range(3)])
-    # Visual heuristics only: bright concrete and bright roofs can have the same signature.
-    flags = [(g >= r + 8) & (g >= b + 8), (r >= g + 5) & (g >= b + 8) & (avg >= 65),
-             (spread <= 25) & (avg >= 45) & (avg < 165),
-             (avg >= 165) & (spread <= 45) & ((neighbors.max(0) - neighbors.min(0)) <= 32)]
-    return np.select(flags, [1, 2, 3, 4], default=5).astype(np.uint8)
+    texture = neighbors.max(0) - neighbors.min(0)
+    green = (g >= r + 8) & (g >= b + 8)
+    soil = (r >= g + 5) & (g >= b + 8) & (avg >= 65)
+    neutral = spread <= 25
+    asphalt = neutral & (avg >= 45) & (avg < 165)
+    roof = (avg >= 165) & (spread <= 45) & (texture <= 32)
+    gravel = (spread <= 35) & (avg >= 105) & (avg < 190) & (texture >= 10) & (texture < 48)
+    gravel &= box_share(gravel, 4) >= .50
+    blobs = small_blobs(image.convert("L"))
+    vehicles = blobs & (box_share(asphalt & ~gravel, 7) >= .45)
+    return np.select([green, soil, vehicles, gravel, asphalt, roof], [1, 2, 8, 7, 3, 4], default=5).astype(np.uint8)
+
+
+def box_share(mask, radius):
+    return np.asarray(Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.BoxBlur(radius))) / 255
+
+
+def small_blobs(luminance):
+    delta = np.asarray(luminance, dtype=np.int16) - np.asarray(luminance.filter(ImageFilter.BoxBlur(5)))
+    near = np.zeros(delta.shape, dtype=bool)
+    for sign in (1, -1):
+        detail = (sign * delta) >= 23
+        core = detail & (box_share(detail, 1) >= .44)
+        # Repeated compact contrast patches are a hint; long markings, edges and single pixels are not.
+        compact = core & (box_share(detail, 4) <= .52) & (box_share(detail, 9) <= .16)
+        for dy, dx in [(0, 5), (2, 5), (4, 4), (5, 2), (5, 0), (5, -2), (4, -4), (2, -5)]:
+            compact &= ~(np.roll(detail, (dy, dx), axis=(0, 1)) & np.roll(detail, (-dy, -dx), axis=(0, 1)))
+        near |= np.asarray(Image.fromarray(compact.astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) != 0
+    near[:6, :] = near[-6:, :] = near[:, :6] = near[:, -6:] = False
+    return near
+
+
+def large_building_buffers(region, patches, vector_records):
+    city = region["id"]
+    project, unproject = projector(region)
+    near_sites = shapely.STRtree([project(g) for g, _, _ in patches])
+    osm_cells = read_json(ROOT / f"{city}-current.json")["files"]
+    gsi_full, gsi_seams = [], []
+    for record in vector_records:
+        x, y = map(int, Path(record["file"]).name.split(".")[0].split("-"))
+        edge = tile_box(VZ, x, y).boundary
+        for f in read_json(OUT / record["file"])["features"]:
+            outline = shape(f["geometry"])
+            if outline.distance(edge) < 2e-8:
+                gsi_seams.append(project(outline))
+            elif (building := project(outline)).area >= LARGE_BUILDING_M2:
+                gsi_full.append(building)
+    gsi_full.extend(g for g in polygons(merge(gsi_seams)) if g.area >= LARGE_BUILDING_M2)
+    osm = (project(g) for cell in osm_cells for f in read_json(ROOT / cell["file"])["features"]
+           if f["properties"].get("building") for g in polygons(shapely.make_valid(shape(f["geometry"]))))
+    def near(geometries):
+        for g in geometries:
+            if g.area >= LARGE_BUILDING_M2 and near_sites.query(g, predicate="dwithin", distance=ATTACHED_PARKING_M).size:
+                yield g.buffer(ATTACHED_PARKING_M, quad_segs=12)
+    shapes = [*near(gsi_full), *near(osm)]
+    print(f"{city}: {len(shapes)} large-building buffers near open land", flush=True)
+    return {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": coordinates(unproject(g)), "properties": {}}
+        for g in polygons(merge(shapes))
+    ]}
 
 
 def photo_samples(patches, records):
@@ -396,7 +453,8 @@ def main(cache):
             file = f"{city}.geojson.gz"
             photo_tiles = {f"{x}/{y}": row for (x, y), row in aerial.items() if row.get("path")}
             write_json(OUT / file, {"type": "FeatureCollection", "features": list(photo_samples(patches, aerial)),
-                                     "coverage": mapping(band), "photos": photo_tiles})
+                                     "coverage": mapping(band), "photos": photo_tiles,
+                                     "largeBuildingBuffers": large_building_buffers(region, patches, meta["buildings"]["tiles"])})
             ledger = f"{city}-photo-coverage.json.gz"
             write_json(OUT / ledger, list(aerial.values()))
             statuses = Counter(record["status"] for record in aerial.values())
@@ -406,5 +464,23 @@ def main(cache):
     write_json(OUT / "index.json", manifest)
 
 
+def refresh_evidence():
+    """Recompute derived evidence from the published outlines, buildings and aerial tiles."""
+    manifest = read_json(OUT / "index.json")["regions"]
+    for region in read_json(ROOT / "index.json")["regions"]:
+        meta = manifest[region["id"]]
+        path = OUT / meta["file"]
+        data = read_json(path)
+        patches = [(shape(f["geometry"]), f["properties"]["type"], f["properties"]["rail"]) for f in data["features"]]
+        photos = {tuple(map(int, key.split("/"))): record for key, record in data["photos"].items()}
+        for feature, sample in zip(data["features"], photo_samples(patches, photos), strict=True):
+            feature["properties"]["grid"] = sample["properties"]["grid"]
+        data["largeBuildingBuffers"] = large_building_buffers(region, patches, meta["buildings"]["tiles"])
+        write_json(path, data)
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    if sys.argv[1:] == ["--refresh-evidence"]:
+        refresh_evidence()
+    else:
+        main(*sys.argv[1:])

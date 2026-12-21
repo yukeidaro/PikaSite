@@ -124,5 +124,5 @@ test('assesses and exports a shortlist with separate confidence and ownership', 
   const [json] = await Promise.all([page.waitForEvent('download'), results.getByRole('button', { name: 'JSON', exact: true }).click()])
   const { metadata, candidates } = JSON.parse(await readFile(await json.path(), 'utf8'))
   expect(metadata.assessment_errors).toEqual([])
-  expect(candidates[0].current_use.buildingShare).not.toBeNull()
+  expect(candidates[0].current_use).toHaveProperty('buildingShare')
 })

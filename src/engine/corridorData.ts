@@ -4,7 +4,7 @@ import { bundledSubstations, dataUrl, loadPlanning, pixelTile, tileManifest, wai
 import type { Assets } from '../types'
 import { isRecord, validateGeoJSON } from '../validation'
 import { regionalZoneCode, type PlanningFile } from './planningData'
-import { CORRIDOR, corridorBuffer, corridorTileRange, FLOOD_Z, scanCorridor, type FloodTile, type Rail, type RailwayLand, type Zone } from './corridor'
+import { CORRIDOR, corridorBuffer, corridorTileRange, FLOOD_Z, scanCorridor, type FloodTile, type PublicPlan, type Rail, type RailwayLand, type Zone } from './corridor'
 import { boundsOverlap as overlaps } from './lots'
 import { corridorCities, type CorridorCity, type ScanChoice } from './corridorOptions'
 import { openTypes, type OpenPatch, type OpenScan, type OpenSource, type PhotoTile } from './corridorOpen'
@@ -126,11 +126,33 @@ function loadOpen(city: CorridorCity) {
       if (!photoTile(tile)) throw new Error(`Invalid open-land thumbnail: ${city}/${key}`)
       return [key, tile] as const
     }))
-    return { features: shapes, photos, coverage: { ...coverage, geometry: coverage.geometry },
+    const largeBuildingBuffers = validateGeoJSON(value.largeBuildingBuffers, 'zoning').features.map(feature => {
+      const { geometry } = feature
+      if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') throw new Error('Invalid large-building buffer')
+      return { ...feature, geometry, bbox: bbox(feature) }
+    })
+    return { features: shapes, photos, largeBuildingBuffers, coverage: { ...coverage, geometry: coverage.geometry },
       buildings: reference(region.buildings.source, region.buildings.tiles.map(tile => isRecord(tile) ? tile.retrievedAt : null)),
       osm: reference(region.osm.source, [region.osm.retrievedAt]), aerial: reference(manifest.photo.source, region.photoDates) }
   })().catch(error => { openSets.delete(city); throw error }))
   return openSets.get(city)!
+}
+
+let planNotices: Promise<PublicPlan[]> | undefined
+function publicPlans() {
+  return planNotices ??= json('public-plans.geojson', true).then(value => {
+    if (value === null) return []
+    return validateGeoJSON(value, 'zoning').features.map(({ type, geometry, properties }): PublicPlan => {
+      const { id, source, geometrySource, status, publishedOn, retrievedOn } = properties
+      const validDate = (date: unknown): date is string => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
+      if ((geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') || typeof id !== 'string'
+        || typeof source !== 'string' || !source.startsWith('https://')
+        || typeof geometrySource !== 'string' || !geometrySource.startsWith('https://')
+        || (status !== 'soundingResults' && status !== 'interimUseTender') || !validDate(publishedOn) || !validDate(retrievedOn))
+        throw new Error('Invalid public plan notice')
+      return { type, geometry, properties: { id, source, geometrySource, status, publishedOn, retrievedOn } }
+    })
+  }).catch(error => { planNotices = undefined; throw error })
 }
 
 const liquids = new Map<CorridorCity, Promise<{ features: Assets['features']; source: string; retrievedAt: string } | null>>()
@@ -207,10 +229,11 @@ export async function runCorridor(choice: ScanChoice, preview: RailPreview, widt
   const region = drawn ? metadata.regions.find(region => overlaps(region.bbox, bounds)) : preview.region
   const zones: Zone[] = [], tiles: FloodTile[] = []
   let badTiles = 0
-  const [planning, power, nearby, current, open] = region ? await waitFor(Promise.all([
+  const [planning, power, nearby, current, open, plans] = region ? await waitFor(Promise.all([
     zoningCodes(region).then(codes => Promise.all(codes.map(async code => [code, await loadPlanning(code)] as const))),
     bundledSubstations(region.id), loadTracks(region.id), loadCurrent(region.id),
     blocks ? null : loadOpen(region.id),
+    publicPlans(),
     tileManifest().then(async manifest => {
       const [left, top, right, bottom] = corridorTileRange(bounds)
       const queue: { x: number; y: number }[] = []
@@ -246,10 +269,11 @@ export async function runCorridor(choice: ScanChoice, preview: RailPreview, widt
   const raised = nearby?.filter(rail => rail.properties.elevated && overlaps(bbox(rail), boundsNear)) ?? []
   const elevated = raised.length ? corridorBuffer(raised, CORRIDOR.elevationM) : null
   const result = await scanCorridor(corridor, zones, tiles, elevated, drawn ? null : region?.bbox ?? null,
-    power?.substations ?? [], power?.region.bbox ?? null, minAreaM2, signal, railwayLand, blocks ? undefined : open ?? null)
+    power?.substations ?? [], power?.region.bbox ?? null, minAreaM2, signal, railwayLand, blocks ? undefined : open ?? null, plans)
   const openSources = open ? { buildings: open.buildings, osm: open.osm, aerial: open.aerial } : null
   return { ...result, badTiles, railSource: metadata.source, railDate: metadata.retrievedAt, osmBase: metadata.osmBase,
-    powerDate: power?.region.retrievedAt, current, openSources, lines, bandTracks: nearby, planning: { type: 'FeatureCollection', features: zoningFeatures } satisfies PlanningFile }
+    powerDate: power?.region.retrievedAt, utilityArea: power?.region.utilityArea, current, openSources, lines, bandTracks: nearby,
+    planning: { type: 'FeatureCollection', features: zoningFeatures } satisfies PlanningFile }
 }
 export type CorridorResult = Awaited<ReturnType<typeof runCorridor>>
 

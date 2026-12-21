@@ -30,6 +30,7 @@ export const SCREENING = {
   residentialKnownMajority: .5,
   zoningSufficientKnownFraction: .8,
   materialHazardFraction: .02,
+  materialInundationDepthM: .5,
   criticalHazardUnknownFraction: .02,
   severeDepthM: 3,
   severeFraction: .5,

@@ -50,6 +50,13 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
       const value = JSON.parse(await readFile(join(out, `${prefix}.json`), 'utf8'))
       expect(value.metadata).toMatchObject(expected)
       expect(value.metadata.assessment_errors).toEqual([])
+      for (const candidate of value.candidates) {
+        if (candidate.constrained) expect(candidate.constraints.length).toBeGreaterThan(0)
+        if (candidate.power !== null) {
+          expect(candidate.substation_osm_id).toBe(candidate.power.assetId)
+          expect(candidate.substation_m).toBe(candidate.power.straightKm === null ? null : candidate.power.straightKm * 1000)
+        }
+      }
       if (count) {
         expect(value.candidates[0]).toMatchObject({ proposal_rank: 1, owner_checked: false, open_land_type: expect.any(String) })
         expect(value.candidates.filter((candidate: { proposal_rank: number | null }) => candidate.proposal_rank !== null)).toHaveLength(Math.min(count, 15))

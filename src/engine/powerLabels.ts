@@ -1,5 +1,16 @@
 import { text } from '../types'
 
+export function parseVoltages(value: unknown): number[] {
+  if (typeof value !== 'string' && typeof value !== 'number') return []
+  const parsed = String(value).split(';').map(part => {
+    const match = part.trim().match(/^(\d+(?:\.\d+)?)\s*(kv|v)?$/i)
+    if (!match) return NaN
+    const n = Number(match[1]) * (match[2]?.toLowerCase() === 'kv' ? 1000 : 1)
+    return n >= 1000 ? n : NaN
+  }).filter(Number.isFinite)
+  return [...new Set(parsed)].sort((a, b) => a - b)
+}
+
 export const stationDistanceNote = text('直線距離・接続可否は要確認', 'Straight-line distance · confirm connection with the utility')
 
 export const gsiLineLabel = (km: number) => text(

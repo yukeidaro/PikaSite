@@ -28,7 +28,7 @@ def ranked_sites(directory):
             if f["properties"]["proposal_rank"] is not None:
                 by_region[city].append((f["properties"], shape(f["geometry"]), geojson.stem))
     for city in REGIONS:
-        options = sorted(by_region[city], key=lambda row: (row[0]["constrained"], -row[0]["proposal_score"],
+        options = sorted(by_region[city], key=lambda row: (row[0]["reuse_tier"], row[0]["constrained"], -row[0]["proposal_score"],
                                                             -row[0]["confidence"], -row[0]["area_m2"], row[2], row[0]["id"]))
         selected = []
         for values, geometry, route in options:
@@ -84,6 +84,22 @@ def metres(value):
     return UNCONFIRMED if value is None else f"{value:,.0f}"
 
 
+def land_reason(values):
+    label = values["open_land_label"].replace("（OSM）", "")
+    if values["likely_attached_parking"]:
+        label += "・附属駐車場の可能性"
+    photo = values["aerial"]
+    if photo["suggestsInUse"]:
+        label += "・写真で車両等の利用の可能性"
+    elif photo["suggestsStructures"]:
+        label += "・写真で建物の可能性"
+    elif photo["suggestsBare"]:
+        label += "・写真で裸地・砂利の可能性"
+    elif values["reuse_tier"] == 1 and values["open_land_type"] == "plain":
+        label += "・写真で植生の可能性"
+    return label
+
+
 def main(directory, cache):
     directory, cache = Path(directory), Path(cache)
     (directory / "aerial").mkdir(exist_ok=True)
@@ -96,21 +112,22 @@ def main(directory, cache):
     with ThreadPoolExecutor(max_workers=6) as pool:
         for city, selected in ranked_sites(directory):
             markdown += [f"### {REGIONS[city]}", "",
-                         "| 順位・航空写真 | 区間・候補ID | 中心（緯度, 経度） | 面積 m² | 地図上の土地利用 | 用途地域 | 洪水 | 変電所 m | 住宅 m | 提案点／確度 |",
-                         "|---:|---|---|---:|---|---|---|---:|---:|---:|"]
+                         "| 順位・航空写真 | 区間・候補ID | 中心（緯度, 経度） | 面積 m² | 土地利用・順位の根拠 | 用途地域 | 制約の根拠 | 変電所 m（OSM ID） | 住宅 m | 提案点／確度 |",
+                         "|---:|---|---|---:|---|---|---|---|---:|---:|"]
             jobs = [pool.submit(aerial_image, directory, cache, photo_records, city, i, g)
                     for i, (_, g, _) in enumerate(selected, 1)]
             for rank, ((values, _, route), job) in enumerate(zip(selected, jobs), 1):
                 image = job.result()
                 lon, lat = values["center"]
                 _, line, stretch = route.split("-")
-                label = values["open_land_label"].replace("（OSM）", "")
-                if values["aerial"]["suggestsStructures"] is True:
-                    label += "・写真要確認"
-                score = f'{values["proposal_score"]}／{values["confidence"]}%' + ("・制約あり" if values["constrained"] else "")
+                reasons = "／".join(values["constraint_labels"]) or "該当根拠なし（取得範囲内）"
+                station = metres(values["substation_m"])
+                if values["substation_osm_id"]:
+                    station += f' ({values["substation_osm_id"]})'
+                score = f'{values["proposal_score"]}／{values["confidence"]}%'
                 markdown.append(f'| [{rank}]({image["image"]}) | {LINE[line]}{"・全区間" if stretch == "regional" else "・駅周辺"} #{values["id"]} '
-                                f'| {lat:.5f}, {lon:.5f} | {values["area_m2"]:,.0f} | {label} | {values["zoning"]} | {values["flood_class"]} '
-                                f'| {metres(values["substation_m"])} | {metres(values["home_m"])} | {score} |')
+                                f'| {lat:.5f}, {lon:.5f} | {values["area_m2"]:,.0f} | {land_reason(values)} | {values["zoning"]} | {reasons} '
+                                f'| {station} | {metres(values["home_m"])} | {score} |')
                 index.append({"region": city, "regional_rank": rank, "stretch": route, **image, **values})
             markdown.append("")
     write_json(directory / "regional-top10.json", index)

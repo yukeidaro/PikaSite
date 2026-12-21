@@ -12,9 +12,9 @@ import { drawnLine, railPreview, routeMap, runCorridor, type CorridorResult, typ
 import { blankChoice, corridorCities, railOptions, type ScanChoice } from '../engine/corridorOptions'
 import { planningSource } from '../engine/planningData'
 import { downloadCsv, downloadFile, spreadsheet } from '../engine/deliverable'
-import { PROPOSAL, shortlistOrder } from '../engine/corridorRank'
+import { PROPOSAL, compareReuse, reuseTier, scanConstraints, shortlistOrder } from '../engine/corridorRank'
 import type { Proposal } from '../engine/corridorProposal'
-import { breakdown, floodLabel, photoHint, proposalHtml, useLabels, zoneLabel, type RankedProposal } from '../engine/corridorSheet'
+import { breakdown, constraintLabels, floodLabel, photoHint, proposalHtml, substationLabel, useLabels, zoneLabel, type RankedProposal } from '../engine/corridorSheet'
 import { loadCorridorCopy, type TranslateCorridor } from '../engine/corridorCopy'
 import { proposalWorker } from '../engine/corridorWorkerClient'
 import { Icon } from './ui'
@@ -67,7 +67,8 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
   const ranked = useMemo(() => proposals.flatMap(proposal => {
     const candidate = result?.candidates.find(candidate => candidate.id === proposal.id)
     return candidate ? [{ candidate, proposal }] : []
-  }).sort((a, b) => a.proposal.rank.adverse - b.proposal.rank.adverse || b.proposal.rank.score - a.proposal.rank.score
+  }).sort((a, b) => compareReuse(a.candidate, b.candidate) || Number(!!a.proposal.rank.constraints.length) - Number(!!b.proposal.rank.constraints.length)
+    || b.proposal.rank.score - a.proposal.rank.score
     || b.proposal.rank.confidence - a.proposal.rank.confidence || shortlistOrder(a.candidate, b.candidate))
     .map((row, i): RankedProposal => ({ ...row, rank: i + 1 })), [proposals, result])
   const rankedById = useMemo(() => new Map(ranked.map(row => [row.candidate.id, row])), [ranked])
@@ -75,7 +76,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     const byArea = b.areaM2 - a.areaM2
     if (sort === 'rank') return (rankedById.get(a.id)?.rank ?? Infinity) - (rankedById.get(b.id)?.rank ?? Infinity) || shortlistOrder(a, b)
     if (sort === 'sortRating') return Number(a.rating === 'review') - Number(b.rating === 'review') || byArea
-    if (sort === 'sortPower') return (a.powerM ?? Infinity) - (b.powerM ?? Infinity) || byArea
+    if (sort === 'sortPower') return (a.substation?.km ?? Infinity) - (b.substation?.km ?? Infinity) || byArea
     if (sort === 'sortResidential') return (b.residentialM ?? -1) - (a.residentialM ?? -1) || byArea
     return byArea
   }), [result, sort, rankedById])
@@ -211,7 +212,8 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     setProgress({ done: 0, total: list.length })
     let worker: Awaited<ReturnType<typeof proposalWorker>> | undefined
     try {
-      worker = await proposalWorker([{ current: result.current, planning: result.planning }, city, Number(minimum), external], signal)
+      const { current, planning, powerDate, utilityArea } = result
+      worker = await proposalWorker([{ current, planning, powerDate, utilityArea }, city, Number(minimum), external], signal)
       for (const [index, candidate] of list.entries()) {
         signal.throwIfAborted()
         try {
@@ -266,15 +268,22 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     const properties = (candidate: Candidate) => {
       const row = rankedById.get(candidate.id)
       const p = row?.proposal
+      const constraints = p?.rank.constraints ?? scanConstraints(candidate)
+      const land = candidate.openLand
+      const station = candidate.substation
       return { id: candidate.id, area_m2: candidate.areaM2, zoning_code_a29: candidate.zone, zoning: zoneLabel(candidate, lang, t),
           source: candidate.source, railway_land: candidate.railwayLand ?? null,
-          open_land_type: candidate.openLand?.type ?? null, open_land_label: candidate.openLand ? t(candidate.openLand.type) : null,
-          mapped_parking_share: candidate.openLand?.parkingShare ?? null, aerial: candidate.openLand?.aerial ?? null,
+          open_land_type: land?.type ?? null, open_land_label: land ? t(land.type) : null, reuse_tier: land ? reuseTier(land) : null,
+          likely_attached_parking: land?.attachedParking ?? null, aerial: land?.aerial ?? null, public_plans: candidate.publicPlans ?? null,
+          mapped_parking_share: land?.type === 'parking' ? 1 : null,
           flood_class: depth(candidate), flood_band_m: candidate.flood, flood_coverage: candidate.floodKnown,
-          elevated_osm_proximity: candidate.elevated === null ? 'unknown' : candidate.elevated ? 'tagged' : 'not_tagged', substation_m: candidate.powerM,
+          elevated_osm_proximity: candidate.elevated === null ? 'unknown' : candidate.elevated ? 'tagged' : 'not_tagged',
+          substation_m: station ? station.km * 1000 : null, substation_osm_id: station?.id ?? null,
+          substation_name: station?.name ?? null, substation_voltage_tag: station?.voltageTag ?? null,
           residential_zone_m: p ? p.residentialZoneM : candidate.residentialM, rating: candidate.rating, reason: t(candidate.reason), owner_checked: false, ownership: t('owner'),
           proposal_rank: row?.rank ?? null, proposal_score: p?.rank.score ?? null, confidence: p?.rank.confidence ?? null, breakdown: p?.rank.points ?? null,
-          constrained: p ? !!p.rank.adverse : null, current_use: p?.land ?? null, registry: p?.registry ?? null,
+          constrained: constraints.length ? true : p ? false : null, constraints: p || constraints.length ? constraints : null,
+          constraint_labels: p || constraints.length ? constraintLabels(candidate, p, lang, t) : null, current_use: p?.land ?? null, registry: p?.registry ?? null,
           assessed_area_m2: p?.mappedAreaM2 ?? null, unconfirmed: t('limits'),
           hazards: p?.hazards ?? null, power: p?.power ?? null, home_m: p?.homeM ?? null, road: p?.road ?? null, frontage: p?.frontage ?? null,
           terrain_known: p?.terrainKnown ?? null, evaluation: p?.evaluation ?? null, center: p?.center ?? null }
@@ -375,15 +384,18 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
           const row = rankedById.get(candidate.id)
           const p = row?.proposal
           const land = candidate.openLand
+          const reasons = constraintLabels(candidate, p, lang, t)
           return <li key={candidate.id}>
           <button className="corridor-candidate" data-testid="corridor-candidate" onClick={() => openCandidate(candidate)} title={t('evaluation')}>
-            <span className="corridor-title"><strong>{t('candidate')} {candidate.id} · {zoneLabel(candidate, lang, t)}</strong><b className={candidate.rating}>{p?.rank.adverse ? t('constraints') : t(candidate.rating)}</b></span>
+            <span className="corridor-title"><strong>{t('candidate')} {candidate.id} · {zoneLabel(candidate, lang, t)}</strong><b className={reasons.length ? 'review' : candidate.rating}>{t(reasons.length ? 'constraints' : candidate.rating)}</b></span>
             {candidate.source === 'railway' && <strong>{t('railwayLand')}</strong>}
             {row && <span>{t('rank')} {row.rank} · {row.proposal.rank.score}/100 · {t('confidence')} {row.proposal.rank.confidence}%{!land && ` · ${t(useLabels[row.proposal.land.currentUse])}`}</span>}
-            {land && <span>{t(land.type)}{land.aerial.suggestsStructures && ` · ${t('structureHint')}`}</span>}
+            {land && <span>{t(land.type)}{land.attachedParking ? ` · ${t('attachedParking')}` : ''}
+              {(land.aerial.suggestsBare || land.aerial.suggestsInUse || land.aerial.suggestsStructures) && ` · ${photoHint(land, t)}`}</span>}
             <span>{areaFormat.format(candidate.areaM2)} m² · {depth(candidate)}</span>
-            <span>{t('power')} {distance(candidate.powerM)} / {t('residential')} {distance(candidate.residentialM)}</span>
-            <span>{t(candidate.reason)}{candidate.elevated ? ` · ${t('elevatedTag')}` : candidate.elevated === null ? ` · ${t('elevatedUnknown')}` : ''}</span>
+            <span>{t('power')} {candidate.substation ? `${distance(candidate.substation.km * 1000)} · ${substationLabel(candidate.substation, t)}` : t('unknown')}</span>
+            <span>{t('residential')} {distance(candidate.residentialM)} · {reasons.length ? reasons.join(' / ') : t(candidate.reason)}
+              {candidate.elevated ? ` · ${t('elevatedTag')}` : candidate.elevated === null ? ` · ${t('elevatedUnknown')}` : ''}</span>
             <span>{t('owner')} <Icon name="arrow" size={15} /></span>
           </button>
           {row ? <details className="corridor-candidate-details"><summary>{t('breakdown')}</summary>
@@ -392,6 +404,8 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
               <figcaption>{t('photoSource')} · {photoHint(land, t)}</figcaption></figure>}
             <button className="text-button" disabled={sheetBusy} onClick={() => void exportSheets([row], false)}>{t('sheet')}</button>
           </details> : <button className="text-button corridor-candidate-details" disabled={!!progress} onClick={() => void assessCandidates([candidate], true)}>{t('assessOne')}</button>}
+          {candidate.publicPlans?.map(plan => <a className="corridor-candidate-details" href={plan.source} target="_blank" rel="noreferrer" key={plan.id}>
+            {t(plan.status)} · {plan.publishedOn}</a>)}
         </li>})}</ul>
       </> : result.missingShare < .999 && (result.openMissingShare ?? 0) < .999 && <p role="status">{t('noCandidates')}</p>}
     </section>}

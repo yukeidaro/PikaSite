@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { scanCorridor, type Candidate, type RailwayLand } from './corridor'
 import { currentUse, matchRegistry, roadAccess } from './corridorLand'
 import { PROPOSAL, proposalRank, shortlistOrder, type RankEvidence } from './corridorRank'
+import { corridorSupply, liquefactionHazard, rasterHazard } from './corridorProposal'
 import { siteClipper, subtractArea } from './features'
+import { summarizeRaster } from './raster'
 
 const site = bboxPolygon([137.7, 34.7, 137.701, 34.701])
 const candidate: Candidate = { id: 1, polygon: site, areaM2: 10000, zone: 10, planning: '22130', source: 'zoning',
-  flood: null, floodKnown: 1, elevated: false, powerM: null, residentialM: null, rating: 'review', reason: 'proximityUnknown' }
+  flood: null, floodKnown: 1, elevated: false, substation: null, residentialM: null, rating: 'review', reason: 'proximityUnknown' }
 const absent: RankEvidence = { currentUse: 'unknown', mostlyTraffic: null, clearM2: null,
   hazards: Array(7).fill(null), voltageMatches: null, routeKm: null, homesM: null, roadM: null, roadWidthM: null,
   registryMatched: false, terrainKnown: false }
@@ -26,21 +28,54 @@ describe('railway proposal evidence', () => {
   it('awards only substantiated points, and penalizes missing inputs and residential zoning separately', () => {
     const score = proposalRank(candidate, absent)
     expect(score.points).toMatchObject({ power: 0, hazards: 0, vacancy: 0, area: 0, homes: 0, road: 0 })
-    const known = { ...absent, voltageMatches: true, routeKm: 3, hazards: Array(7).fill({ known: 1, affected: 0, severe: false }) }
+    const known = { ...absent, voltageMatches: true, routeKm: 3, hazards: Array(7).fill({ id: 'flood', known: 1, affected: 0, material: 0, severe: false }) }
     const land = proposalRank({ ...candidate, source: 'railway', zone: 5 }, known)
     expect(land.points).toMatchObject({ railway: PROPOSAL.weights.railway, power: PROPOSAL.weights.power, zoning: 0, hazards: PROPOSAL.weights.hazards })
-    expect(land.adverse).toBe(1)
+    expect(land.constraints).toEqual(['residentialZoning'])
     expect(land.confidence).toBeGreaterThan(score.confidence)
     const lostRoute = proposalRank(candidate, { ...known, routeKm: null })
     expect(lostRoute.points.power).toBe(0)
     expect(lostRoute.confidence).toBeLessThan(land.confidence)
-    expect(proposalRank(candidate, { ...known, hazards: [{ known: 1, affected: 1, severe: true }, ...absent.hazards] }).adverse).toBe(1)
+  })
+
+  it.each(['flood', 'surge', 'tsunami'] as const)('constrains %s only for a meaningful share in a deep enough band', id => {
+    const wet = (rgba: number[]) => ({ status: 'ok' as const, rgba: Uint8ClampedArray.from(rgba) })
+    const depth = wet([255, 216, 192, 255])
+    const shallow = wet([247, 245, 169, 255])
+    const other = { status: 'outside' as const }
+    const ranked = (samples: Parameters<typeof summarizeRaster>[0]) =>
+      proposalRank(candidate, { ...absent, hazards: [rasterHazard(id, summarizeRaster(samples, true))] })
+    const borderline = ranked([depth, ...Array(49).fill(other)])
+    expect(borderline.constraints).toEqual([id])
+    expect(borderline.points.hazards).toBeLessThan(ranked(Array(50).fill(other)).points.hazards)
+    expect(ranked([depth, ...Array(50).fill(shallow)]).constraints).toEqual([])
+    expect(ranked([{ status: 'error' }]).constraints).toEqual([])
+  })
+
+  it('uses the whole-site denominator for PL constraints and explains a severe flag with measured PL', () => {
+    const grid = (start: number, end: number, pl: number) => ({ ...bboxPolygon([start, 34.7, end, 34.701]), properties: { pl } })
+    const severe = liquefactionHazard(site, [grid(137.7, 137.7005, 20.72)])
+    expect(severe).toMatchObject({ id: 'liquefaction', pl: 20.72, severe: true, value: { ja: 'PL 20.72' } })
+    expect(severe.material).toBeCloseTo(.5)
+    const moderate = liquefactionHazard(site, [grid(137.7, 137.701, 8.07)])
+    expect(moderate.severe).toBe(false)
+    expect(proposalRank(candidate, { ...absent, hazards: [moderate] }).constraints).toEqual(['liquefaction'])
+    const sliver = liquefactionHazard(site, [grid(137.7, 137.70001, 30)])
+    expect(sliver.severe).toBe(false)
+    expect(proposalRank(candidate, { ...absent, hazards: [sliver] }).constraints).toEqual([])
+    expect(liquefactionHazard(site, [])).toMatchObject({ value: null, material: null, severeFraction: null })
+  })
+
+  it('preserves the scan asset and distance instead of swapping to a voltage match', () => {
+    const station = { id: 'way/1', name: null, voltageTag: '66000', voltages: [66000], coordinates: [137.7, 34.7], km: 2.178 }
+    expect(corridorSupply(station, [6600])).toMatchObject({ id: 'way/1', registeredName: null, km: station.km, voltage: 66000, outsideGuide: true })
+    expect(corridorSupply(null, [6600])).toBeNull()
   })
 
   it('never infers vacant land from unmapped buildings and splits clear land across a footprint', () => {
     expect(currentUse(site, [])).toMatchObject({ currentUse: 'unknown', buildingShare: null, clearM2: null })
     const parking = { ...site, properties: { amenity: 'parking' } }
-    expect(currentUse(site, [parking])).toMatchObject({ currentUse: 'open', parkingShare: 1 })
+    expect(currentUse(site, [parking])).toMatchObject({ currentUse: 'parking', parkingShare: 1 })
     const footprint = { ...bboxPolygon([137.7004, 34.6999, 137.7006, 34.7011]), properties: { building: 'yes' } }
     const land = currentUse(site, [parking, footprint])
     expect(land.currentUse).toBe('built')
@@ -59,22 +94,26 @@ describe('railway proposal evidence', () => {
     expect(partial.snap).toBeNull()
   })
 
-  it('ranks brownfield ahead of parking and farmland, prefers the area band, and does not treat a roof hint as a blocker', () => {
-    const open = (type: NonNullable<Candidate['openLand']>['type'], areaM2: number, roofLike = .1): Candidate => ({
-      ...candidate, areaM2, openLand: { type, parkingShare: Number(type === 'parking'), thumbnail: null,
-        aerial: { samples: 50, coverage: 1, shares: { vegetation: .2, bareSoil: .2, asphalt: .1, roofLike }, sampleTile: null, suggestsStructures: roofLike >= .28 } },
+  it('ranks bare land, grass and farmland ahead of parking regardless of size, and demotes attached and in-use lots', () => {
+    const open = (type: NonNullable<Candidate['openLand']>['type'], areaM2: number, attachedParking = false, inUse = false): Candidate => ({
+      ...candidate, areaM2, openLand: { type, attachedParking, thumbnail: null,
+        aerial: { samples: 50, coverage: 1, shares: { vegetation: .2, bareSoil: .2, asphalt: .1, roofLike: .1, gravelLike: .3, vehicleLike: 0 },
+          sampleTile: null, suggestsStructures: false, suggestsInUse: inUse, suggestsBare: true } },
     })
-    const brownfield = open('brownfield', 9_000)
+    const brownfield = open('brownfield', 1_000)
     const parking = open('parking', 8_000)
-    const grass = open('farmland', 10_000)
-    const ranked = [grass, parking, brownfield].sort(shortlistOrder)
-    expect(ranked).toEqual([brownfield, parking, grass])
+    const attached = open('parking', 20_000, true)
+    const grass = open('grass', 2_000)
+    const farmland = open('farmland', 10_000)
+    const inUse = open('plain', 15_000, false, true)
+    const bare = open('plain', 7_000)
+    const works = open('construction', 7_000)
+    const ranked = [attached, parking, grass, farmland, inUse, bare, brownfield, works].sort(shortlistOrder)
+    expect(ranked).toEqual([bare, brownfield, grass, farmland, works, parking, inUse, attached])
     expect(proposalRank(parking, absent).points.area).toBeGreaterThan(proposalRank(open('parking', 21_000), absent).points.area)
-    expect(proposalRank(open('parking', 999), absent).points.area).toBe(0)
-    const flagged = proposalRank(open('parking', 8_000, .55), absent)
-    expect(flagged.points.photo).toBe(0)
-    expect(flagged.adverse).toBe(0)
-    expect(flagged.score).toBeLessThan(proposalRank(parking, absent).score)
+    expect(proposalRank(parking, absent).points).toMatchObject({ photo: 0, vacancy: 0 })
+    expect(proposalRank(bare, absent).points.photo).toBeGreaterThan(0)
+    expect(proposalRank(inUse, absent).constraints).toEqual([])
   })
 
   it('preserves split lot areas across cached clipping windows and excludes holes', () => {

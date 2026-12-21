@@ -4,22 +4,40 @@ import { dataUrl, worldPixel } from '../data'
 import { depthRange, jstDate } from '../format'
 import { VERDICTS } from '../i18n'
 import type { Lang, TileManifest } from '../types'
-import type { Candidate } from './corridor'
+import type { Candidate, Substation } from './corridor'
 import type { CorridorResult } from './corridorData'
 import { zoneNames } from './planningData'
 import type { Proposal } from './corridorProposal'
-import { PROPOSAL, weightsFor } from './corridorRank'
+import { PROPOSAL, scanConstraints, weightsFor } from './corridorRank'
 import type { TranslateCorridor } from './corridorCopy'
 import printStyleUrl from '../components/corridorPrint.css?url&no-inline'
 
 type Copy = (key: Parameters<TranslateCorridor>[0]) => string
-export const useLabels = { open: 'open', built: 'built', unknown: 'undetermined' } as const
+export const useLabels = { parking: 'parking', built: 'built', unknown: 'undetermined' } as const
 const pointLabels = {
   railway: 'railway', vacancy: 'vacancy', hazards: 'hazards', power: 'powerPoint', homes: 'homes', road: 'road', area: 'areaPoint', zoning: 'zoning',
   photo: 'photoPoint',
 } as const
 export const photoHint = (land: NonNullable<Candidate['openLand']>, t: Copy) =>
-  t(land.aerial.suggestsStructures === null ? 'noPhotoSignal' : land.aerial.suggestsStructures ? 'structureHint' : 'noStructureHint')
+  t(land.aerial.suggestsStructures === null ? 'noPhotoSignal' : land.aerial.suggestsInUse ? 'inUseHint' : land.aerial.suggestsStructures ? 'structureHint'
+    : land.aerial.suggestsBare ? 'bareHint' : 'noStructureHint')
+export function substationLabel(station: Substation | null, t: Copy) {
+  if (!station) return t('unknown')
+  const { id, name, voltages } = station
+  return [name, `OSM ${id}`, voltages.length ? `${voltages.map(v => v / 1000).join(' / ')} kV` : t('stationVoltage')].filter(Boolean).join(' · ')
+}
+
+export function constraintLabels(candidate: Candidate, p: Proposal | undefined, lang: Lang, t: Copy) {
+  return (p?.rank.constraints ?? scanConstraints(candidate)).map(code => {
+    if (code === 'residentialZoning' || code === 'trafficOnly' || code === 'publicPlan') return t(code)
+    const hazard = p?.hazards.find(h => h?.id === code)
+    const name = code === 'liquefaction' ? t(code) : hazard?.label?.[lang]
+    const inundation = code === 'flood' || code === 'surge' || code === 'tsunami'
+    const share = hazard?.material == null ? '' : (hazard.material * 100).toLocaleString(lang, { maximumFractionDigits: 1 }) + '%'
+    return [name, inundation ? `≥${PROPOSAL.materialInundationDepthM} m` : hazard?.pl != null ? `${t('maximumPl')} ${hazard.pl}` : '',
+      hazard?.pl != null && share ? `PL>${PROPOSAL.liquefactionPl}: ${share}` : share].filter(Boolean).join(' · ')
+  })
+}
 export function breakdown({ candidate, proposal }: RankedProposal, t: Copy) {
   const weights = weightsFor(candidate)
   return (Object.keys(pointLabels) as (keyof typeof pointLabels)[]).filter(key => weights[key] > 0)
@@ -88,20 +106,21 @@ function details(row: RankedProposal, lang: Lang, t: Copy) {
   const fraction = (x: number | null) => number(x === null ? null : x * 100, '%')
   const habitats = [...p.hazards].map(h => h?.label && h.value
     ? `${h.label[lang]}: ${h.value[lang]}`
-    : `${t('liquefaction')}: ${h?.pl == null ? unknown : `PL ${number(h.pl)} · ${t('assessed')} ${fraction(h.known)}`}`)
+    : `${t('liquefaction')}: ${h?.pl == null ? unknown : `${h.value?.[lang]} · ${t('assessed')} ${fraction(h.known)}`}`)
   const evidence = p.power
   const width = p.road?.widthM != null ? number(p.road.widthM, ' m') : p.frontage?.width?.[lang] ?? unknown
   return [
     [t('source'), [t(candidate.source === 'railway' ? 'railwayLand' : candidate.openLand ? 'openMode' : 'cut'),
-      ...(candidate.openLand ? [t(candidate.openLand.type)] : [])].join(' · ')],
+      ...(candidate.openLand ? [t(candidate.openLand.type)] : []), ...(candidate.openLand?.attachedParking ? [t('attachedParking')] : [])].join(' · ')],
     [t('areaZone'), `${number(candidate.areaM2, ' m²')} · ${zoneLabel(candidate, lang, t)} · ${p.center.map(x => x.toFixed(5)).join(', ')}`],
     [t('use'), `${t(useLabels[p.land.currentUse])} · ${t('buildings')} ${fraction(p.land.buildingShare)} · ${t('parking')} ${fraction(p.land.parkingShare)} · ${t('traffic')} ${fraction(p.land.roadTrackShare)}`],
     [t('contiguous'), `${t('buildingFree')} ${number(p.land.buildingFreeM2, ' m²')} · ${t('clear')} ${number(p.land.clearM2, ' m²')}`],
     [t('registry'), p.registry.areaM2 === null ? unknown : `${t('overlap')} ${number(p.registry.areaM2, ' m²')} · ${p.registry.snap ? `${t('snap')} ${number(p.mappedAreaM2, ' m²')} · ` : ''}${p.registry.ids.length} ${t('lots')}: ${p.registry.ids.slice(0, 5).join(', ')}${p.registry.ids.length > 5 ? t('moreLots') : ''}`],
     [t('hazards'), [floodLabel(candidate, lang, t), ...habitats].join(' / ')],
-    [t('intake'), `${t('scenario')} ${PROPOSAL.receivingKw} kW / ${evidence.indicative.map(v => v / 1000).join(' / ')} kV · ${t('voltage')} ${number(evidence.voltage == null ? null : evidence.voltage / 1000, ' kV')} · ${t('fit')} ${t(evidence.voltageMatches == null ? 'unknown' : evidence.voltageMatches ? 'match' : 'mismatch')} · ${t('route')} ${number(evidence.roadKm, ' km')} · ${t('straight')} ${number(evidence.straightKm, ' km')}`],
+    [t('intake'), `${t('scenario')} ${PROPOSAL.receivingKw} kW / ${evidence.indicative.map(v => v / 1000).join(' / ')} kV · ${substationLabel(candidate.substation, t)} · ${t('fit')} ${t(evidence.voltageMatches == null ? 'unknown' : evidence.voltageMatches ? 'match' : 'mismatch')} · ${t('route')} ${number(evidence.roadKm, ' km')} · ${t('straight')} ${number(evidence.straightKm, ' km')}`],
     [t('surroundings'), `${t('home')} ${number(p.homeM, ' m')} · ${t('zoneDistance')} ${number(p.residentialZoneM, ' m')} · ${t('road')} ${number(p.road?.distanceM, ' m')} · ${t('roadWidth')} ${width}`],
-    [t('assessment'), `${p.evaluation.score}/100 · ${VERDICTS[p.evaluation.verdict][lang]}${p.rank.adverse ? ` · ${t('constraints')}` : ''}`],
+    [t('assessment'), `${p.evaluation.score}/100 · ${VERDICTS[p.evaluation.verdict][lang]}`],
+    ...(p.rank.constraints.length ? [[t('constraints'), constraintLabels(candidate, p, lang, t).join(' / ')]] : []),
   ]
 }
 
@@ -128,10 +147,11 @@ export async function proposalHtml(rows: RankedProposal[], scan: CorridorResult,
       <table>${facts}</table><h2>${t('breakdown')}</h2><p>${html(points)}</p>
       <h2>${t('unconfirmed')}</h2><p>${t('limits')}</p><p>${t('safety')}</p>
       <footer>${t('sheetSources')}: ${sources.map(([url, date], i) => `<a href="${html(url)}">${i + 1} · ${html(date?.startsWith('20') && date.length > 4 ? jstDate(date, lang) : date || unknown)}</a>`).join(' / ')}${buildings
-        ? ` / <a href="${html(buildings.source)}">${t('gsiBuildings')} · ${html(jstDate(buildings.retrievedAt, lang))}</a>` : ''}</footer></article>`
+        ? ` / <a href="${html(buildings.source)}">${t('gsiBuildings')} · ${html(jstDate(buildings.retrievedAt, lang))}</a>` : ''}${(candidate.publicPlans ?? []).map(plan =>
+        ` / <a href="${html(plan.source)}">${t(plan.status)} · ${plan.publishedOn}</a>`).join('')}</footer></article>`
   }))
   const cover = combined ? `<article class="sheet cover"><h1>${t('sheetTitle')}</h1><p>${html(context)} · ${rows.length} ${t('item')}</p><table>
     <tr><th>${t('rankArea')}</th><th>${t('zoning')}</th><th>${t('area')}</th><th>${t('scoreConfidence')}</th></tr>
-    ${rows.map(({ candidate, proposal: p, rank }) => `<tr><td>${rank} / ${candidate.id}${candidate.source === 'railway' ? ` · ${t('railway')}` : ''}</td><td>${html(zoneLabel(candidate, lang, t))}</td><td>${Math.round(candidate.areaM2).toLocaleString(lang)} m²</td><td>${p.rank.score}/100 · ${p.rank.confidence}%${p.rank.adverse ? ` · ${t('constraints')}` : ''}</td></tr>`).join('')}</table><p>${t('limits')}</p></article>` : ''
+    ${rows.map(({ candidate, proposal: p, rank }) => `<tr><td>${rank} / ${candidate.id}${candidate.source === 'railway' ? ` · ${t('railway')}` : ''}</td><td>${html(zoneLabel(candidate, lang, t))}</td><td>${Math.round(candidate.areaM2).toLocaleString(lang)} m²</td><td>${p.rank.score}/100 · ${p.rank.confidence}%${p.rank.constraints.length ? ` · ${t('constraints')}` : ''}</td></tr>`).join('')}</table><p>${t('limits')}</p></article>` : ''
   return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>${t('sheetTitle')}</title><style>${style}</style><body>${cover}${sheets.join('')}</body></html>`
 }

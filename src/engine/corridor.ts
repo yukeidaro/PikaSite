@@ -1,13 +1,15 @@
 import {
   area, bbox, bboxPolygon, buffer, difference, featureCollection, intersect, multiLineString, pointOnFeature,
-  pointToLineDistance, pointToPolygonDistance, distance, polygon, union,
+  pointToLineDistance, pointToPolygonDistance, distance, polygon, union, lineString, nearestPointOnLine, booleanPointInPolygon,
 } from '@turf/turf'
 import type { BBox, Feature, FeatureCollection, Geometry, LineString, MultiPolygon, Polygon, Position } from 'geojson'
 import { SCREENING } from '../config'
+import type { Assets } from '../types'
 import tileLayers from '../../shared/tile-layers.json'
 import { decodeFlood } from './raster'
 import { boundsOverlap as overlaps } from './lots'
 import { fitsOpenWidth, openLandFor, type OpenLand, type OpenScan, type OpenSource } from './corridorOpen'
+import { parseVoltages } from './powerLabels'
 
 export const CORRIDOR = { widthM: 200, minAreaM2: 1000, elevationM: 15, maxWidthM: 1000, maxDrawKm: 35 }
 export type Shape = Feature<Polygon | MultiPolygon>
@@ -16,16 +18,20 @@ export type Rating = 'promising' | 'review' | 'unsuitable' | 'missing'
 type Reason = 'flood' | 'elevated' | 'proximityUnknown' | 'eligible' | 'residentialZoning'
 type FloodBand = { lower: number; upper: number | null }
 export type RailwayLand = Shape & { properties: { railwayArea: string; operatorTagged: boolean; nameTagged: boolean }; id: string }
+export type PlanNotice = { id: string; status: 'soundingResults' | 'interimUseTender'; publishedOn: string; retrievedOn: string; source: string; geometrySource: string }
+export type PublicPlan = Shape & { properties: PlanNotice }
+export type Substation = { id: string; name: string | null; voltageTag: string | null; voltages: number[]; coordinates: Position; km: number }
 export type Candidate = {
   id: number; polygon: Feature<Polygon>; areaM2: number; zone: number | null; planning: string | null
   source: 'zoning' | 'railway'; railwayLand?: { id: string } & RailwayLand['properties']
   openLand?: OpenLand
-  flood: FloodBand | null; floodKnown: number; elevated: boolean | null; powerM: number | null; residentialM: number | null
+  publicPlans?: PlanNotice[]
+  flood: FloodBand | null; floodKnown: number; elevated: boolean | null; substation: Substation | null; residentialM: number | null
   rating: 'promising' | 'review'; reason: Reason
 }
 export type Zone = { shape: Shape; code: number; planning: string }
 export type FloodTile = { x: number; y: number; pixels?: Uint8ClampedArray; outside?: boolean; retrievedAt: string }
-type Located = { shape: Feature<Geometry>; bounds: BBox }
+type Located<T extends Feature<Geometry> = Feature<Geometry>> = { shape: T; bounds: BBox }
 type BandMask = { band: FloodBand; shape: Shape; bounds: BBox }
 export const FLOOD_Z = tileLayers.hazards.flood.z
 const tileSize = 256
@@ -43,10 +49,10 @@ export function zoningClass(code: number) {
   return code >= 8 && code <= 12 ? 'eligible' : (code >= 1 && code <= 7) || code === 13 ? 'residential' : 'unknown'
 }
 
-export function classifyCandidate(flood: FloodBand | null, elevated: boolean | null, powerM: number | null, residentialM: number | null): Pick<Candidate, 'rating' | 'reason'> {
+export function classifyCandidate(flood: FloodBand | null, elevated: boolean | null, powerKm: number | null, residentialM: number | null): Pick<Candidate, 'rating' | 'reason'> {
   if (flood) return { rating: 'review', reason: 'flood' }
   if (elevated) return { rating: 'review', reason: 'elevated' }
-  if (powerM === null || residentialM === null || elevated === null) return { rating: 'review', reason: 'proximityUnknown' }
+  if (powerKm === null || residentialM === null || elevated === null) return { rating: 'review', reason: 'proximityUnknown' }
   return { rating: 'promising', reason: 'eligible' }
 }
 
@@ -155,14 +161,32 @@ function distanceFrom(p: Position, asset: Feature<Geometry>): number {
   return Infinity
 }
 
-function nearest(p: Position, assets: Located[]) {
-  let best = Infinity
-  for (const { shape, bounds: [w, s, e, n] } of assets) {
+function nearest<T extends Feature<Geometry>>(p: Position, assets: Located<T>[]) {
+  let best = Infinity, asset: Located<T> | undefined
+  for (const entry of assets) {
+    const { shape, bounds: [w, s, e, n] } = entry
     // Conservative lower bound for pruning within the regional extracts.
     if (Math.max(Math.max(w - p[0], p[0] - e, 0) * 85000, Math.max(s - p[1], p[1] - n, 0) * 110000) > best) continue
-    best = Math.min(best, distanceFrom(p, shape))
+    const metres = distanceFrom(p, shape)
+    if (metres < best) { best = metres; asset = entry }
   }
-  return Number.isFinite(best) ? best : null
+  return asset ? { shape: asset.shape, metres: best } : null
+}
+
+function substationAt(p: Position, feature: Assets['features'][number]): Substation {
+  const { id, geometry, properties } = feature
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.type === 'MultiPolygon' ? geometry.coordinates : []
+  const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.type === 'MultiLineString' ? geometry.coordinates : polygons.flat()
+  const points = geometry.type === 'Point' ? [geometry.coordinates] : geometry.type === 'MultiPoint' ? geometry.coordinates
+    : polygons.some(rings => booleanPointInPolygon(p, polygon(rings))) ? [p]
+      : lines.map(line => nearestPointOnLine(lineString(line), p).geometry.coordinates)
+  const best = points.reduce<{ km: number; coordinates: Position } | null>((best, coordinates) => {
+    const km = distance(p, coordinates)
+    return !best || km < best.km ? { km, coordinates } : best
+  }, null)
+  if (!best) throw new Error('Invalid substation geometry')
+  return { ...best, id: String(id ?? properties.id), name: properties.name?.trim() || null,
+    voltageTag: properties.voltage == null ? null : String(properties.voltage), voltages: parseVoltages(properties.voltage) }
 }
 
 export type ScanResults = {
@@ -172,8 +196,8 @@ export type ScanResults = {
 
 export async function scanCorridor(
   corridor: Shape, zones: Zone[], tiles: FloodTile[], elevated: Shape | null, railCoverage: BBox | null,
-  substations: Feature<Geometry>[], powerCoverage: number[] | null, minAreaM2: number, signal: AbortSignal, railwayLand: RailwayLand[] = [],
-  open?: OpenScan | null,
+  substations: Assets['features'], powerCoverage: number[] | null, minAreaM2: number, signal: AbortSignal, railwayLand: RailwayLand[] = [],
+  open?: OpenScan | null, plans: PublicPlan[] = [],
 ): Promise<ScanResults> {
   let lastYield = performance.now()
   const checkpoint = async () => {
@@ -214,7 +238,8 @@ export async function scanCorridor(
     }
     await checkpoint()
   }
-  const stations = substations.map(shape => ({ shape, bounds: bbox(shape) }))
+  const stations = substations.filter(shape => typeof (shape.id ?? shape.properties.id) === 'string').map(shape => ({ shape, bounds: bbox(shape) }))
+  const publicPlans = plans.map(shape => ({ shape, bounds: bbox(shape) }))
   const excluded = [...severe, ...[...combined.values()].filter(({ zone }) => zoningClass(zone) === 'residential')
     .flatMap(group => group.shapes)].map(shape => ({ shape, bounds: bbox(shape) }))
   const candidates: Candidate[] = []
@@ -232,13 +257,16 @@ export async function scanCorridor(
       && overlaps(bounds, bandBounds) && clip(piece.polygon, shape))?.band ?? null
     const covered = rail && flood && clip(flood, piece.polygon)
     const floodKnown = rail ? covered ? Math.min(1, area(covered) / piece.areaM2) : 0 : 1
-    const powerM = powerCoverage && overlaps(powerCoverage, [p[0], p[1], p[0], p[1]]) ? nearest(p, stations) : null
-    const residentialM = nearest(p, residential)
-    const rating = classifyCandidate(floodClass, elevatedTrack, powerM, residentialM)
+    const power = powerCoverage && overlaps(powerCoverage, [p[0], p[1], p[0], p[1]]) ? nearest(p, stations) : null
+    const substation = power && substationAt(p, power.shape)
+    const residentialM = nearest(p, residential)?.metres ?? null
+    const affectedPlans = publicPlans.filter(plan => overlaps(bounds, plan.bounds) && area(clip(piece.polygon, plan.shape) ?? featureCollection([])) > 1)
+    const rating = classifyCandidate(floodClass, elevatedTrack, substation?.km ?? null, residentialM)
     candidates.push({ ...piece, id: candidates.length + 1, zone, planning, source: rail ? 'railway' : 'zoning',
-      ...(rail && { railwayLand: rail }), ...(source && open && { openLand: openLandFor(piece.polygon, source, open.photos, p) }),
+      ...(rail && { railwayLand: rail }), ...(source && open && { openLand: openLandFor(piece.polygon, source, open, p, bounds) }),
+      ...(affectedPlans.length && { publicPlans: affectedPlans.map(plan => plan.shape.properties) }),
       flood: floodClass, floodKnown, elevated: elevatedTrack,
-      powerM, residentialM, ...(zone !== null && zoningClass(zone) === 'residential'
+      substation, residentialM, ...(zone !== null && zoningClass(zone) === 'residential'
         ? { rating: 'review', reason: 'residentialZoning' } as const : zone === null || floodKnown < .98 && !floodClass
           ? { rating: 'review', reason: 'proximityUnknown' } as const : rating) })
   }

@@ -25,7 +25,7 @@ export function decodeDem(rgba: ArrayLike<number>): number | null {
 }
 
 export function summarizeRaster(samples: PixelSample[], flood = false): RasterStats {
-  let classified = 0, outside = 0, affected = 0, severe = 0, unclassified = 0
+  let classified = 0, outside = 0, affected = 0, severe = 0, unclassified = 0, materialDepthSamples = 0
   let lowerSum = 0, upperSum = 0, maxLower = 0, maxUpper: number | null = 0
   const bands = new Set<number | null>()
   let openEnded = false
@@ -41,6 +41,7 @@ export function summarizeRaster(samples: PixelSample[], flood = false): RasterSt
       if (!bin) { unclassified++; continue }
       classified++
       affected++
+      if (bin.lower >= SCREENING.materialInundationDepthM) materialDepthSamples++
       if (bin.lower >= SCREENING.severeDepthM) severe++
       bands.add(bin.upper)
       lowerSum += bin.lower
@@ -57,7 +58,7 @@ export function summarizeRaster(samples: PixelSample[], flood = false): RasterSt
   return {
     state: outside === samples.length && outside > 0 ? 'outside' : known === samples.length && known > 0 ? 'ok' : known > 0 ? 'partial' : 'error',
     total: samples.length, known, classified, outside, unknown, affected, severe, unclassified,
-    depthBands: flood ? FLOOD_LEGEND.filter(({upper})=>bands.has(upper)).map(({lower,upper})=>({lower,upper})) : undefined,
+    ...(flood ? { depthBands: FLOOD_LEGEND.filter(({upper})=>bands.has(upper)).map(({lower,upper})=>({lower,upper})), materialDepthSamples } : {}),
     maxLower: known && flood ? maxLower : null, maxUpper: known && flood ? maxUpper : null,
     meanLower: known && flood ? lowerSum / known : null, meanUpper: known && flood && !openEnded ? upperSum / known : null,
     urls: [], retrievedAt: '',
