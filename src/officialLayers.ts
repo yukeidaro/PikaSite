@@ -1,4 +1,5 @@
 import { HAZARD_CATALOG } from './config'
+import { UI } from './i18n'
 import { text } from './types'
 
 export const overlayGroups = {
@@ -8,6 +9,14 @@ export const overlayGroups = {
 const terrain = 'https://cyberjapandata.gsi.go.jp/xyz/'
 const hazards = 'https://disaportaldata.gsi.go.jp/raster/'
 const tile = '/{z}/{x}/{y}.png'
+
+export const faultCatalog = 'https://maps.gsi.go.jp/development/ichiran.html#afm'
+export const faultLegend = 'https://www.gsi.go.jp/common/000084060.pdf'
+export const activeFaultLayer = {
+  id: 'afm', group: 'hazards', url: terrain+'afm'+tile, minzoom: 11, maxzoom: 16,
+  label: UI.activeFault, description: text('地図に収録された活断層を表示します。未収録の地域もあります。', 'Shows published active fault charts, which do not cover every area.'),
+  legend: faultLegend,
+} as const
 
 export const officialLayers = [
   { id: 'hillshade', group: 'terrain', url: terrain+'hillshademap'+tile, minzoom: 2, maxzoom: 16,
@@ -23,6 +32,7 @@ export const officialLayers = [
     label: text('液状化の発生傾向図（全国）', 'Liquefaction tendency (nationwide)'), description: text('地形から見た液状化の起こりやすさを示します。', 'Shows relative liquefaction tendency by landform.') },
   { id: 'inlandFlood', group: 'hazards', url: hazards+'02_naisui_data'+tile, minzoom: 2, maxzoom: 17,
     label: text('内水（雨水出水）浸水想定区域', 'Inland flooding from rainwater'), description: text('雨水を排水しきれず浸水が想定される区域を示します（一部の地域のみ）。', 'Shows mapped areas where rainwater can exceed drainage capacity. Coverage is limited.') },
+  activeFaultLayer,
 ] as const
 export type OverlayId = typeof officialLayers[number]['id']
 export function loadOverlaySelection(): OverlayId[] {

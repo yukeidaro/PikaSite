@@ -69,7 +69,7 @@ export function surveyForm(rows: SurveyRow[], lang: Lang) {
     const answered = r.status === 'answered'
     const published = usesPublicData(r)
     return [String(r.no), r.label, [text('有','Yes'),text('無','No')].map((v,i)=>(r.applies === (i===0) ? '☑' : '□')+v[lang]).join(' '),
-      answered || published || [1,3,4,6,8,9].includes(r.no) ? r.value : '', laws[r.no-1]?.[lang] ?? '', answered ? r.replyOffice || '' : published ? text('公開データ（窓口未確認）','Public data (office unverified)')[lang] : '',
+      answered || published || [1,3,4,6,8,9,11].includes(r.no) ? r.value : '', laws[r.no-1]?.[lang] ?? '', answered ? r.replyOffice || '' : published ? text('公開データ（窓口未確認）','Public data (office unverified)')[lang] : '',
       (answered || published) && r.date ? jstDate(r.date) : '', answered ? (r.replyByMail ? text('メール','Email') : text('窓口・電話','Office / phone'))[lang] : published ? publicMethod : '', notes[index]]
   })}
 }

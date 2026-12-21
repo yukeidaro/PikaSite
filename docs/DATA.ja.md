@@ -18,6 +18,14 @@ npm run fetch:zoning
 
 出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)、[ハザードマップポータルサイト](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)、[国土数値情報 用途地域（A29）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A29-v2_1.html)、[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、ODbL 1.0。
 
+## 活断層図・ウェルカムゾーンマップ
+
+[国土地理院の活断層図](https://maps.gsi.go.jp/development/ichiran.html#afm)は、地理院タイル `https://cyberjapandata.gsi.go.jp/xyz/afm/{z}/{x}/{y}.png`（z11–16）を出典付きで表示します。[利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)・[利用上の注意](https://www.gsi.go.jp/bousaichiri/use.html)、[z16の応答](https://cyberjapandata.gsi.go.jp/xyz/afm/16/58412/25221.png)、[図郭の諸元情報](https://cyberjapandata.gsi.go.jp/xyz/afm_spec/2/3/1.geojson)を2026-12-21に確認しました。諸元情報は収録図郭であり、断層線ではありません。
+
+外部サービスがオンの場合、敷地と境界からの設定距離（既定1 km）に対し、z16で[凡例](https://www.gsi.go.jp/common/000084060.pdf)の赤色記号に相当する連続画素を照合します。黒・緑の記号（推定活断層や海域等）は原図で要確認です。図郭外・欠落タイルは断層なしとは判定しません。評価の点数には加えず、調査成果表では11番「ハザードの状況」に記載します。
+
+[経済産業省の資料](https://www.meti.go.jp/shingikai/enecho/denryoku_gas/saisei_kano/smart_power_grid_wg/pdf/001_05_00.pdf)では、ウェルカムゾーンマップは一般送配電事業者が公表する立地検討資料です。[送配電網協議会の一覧](https://www.tdgc.jp/areainfo/zonemap/)から全10エリアの公開資料を2026-12-21に確認しました。PDF・画像・閲覧用ウェブ地図を公式リンクで案内します。北海道のウェブ地図は内部でGeoJSONを使いますが、第三者の重ね合わせに利用できるGISデータ公開は確認できませんでした。掲載情報は供給の確約ではありません。
+
 ## 調査成果表の根拠図
 
 「調査成果表・用地調査票」から「根拠図」を開きます。位置図、用途地域、農地、森林、災害ごとの図は同じ敷地と縮尺を使います。斜線は未取得の部分です。無着色の部分も未収録の可能性があります。提出用の用地調査票では、印刷時だけ位置図を末尾に付けられます。

@@ -1,0 +1,8 @@
+.site-plan-dialog { width: min(1120px, calc(100vw - 48px)); background: var(--background) }
+.site-plan-actions { margin: 0 16px 8px; justify-content: flex-end }
+.site-plan { display: block; width: 100%; height: auto; max-height: calc(100dvh - 180px) }
+
+@media print {
+  body:has(.site-plan-dialog[open]) .app-shell { display: none }
+  .site-plan { width: 400mm; height: 275mm; max-height: none; print-color-adjust: exact }
+}

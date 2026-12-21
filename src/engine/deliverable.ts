@@ -11,6 +11,8 @@ import { hasRecordedAnswer, answerText } from './inquiryAnswers'
 import { surveyOffices } from './phoneInquiry'
 import type { Inquiry } from './inquiries'
 import { earthworkLevelText } from './earthwork'
+import { UI } from '../i18n'
+import { faultCatalog } from '../officialLayers'
 
 export const surveyTitle = text('調査成果表（15項目）', 'Survey deliverable (15 items)')
 export const statuses = {
@@ -183,8 +185,14 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     if (frontage === undefined) rows[9].note = t('公開データ取得できず・要確認','Public data unavailable · verify with office')
   }
   const hazards = ['flood', 'surge', 'tsunami', 'debris', 'steep', 'landslip'].map(metric)
-  row('hazards', surveyOffices.hazards.office[lang], hazards.map(m => m && m.label[lang] + ' ' + (m.surveyValue ?? m.value)[lang]).filter(Boolean).join(' / ') || unknown,
-    hazards.every(m => m && m.knownFraction === 1) ? 'confirmed' : hazards.some(m=>m?.knownFraction) ? 'partial' : 'ask', hazards[0], t('公表された浸水・土砂災害の想定区域を確認','Based on published inundation and landslide hazard areas'))
+  const fault = metric('activeFault')
+  const faultValue = !_site.ocean ? `${UI.activeFault[lang]}：${fault?.value[lang] ?? UI.faultUncovered[lang]}` : ''
+  const hazardBasis = [t('公表された浸水・土砂災害の想定区域を確認','Based on published inundation and landslide hazard areas'), fault?.detail[lang]].filter(Boolean).join(' ')
+  const hazardValues = hazards.map(m => m && m.label[lang] + ' ' + (m.surveyValue ?? m.value)[lang]).filter(Boolean)
+  if (faultValue) hazardValues.push(faultValue)
+  row('hazards', surveyOffices.hazards.office[lang], hazardValues.join(' / ') || unknown,
+    hazards.every(m => m && m.knownFraction === 1) && _site.ocean ? 'confirmed' : [...hazards, fault].some(m=>m?.knownFraction) ? 'partial' : 'ask',
+    hazards[0], hazardBasis, '', _site.ocean ? [] : [faultCatalog])
   const missingPower = e.powerFailed ? t('データを取得できませんでした（再試行できます）','Could not retrieve data (retry available)') : unknown
   const sub = e.nearestSupply
   const route = e.candidates?.find(c => c.kind === 'substation' && sub?.id && c.candidateId === sub.id)?.roadKm
@@ -219,7 +227,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     if (r.no === 10) sources = frontage
       ? [{title:r.source,url:gsiTiles,date:frontage.retrievedAt ?? ''}]
       : [osmReference(e.nearestRoad,metric('road')?.retrievedAt ?? '')]
-    if (r.no === 11) sources = hazards.flatMap(m => m?.knownFraction && m.sourceUrl ? [{title:m.source[lang],url:m.sourceUrl,date:m.retrievedAt}] : [])
+    if (r.no === 11) sources = [...hazards, fault].flatMap(m => m?.knownFraction && m.sourceUrl ? [{title:m.source[lang],url:m.sourceUrl,date:m.retrievedAt}] : [])
     if (r.no === 12) sources = [sub,high].flatMap(asset => asset ? [osmReference(asset,metric('substation66')?.retrievedAt ?? '')] : [])
     if (r.no === 13) sources = e.nearestTower || e.nearestLine
       ? [osmReference(e.nearestTower || e.nearestLine,metric('line')?.retrievedAt ?? '')]
@@ -246,7 +254,7 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
     if (water) r.waterReply = {value:water,who:records.water.who,date:records.water.date,byMail:byMail(records.water)}
     if (!answer && !water) continue
     r.basis = [...new Set([r.value, r.basis, r.source])].filter(Boolean).join(' / ')
-    r.value = [water && t('水道', 'Water') + ' ' + water, answer || (water && t('下水道・ガスは要確認', 'Sewer and gas unverified'))].filter(Boolean).join(' / ')
+    r.value = [water && t('水道', 'Water') + ' ' + water, answer || (water && t('下水道・ガスは要確認', 'Sewer and gas unverified')), r.no === 11 && faultValue].filter(Boolean).join(' / ')
     const record = records[answer && id ? id : 'water']
     r.date = record.date || record.agentCalls?.filter(call=>call.answers.length).at(-1)?.date
     r.replyOffice = record.who

@@ -18,6 +18,14 @@ npm run fetch:zoning
 
 Attribution: [GSI](https://maps.gsi.go.jp/development/ichiran.html), [Hazard Map Portal](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html), [MLIT National Land Numerical Information A29](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A29-v2_1.html), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
 
+## Active faults and welcome zones
+
+The optional GSI [Active Fault Map](https://maps.gsi.go.jp/development/ichiran.html#afm) streams `https://cyberjapandata.gsi.go.jp/xyz/afm/{z}/{x}/{y}.png` (z11–16). The tile catalogue permits live requests with attribution; see the [terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) and [accuracy and use notes](https://www.gsi.go.jp/bousaichiri/use.html). Verified 2026-12-21 (including [a z16 tile](https://cyberjapandata.gsi.go.jp/xyz/afm/16/58412/25221.png) and the [official sheet index](https://cyberjapandata.gsi.go.jp/xyz/afm_spec/2/3/1.geojson)). The sheet index describes map coverage, not fault traces.
+
+With external services enabled, the active-fault item compares connected red pixels on the native z16 map against the parcel and its configurable buffer (default 1 km). It is an approximate reading of the [red land-fault symbols](https://www.gsi.go.jp/common/000084060.pdf), not a digitized fault dataset. Black and green symbols, including inferred land and offshore traces, require manual review. A gap or a missing tile cannot establish absence. The result is not scored and appears in hazard row 11 of the survey sheet.
+
+[METI's siting guidance](https://www.meti.go.jp/shingikai/enecho/denryoku_gas/saisei_kano/smart_power_grid_wg/pdf/001_05_00.pdf) points to utility-led publication, and the [TDGC directory](https://www.tdgc.jp/areainfo/zonemap/) links all ten service areas (checked 2026-12-21). The app links the utility publications instead of tracing map images or reusing undocumented map feeds. Public deliverables include PDFs, images and interactive sites; Hokkaido's website uses GeoJSON internally, but no licensed GIS release suitable for a third-party overlay was identified. The maps are siting references, not supply offers.
+
 ## Survey evidence maps
 
 Open **Survey results → Evidence maps** to compare the same parcel and scale across the location, zoning, agriculture, forest and hazard maps. Hatching marks missing tiles. Uncoloured areas can also have incomplete coverage. The submission sheet can append the location map to the printout.

@@ -64,7 +64,7 @@ export function nearestAsset(origin: Feature, assets: Assets['features'], receiv
 }
 
 export function intersectZoning(site: Feature<Polygon>, data: ZoningData) {
-  const siteBox = bbox(site)
+  const siteBox = bbox(site), siteArea = area(site)
   const overlaps = data.features.features.flatMap(feature => {
     if (feature.geometry.type !== 'Polygon' && feature.geometry.type !== 'MultiPolygon') return []
     const box = bbox(feature)
@@ -72,16 +72,37 @@ export function intersectZoning(site: Feature<Polygon>, data: ZoningData) {
     const clip = intersect(featureCollection([site, feature as Feature<Polygon | MultiPolygon>]))
     return clip && area(clip) > SCREENING.zoningMinClipM2 ? [{ feature, clip, properties: zoningProperties(feature.properties) }] : []
   })
-  const fraction = (items: typeof overlaps) => {
-    const clips = items.map(item => item.clip)
+  const unionArea = (clips: (typeof overlaps)[number]['clip'][]) => {
     const covered = clips.length > 1 ? union(featureCollection(clips)) : clips[0]
-    return Math.min(1, covered ? area(covered) / area(site) : 0)
+    return covered ? area(covered) : 0
   }
+  const fraction = (items: typeof overlaps) => Math.min(1, unionArea(items.map(item => item.clip)) / siteArea)
   const recognized = overlaps.filter(item => item.properties.code !== undefined)
   const knownFraction = fraction(recognized)
   const limitsFraction = fraction(recognized.filter(item => item.properties.coverage !== undefined && item.properties.far !== undefined))
   const coverages = recognized.flatMap(item => item.properties.coverage === undefined ? [] : [item.properties.coverage])
   const fars = recognized.flatMap(item => item.properties.far === undefined ? [] : [item.properties.far])
+  // Group duplicate zones by ratio; do not estimate a parcel-wide limit across gaps or conflicting overlays.
+  const envelopeLimit = (key: 'coverage' | 'far') => {
+    const groups = new Map<number, (typeof overlaps)[number]['clip'][]>()
+    const clips = recognized.flatMap(({properties, clip}) => {
+      const ratio = properties[key]
+      if (ratio === undefined) return []
+      const group = groups.get(ratio)
+      if (group) group.push(clip)
+      else groups.set(ratio, [clip])
+      return [clip]
+    })
+    const knownArea = unionArea(clips)
+    if (!knownArea || knownArea / siteArea < 1 - 1e-6) return
+    let total = 0, weighted = 0
+    for (const [ratio, pieces] of groups) {
+      const m2 = groups.size === 1 ? knownArea : unionArea(pieces)
+      total += m2
+      weighted += m2 * ratio
+    }
+    if (total - knownArea <= siteArea * 1e-6) return weighted / total
+  }
   const codes = [...new Set(recognized.map(item => item.properties.code!))]
   const residentialFraction = fraction(recognized.filter(item => [1, 2, 3, 4, 13].includes(item.properties.code!)))
   const residentialKnownFraction = knownFraction ? residentialFraction / knownFraction : 0
@@ -90,6 +111,7 @@ export function intersectZoning(site: Feature<Polygon>, data: ZoningData) {
     matches: overlaps.map(item => item.feature), codes, knownFraction, limitsFraction, residentialFraction,
     coverage: coverages.length ? Math.min(...coverages) : undefined,
     far: fars.length ? Math.min(...fars) : undefined,
+    envelopeLimits: { coverage: envelopeLimit('coverage'), far: envelopeLimit('far') },
     residentialKnownFraction,
     residential: knownFraction >= SCREENING.zoningSufficientKnownFraction - 1e-9
       && residentialKnownFraction > SCREENING.residentialKnownMajority + 1e-9,
@@ -450,7 +472,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   ), summary: text(`災害の根拠不足：各層の未評価・不明≥${SCREENING.criticalHazardUnknownFraction * 100}%は条件つき。他層の平均で相殺しません。`, `Insufficient hazard evidence: any layer unassessed / ≥${SCREENING.criticalHazardUnknownFraction * 100}% unknown is Conditional; no cross-layer offset.`), code: 'hazards-insufficient', category: 'hazards', metricId: 'flood' })
   const verdict: Verdict = knockouts.length || score < 50 ? 'fail' : score >= 70 && adverseCount < 3 && !categories.some(c => c.verdict === 'fail') && completeness >= 50 && !insufficientHazards && !gridUnconfirmed && !landUnverified && !platformAdverse && !inundationConstraint && !residentialReview && fit.itMw > 0 && !evidence.pending?.length ? 'pass' : 'caution'
   const nearestTower = nearestAsset(site, all.filter(f => f.properties.power === 'tower' && f.geometry.type === 'Point'))
-  return { planning:evidence.planning,zoningNames:zoning.codes.length?zoning.names:undefined, powerFailed: !!power.failure, gsiRetrievedAt:power.gsiRetrievedAt, gsiLineKm: power.gsiLineKm, gsiFailed: power.gsiFailed, towerFromBoundary:true, nearestTower, zoningLimits: { coverage: zoning.coverage, far: zoning.far }, farmlandChecked: power.state !== 'unavailable' && !power.featuresUnknown,
+  return { planning:evidence.planning,zoningNames:zoning.codes.length?zoning.names:undefined, powerFailed: !!power.failure, gsiRetrievedAt:power.gsiRetrievedAt, gsiLineKm: power.gsiLineKm, gsiFailed: power.gsiFailed, towerFromBoundary:true, nearestTower, zoningLimits: { coverage: zoning.coverage, far: zoning.far }, envelopeLimits:zoning.envelopeLimits, farmlandChecked: power.state !== 'unavailable' && !power.featuresUnknown,
     candidates, gridEstimate: connection, residentialOverlap: zoning.codes.some(code => code <= 7 || code === 13), score, verdict, completeness, hazardCompleteness, evidenceWarnings, knockouts, categories, fit, nearest66, nearest154, nearestLine, nearestSupply, nearestDc, nearestRoad: power.roadsUnknown ? null : nearestRoad, existing, areaM2, evaluatedAt: evidence.sampledAt, farmland, earthworkLikely: platformAdverse || !!earthwork && earthwork.level !== 'minor', earthwork, mountainous }
 }
 

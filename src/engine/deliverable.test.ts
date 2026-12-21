@@ -30,6 +30,11 @@ describe('customer survey deliverable', () => {
     expect(rows[0].askWho).toBe('市町村の都市計画担当')
     expect(rows.every(r => !r.askWho.includes('印西'))).toBe(true)
   })
+  it('carries unverified active fault coverage into hazard row 11 and the submission form', () => {
+    expect(rows[10].value).toContain('活断層：未収録 — 確認')
+    expect(rows[10].status).toBe('ask')
+    expect(surveyForm(rows, 'ja').rows[10][3]).toContain('活断層：未収録 — 確認')
+  })
   it('includes the current reply text and date and ignores a pre-boundary reply', () => {
     const heritage = {...emptyRecord(),status:'answered' as const,appliesTo:[7],date:'2026-12-07',answer:'担当者に資料を提出済み'}
     expect(deliverableRows(site,evaluation,{heritage},{},'ja')[6]).toMatchObject({status:'answered',value:heritage.answer,date:heritage.date})
