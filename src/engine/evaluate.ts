@@ -3,8 +3,8 @@ import { assetLabel, hasAssetName } from './powerLabels'
 import { lotNote } from './lots'
 import { lotsLabel, registryCheck } from './checklist'
 import { gridEstimate, routeNote, routeSummary, straightLabel } from './roadRoute'
-import { area, bbox, booleanIntersects, centroid, distance, featureCollection, intersect, lineString, pointToLineDistance, nearestPointOnLine, pointOnFeature, union } from '@turf/turf'
-import type { Feature, Geometry, MultiPolygon, Polygon } from 'geojson'
+import { area, bbox, booleanIntersects, centroid, distance, featureCollection, intersect, lineString, point, pointToLineDistance, nearestPointOnLine, pointOnFeature, union } from '@turf/turf'
+import type { Feature, Geometry, MultiPolygon, Polygon, Position } from 'geojson'
 import { GSI_DEM_DOC, HAZARD_CATALOG, SCORE_CAP_EXPLANATION, SCREENING, scoringWeights, WEIGHTS, WORST_METRIC_CAP, ZONING_CATALOG, ZONING_POLICY } from '../config'
 import type { Assets, Assumptions, Category, CategoryKey, Evaluation, Evidence, Finding, LayoutInput, Metric, Nearest, RasterStats, Text, Verdict, ZoningData } from '../types'
 import { text } from '../types'
@@ -134,7 +134,8 @@ export function capCategoryScore(id: CategoryKey, score: number, metrics: Metric
   return Math.round(Math.min(score, weight * cap) * 10) / 10
 }
 
-export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evidence: Evidence, layout?: LayoutInput, routeAssets?: Assets): Evaluation {
+export type PreliminaryScreen = { receivingKw: number; reference: Position; existing?: Evaluation['existing'] }
+export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evidence: Evidence, layout?: LayoutInput, routeAssets?: Assets, screen?: PreliminaryScreen): Evaluation {
   const a = assumptions
   const areaM2 = area(site)
   const origin = centroid(site)
@@ -154,9 +155,10 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const zoning = national ? intersectZoning(site,{...evidence.zoning,features:national.zones}) : regional
   const vintage = national ? '2024' : evidence.zoning.vintage
   const nationalValue = national && text(planningValue(national,'zone','ja'),planningValue(national,'zone','en'))
-  const existing = checkExistingFeatures(site, power)
+  const existing = screen?.existing ?? checkExistingFeatures(site, power)
   const fit = createTestFit(site, a, zoning.knownFraction >= .999 ? zoning.coverage : zoning.coverage ? Math.min(a.coverage, zoning.coverage) : undefined, zoning.far,
-    { available: existing.available, gridSide: nearestAsset(origin, substations)?.coordinates }, layout)
+    { available: screen ? null : existing.available, gridSide: screen ? undefined : nearestAsset(origin, substations)?.coordinates }, layout)
+  const receivingKw = screen?.receivingKw ?? fit.supplyKw
   const landUnverified = evidence.terrain.count === 0 || evidence.terrain.meanSlope === null || evidence.terrain.count < evidence.terrain.requested / 2
   const platformAdverse = (evidence.terrain.maxSlope ?? 0) > SCREENING.terrainCautionSlope || (evidence.terrain.relief ?? 0) > SCREENING.terrainCautionReliefM
   const earthwork = estimateEarthwork(evidence.terrain, areaM2)
@@ -166,16 +168,17 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     '平坦で整備済みの開発基盤を仮定した平面試算です。造成・擁壁・切盛土・進入勾配の成立性は未検証で、必要面積も平面上のみです。',
     'Flat, serviced development platform assumed. Grading, retaining structures, cut/fill and access gradients are unverified; required area is plan-area only.',
   )
-  const receiving = receivingVoltages(fit.supplyKw, power.region?.utilityArea)
+  const receiving = receivingVoltages(receivingKw, power.region?.utilityArea)
   const nearestLine = nearestAsset(origin, lines, receiving)
-  const nearestSupply = nearestAsset(site, substations, receiving)
+  const matching = screen ? substations.filter(f => parseVoltages(f.properties.voltage).some(v => receiving.includes(v))) : []
+  const nearestSupply = nearestAsset(site, matching.length ? matching : substations, receiving)
   const yard = fit.features.features.find(f => f.properties.role === 'substation')
-  const yardPoint = yard && centroid(yard)
+  const yardPoint = screen ? point(screen.reference) : yard && centroid(yard)
   const tapLines = lines.filter(f => f.geometry.type === 'LineString' || f.geometry.type === 'MultiLineString')
   const knownLines = tapLines.filter(f => (parseVoltage(f.properties.voltage) ?? 0) >= 66000)
   const endpoints = yardPoint ? [
-    { kind: 'substation' as const, asset: nearestAsset(site, substations66, receiving) },
-    { kind: 'tap' as const, asset: nearestAsset(yardPoint, knownLines.length ? knownLines : tapLines.filter(f => parseVoltage(f.properties.voltage) === null), receiving) },
+    { kind: 'substation' as const, asset: screen ? nearestSupply : nearestAsset(site, substations66, receiving) },
+    ...(!screen ? [{ kind: 'tap' as const, asset: nearestAsset(yardPoint, knownLines.length ? knownLines : tapLines.filter(f => parseVoltage(f.properties.voltage) === null), receiving) }] : []),
   ] : []
   const candidates = endpoints.flatMap(({ kind, asset }) => {
     if (!asset || !yardPoint) return []
@@ -191,7 +194,7 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
   const nearestSpecialHv = nearestAsset(origin, [...substations, ...lines].filter(f => (parseVoltage(f.properties.voltage) ?? 0) > 7000))
   const knockouts: Finding[] = []
   const evidenceWarnings: Finding[] = []
-  if (fit.itMw <= 0) evidenceWarnings.push({ ...(fit.reason ?? text('配置探索で設備一式を確認できません。物理的・法的な開発不可の証明ではありません。', 'The concept search found no full-plant layout, not proof of physical or legal impossibility.')), summary: text('概念配置が成立せず、開発可否は未確認。配置探索は物理的・法的な不可の証明ではありません。', 'Concept packing found no viable campus; feasibility remains unresolved, not proven impossible.'), code: 'no-fit', category: 'site' })
+  if (!screen && fit.itMw <= 0) evidenceWarnings.push({ ...(fit.reason ?? text('配置探索で設備一式を確認できません。物理的・法的な開発不可の証明ではありません。', 'The concept search found no full-plant layout, not proof of physical or legal impossibility.')), summary: text('概念配置が成立せず、開発可否は未確認。配置探索は物理的・法的な不可の証明ではありません。', 'Concept packing found no viable campus; feasibility remains unresolved, not proven impossible.'), code: 'no-fit', category: 'site' })
   if (platformAdverse) evidenceWarnings.push({ ...text(
     `敷地に${SCREENING.terrainCautionSlope}°を超える傾斜、または${SCREENING.terrainCautionReliefM} mを超える高低差があります。造成の計画が未確認のため「条件つき」です。${earthwork ? earthworkSummary(earthwork).ja : ''}`,
     `Max slope >${SCREENING.terrainCautionSlope}° or relief >${SCREENING.terrainCautionReliefM} m: The grading plan is unconfirmed, so the assessment is conditional. ${earthwork ? earthworkSummary(earthwork).en : ''}`,
@@ -231,13 +234,13 @@ export function evaluate(site: Feature<Polygon>, assumptions: Assumptions, evide
     const [lon, lat] = origin.geometry.coordinates
     return Math.min((lon - w) * 111.32 * Math.cos(lat * Math.PI / 180), (e - lon) * 111.32 * Math.cos(lat * Math.PI / 180), (lat - s) * 110.574, (n - lat) * 110.574) >= a.maxPowerKm
   })() : false
-  const supplyDistance = fit.supplyKw < 2000
+  const supplyDistance = receivingKw < 2000
     ? Math.min(nearestSupply?.km ?? Infinity, nearestLine?.km ?? Infinity)
     : nearestSpecialHv?.km ?? Infinity
   const gridUnconfirmed = supplyDistance > a.maxPowerKm
   if (gridUnconfirmed && !landUnverified) evidenceWarnings.push({ ...(power.state === 'unavailable' ? power.reason ?? text('電力設備のデータを取得できませんでした。','Power data could not be retrieved.') : text(
-    `近傍の${fit.supplyKw < 2000 ? '電力' : '特別高圧'}設備が${a.maxPowerKm} km以内に確認できません。電圧目安は候補の除外条件ではありません。OSMは不完全なため不存在の足切りには使わず、電力会社確認を要します。`,
-    `No nearby ${fit.supplyKw < 2000 ? 'power' : 'special-HV'} asset confirmed within ${a.maxPowerKm} km. The indicative voltage guide does not exclude candidates. Incomplete OSM is not proof of absence: utility confirmation required.`,
+    `近傍の${receivingKw < 2000 ? '電力' : '特別高圧'}設備が${a.maxPowerKm} km以内に確認できません。電圧目安は候補の除外条件ではありません。OSMは不完全なため不存在の足切りには使わず、電力会社確認を要します。`,
+    `No nearby ${receivingKw < 2000 ? 'power' : 'special-HV'} asset confirmed within ${a.maxPowerKm} km. The indicative voltage guide does not exclude candidates. Incomplete OSM is not proof of absence: utility confirmation required.`,
   )), code: 'grid-unconfirmed', category: 'power', metricId: 'route' })
   add('power', [
     assetMetric('substation66', text('最寄り変電所 ≥66 kV', 'Nearest substation ≥66 kV'), nearest66, 5),

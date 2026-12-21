@@ -19,16 +19,16 @@ function lineParts(asset: Assets['features'][number]): Feature<LineString>[] {
     : g.type === 'MultiLineString' ? g.coordinates.map(coordinates => lineString(coordinates, asset.properties)) : []
 }
 
-function insideLength(line: Feature<LineString>, site: Feature<Polygon>): number {
+function insideLength(line: Feature<LineString>, site: Feature<Polygon>, interior: ReturnType<typeof buffer>): number {
+  if (!interior || interior.type !== 'Feature') return 0
   let meters = 0
-  const interior = buffer(site, -.2, { units: 'meters', steps: 2 })
   for (let i = 1; i < line.geometry.coordinates.length; i++) {
     const a = line.geometry.coordinates[i - 1], b = line.geometry.coordinates[i]
     const segment = lineString([a, b])
     const cuts = [a, ...lineIntersect(segment, site).features.map(f => f.geometry.coordinates), b]
       .sort((p, q) => (p[0] - a[0]) ** 2 + (p[1] - a[1]) ** 2 - ((q[0] - a[0]) ** 2 + (q[1] - a[1]) ** 2))
     for (let j = 1; j < cuts.length; j++) {
-      if (interior && booleanPointInPolygon(midpoint(cuts[j - 1], cuts[j]), interior, { ignoreBoundary: true }))
+      if (booleanPointInPolygon(midpoint(cuts[j - 1], cuts[j]), interior, { ignoreBoundary: true }))
         meters += length(lineString([cuts[j - 1], cuts[j]]), { units: 'meters' })
     }
   }
@@ -55,7 +55,16 @@ export function stableArea(input: Feature<Polygon | MultiPolygon> | null): Featu
 }
 
 export function mergeAreas(parts: Feature<Polygon | MultiPolygon>[]): Feature<Polygon | MultiPolygon> | null {
-  return stableArea(parts.length > 1 ? union(truncate(featureCollection(parts), { precision: 8, coordinates: 2 })) : parts[0] ?? null)
+  if (parts.length < 2) return stableArea(parts[0] ?? null)
+  try {
+    return stableArea(union(truncate(featureCollection(parts), { precision: 8, coordinates: 2 })))
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('Unable to complete output ring')) throw error
+    // A zero-width buffer dissolves overlaps without the sweep-line join that fails on near-coincident survey edges.
+    const dissolved = stableArea(multiPolygon(parts.flatMap(({ geometry }) => geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates)))
+    if (!dissolved) throw error
+    return dissolved
+  }
 }
 
 export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData): ExistingFeatures {
@@ -68,6 +77,7 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData):
   const [w, s, e, n] = bbox(site)
   const exclusions: Feature<Polygon | MultiPolygon>[] = []
   const corridors: Feature<Polygon | MultiPolygon>[] = []
+  const interior = buffer(site, -.2, { units: 'meters', steps: 2 })
   for (const asset of power.assets.features) {
     const b = bbox(asset)
     if (b[0] > e || b[2] < w || b[1] > n || b[3] < s) continue
@@ -82,7 +92,7 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData):
     const kind = p.highway ? 'road' : p.railway && !['abandoned', 'disused', 'proposed'].includes(String(p.railway)) ? 'railway' : p.waterway ? 'waterway' : null
     if (!kind) continue
     for (const line of lineParts(asset)) {
-      const meters = insideLength(line, site)
+      const meters = insideLength(line, site, interior)
       if (meters <= 1) continue
       const cls = String(p.highway ?? p.railway ?? p.waterway)
       const widthM = CORRIDOR_WIDTHS[cls] ?? CORRIDOR_WIDTHS[kind] ?? 8

@@ -12,11 +12,13 @@ export const CORRIDOR = { widthM: 200, minAreaM2: 1000, elevationM: 15, maxWidth
 export type Shape = Feature<Polygon | MultiPolygon>
 export type Rail = Feature<LineString, { id: number; line: 'shinkansen' | 'main' | 'chuo'; elevated: boolean }>
 export type Rating = 'promising' | 'review' | 'unsuitable' | 'missing'
-type Reason = 'flood' | 'elevated' | 'proximityUnknown' | 'eligible'
-type FloodBand = { lower: number; upper: number }
+type Reason = 'flood' | 'elevated' | 'proximityUnknown' | 'eligible' | 'residentialZoning'
+type FloodBand = { lower: number; upper: number | null }
+export type RailwayLand = Shape & { properties: { railwayArea: string; operatorTagged: boolean; nameTagged: boolean }; id: string }
 export type Candidate = {
-  id: number; polygon: Feature<Polygon>; areaM2: number; zone: number; planning: string
-  flood: FloodBand | null; elevated: boolean | null; powerM: number | null; residentialM: number | null
+  id: number; polygon: Feature<Polygon>; areaM2: number; zone: number | null; planning: string | null
+  source: 'zoning' | 'railway'; railwayLand?: { id: string } & RailwayLand['properties']
+  flood: FloodBand | null; floodKnown: number; elevated: boolean | null; powerM: number | null; residentialM: number | null
   rating: 'promising' | 'review'; reason: Reason
 }
 export type Zone = { shape: Shape; code: number; planning: string }
@@ -83,6 +85,7 @@ function tileMasks(tile: FloodTile, corridor: Shape) {
   // Merge equal horizontal runs vertically before clipping. Pixels are solid cells, not point samples.
   const colors = new Map<number, number>()
   const lookup = new Map<number, FloodBand>()
+  const depthKeys = new Map<string, number>()
   const masks = new Map<number, Shape[]>()
   let active = new Map<number, PixelRun>()
   const flush = (run: PixelRun, bottom: number) => {
@@ -97,8 +100,13 @@ function tileMasks(tile: FloodTile, corridor: Shape) {
     const cached = colors.get(rgb)
     if (cached !== undefined) return cached
     const band = decodeFlood(pixels.subarray(offset, offset + 4))
-    const value = !band ? -1 : band.lower >= SCREENING.severeDepthM ? -2 : band.upper ?? -1
-    if (value > 0 && band?.upper != null) lookup.set(value, { lower: band.lower, upper: band.upper })
+    let value = -1
+    if (band) {
+      const key = `${band.lower}/${band.upper}`
+      const known = depthKeys.get(key)
+      value = known ?? depthKeys.size + 1
+      if (known === undefined) { depthKeys.set(key, value); lookup.set(value, band) }
+    }
     colors.set(rgb, value)
     return value
   }
@@ -110,7 +118,7 @@ function tileMasks(tile: FloodTile, corridor: Shape) {
       let end = x + 1
       while (end < tileSize && bin(offset + end * 4) === value) end++
       if (value !== 0) {
-        const key = (x * (tileSize + 1) + end) * 100 + Math.round(value * 10)
+        const key = (x * (tileSize + 1) + end) * 32 + value
         const previous = active.get(key)
         next.set(key, previous ?? { x, end, y, value })
         active.delete(key)
@@ -123,14 +131,15 @@ function tileMasks(tile: FloodTile, corridor: Shape) {
   for (const run of active.values()) flush(run, tileSize)
   const extentBounds = bbox(extent)
   const mask = (value: number) => combine(masks.get(value)?.filter(rect => overlaps(bbox(rect), extentBounds)) ?? [])
-  const unknown = mask(-1), severe = mask(-2)
+  const unknown = mask(-1)
   const known = unknown ? cut(extent, [unknown]) : extent
   const bands: BandMask[] = []
   for (const [value, band] of lookup) {
     const shape = mask(value)
     if (shape) bands.push({ shape, band, bounds: bbox(shape) })
   }
-  return { known, severe: severe && clip(extent, severe), bands }
+  const severe = combine(bands.filter(({ band }) => band.lower >= SCREENING.severeDepthM).flatMap(({ shape }) => clip(extent, shape) ?? []))
+  return { known, severe, bands }
 }
 
 function distanceFrom(p: Position, asset: Feature<Geometry>): number {
@@ -156,12 +165,12 @@ function nearest(p: Position, assets: Located[]) {
 
 export type ScanResults = {
   corridor: Shape; missing: Shape | null; unsuitable: Shape | null; candidates: Candidate[]
-  missingShare: number; floodDates: string[]
+  missingShare: number; floodMissingShare: number; floodDates: string[]
 }
 
 export async function scanCorridor(
   corridor: Shape, zones: Zone[], tiles: FloodTile[], elevated: Shape | null, railCoverage: BBox | null,
-  substations: Feature<Geometry>[], powerCoverage: number[] | null, minAreaM2: number, signal: AbortSignal,
+  substations: Feature<Geometry>[], powerCoverage: number[] | null, minAreaM2: number, signal: AbortSignal, railwayLand: RailwayLand[] = [],
 ): Promise<ScanResults> {
   let lastYield = performance.now()
   const checkpoint = async () => {
@@ -181,53 +190,87 @@ export async function scanCorridor(
     await checkpoint()
   }
   const flood = combine(knownFlood), severeMask = combine(severe)
-  const combined = new Map<number, { shapes: Shape[]; planning: string }>()
+  const combined = new Map<string, { zone: number; shapes: Shape[]; planning: string }>()
   const knownZoning: Shape[] = [], residential: Located[] = []
+  const locatedZones: (Zone & { bounds: BBox })[] = []
   const floodBounds = flood && bbox(flood)
   for (const { shape, code, planning } of zones) {
     const kind = zoningClass(code)
     if (kind === 'unknown') continue
     const bounds = bbox(shape)
+    locatedZones.push({ shape, code, planning, bounds })
     if (kind === 'residential') residential.push({ shape, bounds })
     if (!flood || !floodBounds || !overlaps(floodBounds, bounds)) continue
     const part = clip(flood, shape)
     if (part) {
       knownZoning.push(part)
-      const group = combined.get(code)
+      const key = `${planning}/${code}`
+      const group = combined.get(key)
       if (group) group.shapes.push(part)
-      else combined.set(code, { shapes: [part], planning })
+      else combined.set(key, { zone: code, shapes: [part], planning })
     }
     await checkpoint()
   }
   const stations = substations.map(shape => ({ shape, bounds: bbox(shape) }))
-  const excluded = [...[...combined].filter(([code]) => zoningClass(code) === 'residential').flatMap(([, group]) => group.shapes), ...(severeMask ? [severeMask] : [])]
+  const excluded = [...[...combined.values()].filter(({ zone }) => zoningClass(zone) === 'residential').flatMap(group => group.shapes), ...(severeMask ? [severeMask] : [])]
   const candidates: Candidate[] = []
-  for (const [zone, { shapes, planning }] of [...combined].sort(([a], [b]) => b - a)) {
+  const bandOrder = bands.sort((a, b) => b.band.lower - a.band.lower)
+  function add(piece: ReturnType<typeof minimumPieces>[number], zone: number | null, planning: string | null, rail?: RailwayLand) {
+    const bounds = bbox(piece.polygon)
+    const p = pointOnFeature(piece.polygon).geometry.coordinates
+    const hit = elevated && overlaps(bbox(elevated), bounds) && clip(elevated, piece.polygon)
+    const elevatedTrack = hit ? true : railCoverage && bounds[0] >= railCoverage[0] && bounds[1] >= railCoverage[1]
+      && bounds[2] <= railCoverage[2] && bounds[3] <= railCoverage[3] ? false : null
+    const floodClass = bandOrder.find(({ bounds: bandBounds, shape, band }) => (rail || band.lower < SCREENING.severeDepthM)
+      && overlaps(bounds, bandBounds) && clip(piece.polygon, shape))?.band ?? null
+    const covered = rail && flood && clip(flood, piece.polygon)
+    const floodKnown = rail ? covered ? Math.min(1, area(covered) / piece.areaM2) : 0 : 1
+    const powerM = powerCoverage && overlaps(powerCoverage, [p[0], p[1], p[0], p[1]]) ? nearest(p, stations) : null
+    const residentialM = nearest(p, residential)
+    const rating = classifyCandidate(floodClass, elevatedTrack, powerM, residentialM)
+    candidates.push({ ...piece, id: candidates.length + 1, zone, planning, source: rail ? 'railway' : 'zoning',
+      ...(rail && { railwayLand: { id: rail.id, ...rail.properties } }), flood: floodClass, floodKnown, elevated: elevatedTrack,
+      powerM, residentialM, ...(zone !== null && zoningClass(zone) === 'residential'
+        ? { rating: 'review', reason: 'residentialZoning' } as const : zone === null || floodKnown < .98 && !floodClass
+          ? { rating: 'review', reason: 'proximityUnknown' } as const : rating) })
+  }
+  for (const { zone, shapes, planning } of [...combined.values()].sort((a, b) => b.zone - a.zone)) {
     if (zoningClass(zone) !== 'eligible') continue
     const part = combine(shapes)
     if (!part) continue
     const safe = cut(part, excluded)
     if (safe) excluded.push(safe)
     for (const piece of minimumPieces(safe, minAreaM2)) {
-      const bounds = bbox(piece.polygon)
-      const p = pointOnFeature(piece.polygon).geometry.coordinates
-      const hit = elevated && overlaps(bbox(elevated), bounds) && clip(elevated, piece.polygon)
-      const elevatedTrack = hit ? true : railCoverage && bounds[0] >= railCoverage[0] && bounds[1] >= railCoverage[1]
-        && bounds[2] <= railCoverage[2] && bounds[3] <= railCoverage[3] ? false : null
-      const floodClass = bands.filter(({ bounds: bandBounds }) => overlaps(bounds, bandBounds))
-        .sort((a, b) => b.band.upper - a.band.upper)
-        .find(({ shape }) => clip(piece.polygon, shape))?.band ?? null
-      const powerM = powerCoverage && overlaps(powerCoverage, [p[0], p[1], p[0], p[1]]) ? nearest(p, stations) : null
-      const residentialM = nearest(p, residential)
-      candidates.push({ ...piece, id: candidates.length + 1, zone, planning, flood: floodClass, elevated: elevatedTrack,
-        powerM, residentialM, ...classifyCandidate(floodClass, elevatedTrack, powerM, residentialM) })
+      add(piece, zone, planning)
       await checkpoint()
     }
   }
   const known = combine(knownZoning)
   const missing = known ? cut(corridor, [known]) : corridor
   const unsuitable = known && cut(known, candidates.map(candidate => candidate.polygon))
-  return { corridor, missing, unsuitable, candidates, missingShare: missing ? Math.min(1, area(missing) / area(corridor)) : 0, floodDates: [...dates].sort() }
+  const railBounds = bbox(corridor)
+  const railPieces = railwayLand.filter(rail => overlaps(railBounds, bbox(rail))).flatMap(rail =>
+    minimumPieces(clip(corridor, rail), minAreaM2).map(piece => ({ piece, rail }))).sort((a, b) => b.piece.areaM2 - a.piece.areaM2)
+  const added: { shape: Shape; bounds: BBox }[] = []
+  for (const { piece, rail } of railPieces) {
+    const bounds = bbox(piece.polygon)
+    if (added.some(other => overlaps(bounds, other.bounds)
+      && area(clip(piece.polygon, other.shape) ?? featureCollection([])) >= .95 * piece.areaM2)) continue
+    let best: Zone | undefined
+    let bestArea = 1
+    for (const zone of locatedZones) {
+      if (!overlaps(bounds, zone.bounds)) continue
+      const overlap = clip(piece.polygon, zone.shape)
+      const m2 = overlap ? area(overlap) : 0
+      if (m2 > bestArea) { best = zone; bestArea = m2 }
+    }
+    add(piece, best?.code ?? null, best?.planning ?? null, rail)
+    added.push({ shape: piece.polygon, bounds })
+    await checkpoint()
+  }
+  const total = area(corridor)
+  return { corridor, missing, unsuitable, candidates, missingShare: missing ? Math.min(1, area(missing) / total) : 0,
+    floodMissingShare: flood ? Math.max(0, 1 - area(flood) / total) : 1, floodDates: [...dates].sort() }
 }
 
 export function scanMap(result: ScanResults): FeatureCollection<Polygon | MultiPolygon, { rating: Rating | 'corridor'; id?: number }> {

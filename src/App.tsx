@@ -1016,9 +1016,11 @@ export default function App() {
         </div>
       </div>
       {corridor && !agent && <SectionBoundary lang={lang}><Suspense fallback={corridorOpen && <p className="evaluation-panel" role="status">{tr('loadingView', lang)}</p>}>
-        <CorridorScan active={corridorOpen} map={corridorMap} lang={lang} preset={workspaceSettings?.corridor} onClose={() => { setCorridor('closed'); corridorToggle.current?.focus() }} onCandidate={(candidate, minimum) => {
-          const next = { ...makeCustom(candidate.polygon), municipalityCode: candidate.planning,
-            boundaryBasis: text('沿線スキャンで抽出した範囲。地番・現況・所有者は未確認です。', 'Area from corridor screening. Parcel boundaries, current use and owner are not checked.') }
+        <CorridorScan active={corridorOpen} map={corridorMap} lang={lang} external={external} preset={workspaceSettings?.corridor} onClose={() => { setCorridor('closed'); corridorToggle.current?.focus() }} onCandidate={(candidate, minimum, registryBoundary) => {
+          const next = { ...makeCustom(candidate.polygon), municipalityCode: candidate.planning ?? undefined,
+            boundaryBasis: registryBoundary
+              ? text('沿線候補に重なる登記所備付地図の筆界。測量・現況・所有者は要確認です。', 'Registry map boundaries matched to the corridor candidate. Survey, current use and ownership need verification.')
+              : text('沿線スキャンで抽出した範囲。地番・現況・所有者は未確認です。', 'Area from corridor screening. Parcel boundaries, current use and owner are not checked.') }
           setCorridor('closed'); setBoundaryEdited(false); setEditingLayout(false); setReportInquiry(null)
           invalidate(next); setBasemap('pale')
           void runEvaluation(next, { ...DEFAULTS, facilityType: 'small', minAreaHa: minimum / 10000 })

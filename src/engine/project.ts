@@ -1,5 +1,5 @@
 import { evaluateOcean } from './ocean'
-import { evaluate } from './evaluate'
+import { evaluate, type PreliminaryScreen } from './evaluate'
 import { VERDICTS } from '../i18n'
 import { receivingVoltageMin, receivingVoltages } from './layout'
 import { hasRecordedUtilityValues, overallOutcome } from './inquiryAnswers'
@@ -7,10 +7,10 @@ import { answerAge, answerOnFile, powerAnswerLabel, powerAnswerValues, separatio
 import { residenceSeparation } from './residenceSeparation'
 import { text, type Assumptions, type Evaluation, type InquiryRecord, type InquiryRecords, type Lang, type Site, type Evidence, type LayoutInput, type Assets, type UtilityArea } from '../types'
 
-export function evaluateSite(site: Pick<Site, 'id' | 'ocean' | 'polygon' | 'powerAnswer'>, a: Assumptions, evidence: Evidence, layout?: LayoutInput, roads?: Assets): Evaluation {
+export function evaluateSite(site: Pick<Site, 'id' | 'ocean' | 'polygon' | 'powerAnswer'>, a: Assumptions, evidence: Evidence, layout?: LayoutInput, roads?: Assets, screen?: PreliminaryScreen): Evaluation {
   // Old saved custom parcels could carry an ocean flag inferred from elevation.
   if (site.ocean && !site.id.startsWith('parcel-')) return evaluateOcean(site.polygon, a, evidence)
-  const result = evaluate(site.polygon, a, evidence, layout, roads)
+  const result = evaluate(site.polygon, a, evidence, layout, roads, screen)
   const answer = site.powerAnswer
   if (answer) {
     result.powerAnswer = answer

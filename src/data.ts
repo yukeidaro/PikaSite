@@ -453,7 +453,7 @@ export const bundledDataUrl = dataUrl
 
 /** Registry parcels bundled for lot-number search (scripts/moj/registry.py), in the shape of the registry tiles. */
 export const REGISTRY_SOURCE_PROPERTY = '出典'
-type RegistryManifest = { cells: { file: string; code: string; bbox: number[] }[]; municipalities: Record<string, { name: string; year: string; url: string; source: string; centers?:Record<string,Position> }> }
+type RegistryManifest = { cells: { file: string; code: string; bbox: number[] }[]; municipalities: Record<string, { name: string; year: string; url: string; source: string; retrievedAt?: string; centers?:Record<string,Position> }> }
 type RegistryCell = { code: string; city: string; lots: [string, string, string, string, string, string, string, string, Position[][], string?][] }
 type BundledLot = Feature<Polygon, Record<string, string>>
 let registryManifest: Promise<RegistryManifest> | undefined
@@ -492,6 +492,7 @@ export async function loadRegistryLots(bounds: number[], signal?: AbortSignal): 
           市区町村コード: cell.code, 市区町村名: cell.city, 大字コード: oazaCode, 大字名: oaza, 丁目コード: chomeCode, 丁目名: chome,
           小字コード: azaCode, 小字名: aza, 予備コード: spare, 地番: lot, 精度区分: accuracy,
           [REGISTRY_SOURCE_PROPERTY]: source ? `${source.source}|${source.url}` : '',
+          取得日時: source?.retrievedAt ?? '',
         },
       }))).catch(error => { registryCells.delete(file); throw error })
       registryCells.set(file, request)

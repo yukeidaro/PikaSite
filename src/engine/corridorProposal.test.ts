@@ -1,0 +1,68 @@
+import { bboxPolygon, lineString } from '@turf/turf'
+import { describe, expect, it } from 'vitest'
+import { scanCorridor, type Candidate, type RailwayLand } from './corridor'
+import { currentUse, matchRegistry, roadAccess } from './corridorLand'
+import { PROPOSAL, proposalRank, type RankEvidence } from './corridorRank'
+
+const site = bboxPolygon([137.7, 34.7, 137.701, 34.701])
+const candidate: Candidate = { id: 1, polygon: site, areaM2: 10000, zone: 10, planning: '22130', source: 'zoning',
+  flood: null, floodKnown: 1, elevated: false, powerM: null, residentialM: null, rating: 'review', reason: 'proximityUnknown' }
+const absent: RankEvidence = { currentUse: 'unknown', mostlyTraffic: null, clearM2: null,
+  hazards: Array(7).fill(null), voltageMatches: null, routeKm: null, homesM: null, roadM: null, roadWidthM: null,
+  registryMatched: false, terrainKnown: false }
+
+describe('railway proposal evidence', () => {
+  it('keeps railway land in residential zoning without claiming flood knowledge', async () => {
+    const rail: RailwayLand = { ...site, id: 'way/1', properties: { railwayArea: 'yard', operatorTagged: true, nameTagged: false } }
+    const result = await scanCorridor(site, [{ shape: site, code: 5, planning: '22130' }], [], null, null, [], null, 1000,
+      new AbortController().signal, [rail, { ...rail, id: 'way/2' }])
+    expect(result.candidates).toHaveLength(1)
+    expect(result.candidates[0]).toMatchObject({ source: 'railway', zone: 5, rating: 'review', flood: null, floodKnown: 0,
+      railwayLand: { id: 'way/1', operatorTagged: true } })
+    expect(result.floodMissingShare).toBe(1)
+  })
+
+  it('awards only substantiated points, and penalizes missing inputs and residential zoning separately', () => {
+    const score = proposalRank(candidate, absent)
+    expect(score.points).toMatchObject({ power: 0, hazards: 0, vacancy: 0, area: 0, homes: 0, road: 0 })
+    const known = { ...absent, voltageMatches: true, routeKm: 3, hazards: Array(7).fill({ known: 1, affected: 0, severe: false }) }
+    const land = proposalRank({ ...candidate, source: 'railway', zone: 5 }, known)
+    expect(land.points).toMatchObject({ railway: PROPOSAL.weights.railway, power: PROPOSAL.weights.power, zoning: 0, hazards: PROPOSAL.weights.hazards })
+    expect(land.adverse).toBe(1)
+    expect(land.confidence).toBeGreaterThan(score.confidence)
+    const lostRoute = proposalRank(candidate, { ...known, routeKm: null })
+    expect(lostRoute.points.power).toBe(0)
+    expect(lostRoute.confidence).toBeLessThan(land.confidence)
+    expect(proposalRank(candidate, { ...known, hazards: [{ known: 1, affected: 1, severe: true }, ...absent.hazards] }).adverse).toBe(1)
+  })
+
+  it('never infers vacant land from unmapped buildings and splits clear land across a footprint', () => {
+    expect(currentUse(site, [])).toMatchObject({ currentUse: 'unknown', buildingShare: null, clearM2: null })
+    const parking = { ...site, properties: { amenity: 'parking' } }
+    expect(currentUse(site, [parking])).toMatchObject({ currentUse: 'open', parkingShare: 1 })
+    const footprint = { ...bboxPolygon([137.7004, 34.6999, 137.7006, 34.7011]), properties: { building: 'yes' } }
+    const land = currentUse(site, [parking, footprint])
+    expect(land.currentUse).toBe('built')
+    expect(land.buildingShare).toBeCloseTo(.2, 2)
+    expect(land.buildingFreeM2! / candidate.areaM2).toBeLessThan(.5)
+  })
+
+  it('only snaps connected, essentially contained lots with enough coverage', () => {
+    const lot = { ...site, properties: { 市区町村コード: '22138', 地番: '1', 出典: 'Registry|https://example.invalid/lot' } }
+    expect(matchRegistry(site, [lot]).snap?.geometry).toBeDefined()
+    const larger = { ...lot, geometry: bboxPolygon([137.699, 34.699, 137.702, 34.702]).geometry }
+    const partial = matchRegistry(site, [larger])
+    expect(partial.ids).toEqual(['22138/-/-/-/-/1'])
+    expect(partial.areaM2).toBeGreaterThan(1000)
+    expect(partial.snap).toBeNull()
+  })
+
+  it('distinguishes mapped proximity, tagged width and actual road access', () => {
+    const segment = [[137.7, 34.69995], [137.701, 34.69995]]
+    const privateRoad = lineString(segment, { highway: 'service', access: 'private', width: '5' })
+    expect(roadAccess(site, [privateRoad])).toBeNull()
+    const publicRoad = lineString(segment, { highway: 'unclassified', width: '4.5 m' })
+    expect(roadAccess(site, [publicRoad])).toMatchObject({ widthM: 4.5 })
+    expect(roadAccess(site, [lineString(segment, { highway: 'unclassified', width: '4–6' })])?.widthM).toBeNull()
+  })
+})

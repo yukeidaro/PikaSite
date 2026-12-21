@@ -1,55 +1,26 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { bbox, featureCollection } from '@turf/turf'
 import type { FeatureCollection, Position } from 'geojson'
 import type { GeoJSONSource, Map as GLMap, MapMouseEvent } from 'maplibre-gl'
 import { tr } from '../i18n'
-import { text, type Lang } from '../types'
-import { depthRange, jstDate } from '../format'
+import type { Lang } from '../types'
+import { jstDate } from '../format'
 import { ASSUMPTION_FIELDS, SCREENING } from '../config'
 import { CORRIDOR, scanMap, type Candidate, type Rating } from '../engine/corridor'
 import { drawnLine, railPreview, routeMap, runCorridor, type CorridorResult, type RailPreview } from '../engine/corridorData'
 import { blankChoice, corridorCities, railOptions, type ScanChoice } from '../engine/corridorOptions'
-import { planningSource, zoneNames } from '../engine/planningData'
+import { planningSource } from '../engine/planningData'
 import { downloadCsv, downloadFile, spreadsheet } from '../engine/deliverable'
+import { PROPOSAL, shortlistOrder } from '../engine/corridorRank'
+import type { Proposal } from '../engine/corridorProposal'
+import { floodLabel, pointLabels, useLabels, zoneLabel, type RankedProposal } from '../engine/corridorSheet'
+import { loadCorridorCopy, type TranslateCorridor } from '../engine/corridorCopy'
+import { proposalWorker } from '../engine/corridorWorkerClient'
 import { Icon } from './ui'
 import './corridor.css'
 import type { WorkspaceSettings } from '../backend/workspaces'
 
-const labels = {
-  region: text('駅・地域', 'Station / region'), track: text('路線', 'Railway'), extent: text('対象区間', 'Stretch'),
-  hamamatsu: text('浜松', 'Hamamatsu'), shizuoka: text('静岡', 'Shizuoka'), nagoya: text('名古屋', 'Nagoya'),
-  shinkansen: text('東海道新幹線', 'Tokaido Shinkansen'), main: text('東海道本線（在来線）', 'Tokaido Main Line (conventional)'),
-  chuo: text('中央本線（在来線）', 'Chuo Main Line (conventional)'),
-  draw: text('地図で区間を描く', 'Draw a stretch on the map'),
-  station: text('駅周辺', 'Near the station'), regional: text('地域内の収録区間', 'Full bundled stretch'),
-  width: text('線路の片側幅（m）', 'Width on each side (m)'), minArea: text('最小面積（m²）', 'Minimum area (m²)'),
-  undo: text('最後の点を取り消す', 'Undo last point'),
-  drawHint: text('地図をクリックして線路に沿って点を置きます。Enterで地図の中心に追加できます。', 'Click along the track, or press Enter on the map to add its center.'),
-  invalidDraw: text(`異なる点を置き、区間を ${CORRIDOR.maxDrawKm} km 以内にしてください。`, `Use distinct points and keep the stretch within ${CORRIDOR.maxDrawKm} km.`),
-  start: text('スキャンする', 'Run scan'), scanning: text('沿線をスキャン中…', 'Scanning the corridor…'),
-  failed: text('データを読み込めませんでした。再試行してください。', 'Could not load the data. Try again.'),
-  someFailed: text('一部の洪水タイルを読み込めませんでした。', 'Some flood tiles could not be loaded.'),
-  promising: text('有望', 'Promising'), review: text('要確認', 'Review'), unsuitable: text('不向き', 'Unsuitable'),
-  missing: text('データ未収録', 'Data not bundled'), noCandidates: text('条件に合う候補地はありません。', 'No candidates meet these criteria.'),
-  excluded: text(`住居系・浸水 ${SCREENING.severeDepthM} m 以上・最小面積未満`, `Residential zoning, flood depths ≥${SCREENING.severeDepthM} m, or below minimum area`),
-  eligible: text('対象の用途地域・公表浸水区域外', 'Eligible zoning; outside published inundation zones'),
-  flood: text('浸水対策を確認', 'Check flood mitigation'), elevated: text('高架の構造・離隔を確認', 'Check elevated structure and clearance'),
-  proximityUnknown: text('周辺データが一部不明', 'Some nearby evidence is unknown'),
-  owner: text('所有者未確認', 'Owner not checked'), elevatedTag: text('高架下・高架沿い', 'Under / next to elevated track'),
-  elevatedUnknown: text('高架の有無は未確認', 'Elevated track unverified'), outside: text('公表浸水区域外', 'Outside published inundation zones'),
-  unknown: text('不明・要確認', 'Unknown / confirm'), area: text('面積', 'Area'), zoning: text('用途地域', 'Zoning'),
-  floodClass: text('洪水（想定最大規模）', 'Flood (maximum scenario)'), power: text('変電所まで', 'To substation'),
-  residential: text('住居系用途地域まで', 'To residential zoning'), reason: text('判定理由', 'Reason'),
-  sort: text('並べ替え', 'Sort by'), sortArea: text('面積が大きい順', 'Largest area'), sortRating: text('有望な順', 'Most promising'),
-  sortPower: text('変電所が近い順', 'Nearest substation'), sortResidential: text('住居系から遠い順', 'Farthest from residential zoning'),
-  count: text('候補地', 'Candidates'), candidate: text('候補', 'Area'), evaluation: text('区画を評価', 'Evaluate parcel'),
-  vintage: text('出典・データ時点', 'Sources & vintage'), planning: text('国土数値情報 A55（2024年度）', 'MLIT A55 (FY2024)'),
-  powerSource: text('変電所（OSM）', 'Substations (OSM)'), railSource: text('線路（OSM）', 'Railways (OSM)'),
-  notes: text(
-    `用途地域は浜松・静岡・名古屋の収録範囲のみ。距離は候補地の代表点から収録データへの概算直線距離です。高架表示はOSMで橋または地上階より上に登録された線路から ${CORRIDOR.elevationM} m 以内の重なりを示します。洪水以外の災害、地番・現況、高圧受電（2 MW未満）の可否は未確認です。`,
-    `Zoning is limited to bundled coverage for Hamamatsu, Shizuoka and Nagoya. Distances are approximate straight-line distances from a representative point to bundled features. Elevated tags indicate overlap within ${CORRIDOR.elevationM} m of track mapped as a bridge or above ground level. Other hazards, parcel boundaries, current use and high-voltage intake under 2 MW are unverified.`,
-  ),
-}
+const labels = loadCorridorCopy()
 const colors: Record<Rating | 'corridor', string> = {
   corridor: '#0369a1', promising: '#047857', review: '#b45309', unsuitable: '#b91c1c', missing: '#64748b',
 }
@@ -61,13 +32,14 @@ const fillId = 'corridor-fill', outlineId = 'corridor-outline', lineId = 'corrid
 const parcelArea = ASSUMPTION_FIELDS.find(field => field.key === 'minAreaHa')!
 
 type Props = {
-  active: boolean; map: GLMap | null; lang: Lang; onClose: () => void
-  onCandidate: (candidate: Candidate, minimumArea: number) => void
+  active: boolean; map: GLMap | null; lang: Lang; external: boolean; onClose: () => void
+  onCandidate: (candidate: Candidate, minimumArea: number, registryBoundary: boolean) => void
   preset?: WorkspaceSettings['corridor']
 }
 
-export default function CorridorScan({ active, map, lang, onClose, onCandidate, preset }: Props) {
-  const t = (key: keyof typeof labels) => labels[key][lang]
+export default function CorridorScan({ active, map, lang, external, onClose, onCandidate, preset }: Props) {
+  const copy = use(labels)
+  const t = (key: Parameters<TranslateCorridor>[0], value?: number) => copy(key, lang, value)
   const [choice, setChoice] = useState(() => preset ? { ...blankChoice, city: preset.region, track: preset.line } : blankChoice)
   const [width, setWidth] = useState(String(CORRIDOR.widthM))
   const [minimum, setMinimum] = useState(String(CORRIDOR.minAreaM2))
@@ -76,37 +48,53 @@ export default function CorridorScan({ active, map, lang, onClose, onCandidate, 
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [retry, setRetry] = useState(0)
-  const [sort, setSort] = useState('sortArea')
+  const [sort, setSort] = useState('rank')
+  const [count, setCount] = useState(String(PROPOSAL.shortlist))
+  const [proposals, setProposals] = useState<Proposal[]>([])
+  const [progress, setProgress] = useState<{ done: number; total: number }>()
+  const [assessmentErrors, setAssessmentErrors] = useState<string[]>([])
+  const [sheetBusy, setSheetBusy] = useState(false)
   const scan = useRef<AbortController | null>(null)
+  const assess = useRef<AbortController | null>(null)
   const { city, track, regional, points } = choice
   const key = `${city}/${track}/${regional}/${retry}`
   const preview = loaded?.key === key ? loaded.preview : undefined
   const previewError = loaded?.key === key ? loaded.error : undefined
   const drawing = track === 'draw'
   const usableDrawnLine = drawing && drawnLine(points)
+  const ranked = useMemo(() => proposals.flatMap(proposal => {
+    const candidate = result?.candidates.find(candidate => candidate.id === proposal.id)
+    return candidate ? [{ candidate, proposal }] : []
+  }).sort((a, b) => a.proposal.rank.adverse - b.proposal.rank.adverse || b.proposal.rank.score - a.proposal.rank.score
+    || b.proposal.rank.confidence - a.proposal.rank.confidence || shortlistOrder(a.candidate, b.candidate))
+    .map((row, i): RankedProposal => ({ ...row, rank: i + 1 })), [proposals, result])
+  const rankedById = useMemo(() => new Map(ranked.map(row => [row.candidate.id, row])), [ranked])
   const candidates = useMemo(() => [...(result?.candidates ?? [])].sort((a, b) => {
     const byArea = b.areaM2 - a.areaM2
+    if (sort === 'rank') return (rankedById.get(a.id)?.rank ?? Infinity) - (rankedById.get(b.id)?.rank ?? Infinity) || shortlistOrder(a, b)
     if (sort === 'sortRating') return Number(a.rating === 'review') - Number(b.rating === 'review') || byArea
     if (sort === 'sortPower') return (a.powerM ?? Infinity) - (b.powerM ?? Infinity) || byArea
     if (sort === 'sortResidential') return (b.residentialM ?? -1) - (a.residentialM ?? -1) || byArea
     return byArea
-  }), [result, sort])
+  }), [result, sort, rankedById])
   const areaFormat = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 })
   const distance = (metres: number | null) => metres === null ? t('unknown') : `${areaFormat.format(metres)} m`
-  const depth = (candidate: Candidate) => candidate.flood ? depthRange(candidate.flood.lower, candidate.flood.upper, lang) : t('outside')
+  const depth = (candidate: Candidate) => floodLabel(candidate, lang, t)
   const dateRange = (dates: string[]) => [...new Set(dates.map(date => jstDate(date, lang)))].filter((_, i, list) => i === 0 || i === list.length - 1).join(' – ')
   const reset = () => {
     scan.current?.abort()
-    setBusy(false); setResult(undefined); setError(undefined)
+    assess.current?.abort()
+    setBusy(false); setResult(undefined); setError(undefined); setProposals([]); setProgress(undefined); setAssessmentErrors([])
   }
   const change = (patch: Partial<ScanChoice>) => { reset(); setChoice(previous => ({ ...previous, ...patch })) }
   const close = () => {
     if (busy) { scan.current?.abort(); setBusy(false) }
+    assess.current?.abort()
     onClose()
   }
   useEffect(() => {
     if (!active) return
-    return () => scan.current?.abort()
+    return () => { scan.current?.abort(); assess.current?.abort() }
   }, [active])
   useEffect(() => {
     if (!active) return
@@ -123,11 +111,15 @@ export default function CorridorScan({ active, map, lang, onClose, onCandidate, 
     if (busy || !drawing) return
     change({ points: [...points, point] })
   })
+  const openCandidate = (candidate: Candidate) => {
+    const snapped = rankedById.get(candidate.id)?.proposal.registry.snap
+    onCandidate(snapped ? { ...candidate, polygon: snapped } : candidate, Number(minimum), !!snapped)
+  }
   const clickMap = useEffectEvent((event: MapMouseEvent) => {
     const hit = map?.queryRenderedFeatures(event.point, { layers: [fillId] })
       .find(feature => typeof feature.properties.id === 'number')
     const candidate = result?.candidates.find(candidate => candidate.id === hit?.properties.id)
-    if (candidate) onCandidate(candidate, Number(minimum))
+    if (candidate) openCandidate(candidate)
     else addPoint([event.lngLat.lng, event.lngLat.lat])
   })
   useEffect(() => {
@@ -208,29 +200,90 @@ export default function CorridorScan({ active, map, lang, onClose, onCandidate, 
     }
   }
 
-  function exportCandidates(format: 'csv' | 'geojson') {
+  async function assessCandidates(list: Candidate[], single = false) {
+    if (!result || progress) return
+    const controller = new AbortController()
+    assess.current = controller
+    const { signal } = controller
+    if (!single) { setProposals([]); setAssessmentErrors([]); setSort('rank') }
+    setProgress({ done: 0, total: list.length })
+    let worker: Awaited<ReturnType<typeof proposalWorker>> | undefined
+    try {
+      worker = await proposalWorker([{ current: result.current, planning: result.planning }, city, Number(minimum), external], signal)
+      for (const [index, candidate] of list.entries()) {
+        signal.throwIfAborted()
+        try {
+          const proposal = await worker.evaluate(candidate)
+          signal.throwIfAborted()
+          setProposals(previous => [...previous.filter(row => row.id !== candidate.id), proposal])
+          if (proposal.errors.length) setAssessmentErrors(previous => [...previous, `${candidate.id}: ${proposal.errors.join(' / ')}`])
+        } catch (error) {
+          signal.throwIfAborted()
+          setAssessmentErrors(previous => [...previous, `${candidate.id}: ${String(error)}`])
+        }
+        setProgress({ done: index + 1, total: list.length })
+      }
+    } catch (error) {
+      if (!signal.aborted) setAssessmentErrors(previous => [...previous, String(error)])
+    } finally {
+      worker?.close()
+      if (assess.current === controller) setProgress(undefined)
+    }
+  }
+
+  function cancelAssessment() {
+    assess.current?.abort()
+    assess.current = null
+    setProgress(undefined)
+  }
+
+  const context = `${t(city)} · ${t(track)}${drawing ? '' : ` · ${t(regional ? 'regional' : 'station')}`} · ±${width} m`
+  async function exportSheets(rows: RankedProposal[], combined: boolean) {
+    if (!result || sheetBusy) return
+    setSheetBusy(true)
+    try {
+      const { proposalHtml } = await import('../engine/corridorSheet')
+      downloadFile(await proposalHtml(rows, result.lines, lang, context, result.current?.retrievedAt ?? result.railDate, combined, t),
+        `corridor-${city}-${track}-${regional ? 'full' : 'station'}-${combined ? 'proposals' : `area-${rows[0].candidate.id}`}.html`, 'text/html;charset=utf-8')
+    } catch (error) {
+      setAssessmentErrors(previous => [...previous, String(error)])
+    } finally { setSheetBusy(false) }
+  }
+
+  function exportCandidates(format: 'csv' | 'geojson' | 'json') {
     if (!result) return
     const metadata = {
-      width_m_each_side: Number(width), minimum_area_m2: Number(minimum), excluded_flood_depth_m: SCREENING.severeDepthM,
+      city, track, regional, width_m_each_side: Number(width), minimum_area_m2: Number(minimum), excluded_zoning_candidate_flood_depth_m: SCREENING.severeDepthM,
       zoning_source: planningSource, zoning_vintage: 'FY2024', flood_source: floodSource, flood_retrieved_dates: result.floodDates,
       osm_source: result.railSource, rail_retrieved_at: result.railDate, osm_base: result.osmBase,
-      power_retrieved_at: result.powerDate ?? null, missing_fraction: result.missingShare,
+      power_retrieved_at: result.powerDate ?? null, missing_fraction: result.missingShare, flood_missing_fraction: result.floodMissingShare,
+      mapped_use_source: result.current?.source ?? null, mapped_use_retrieved_at: result.current?.retrievedAt ?? null,
+      mapped_use_osm_base: result.current?.osmBase ?? null, proposal_assumptions: PROPOSAL, assessment_errors: assessmentErrors,
     }
-    if (format === 'geojson') {
-      downloadFile(JSON.stringify({ type: 'FeatureCollection', metadata, features: candidates.map(candidate => ({
-        ...candidate.polygon,
-        properties: { id: candidate.id, area_m2: candidate.areaM2, zoning_code_a29: candidate.zone, zoning: zoneNames[candidate.zone][lang],
-          flood_class: depth(candidate), flood_band_m: candidate.flood,
+    const rows = [...ranked.map(row => row.candidate), ...candidates.filter(candidate => !rankedById.has(candidate.id))]
+    const properties = (candidate: Candidate) => {
+      const row = rankedById.get(candidate.id)
+      const p = row?.proposal
+      return { id: candidate.id, area_m2: candidate.areaM2, zoning_code_a29: candidate.zone, zoning: zoneLabel(candidate, lang, t),
+          source: candidate.source, railway_land: candidate.railwayLand ?? null,
+          flood_class: depth(candidate), flood_band_m: candidate.flood, flood_coverage: candidate.floodKnown,
           elevated_osm_proximity: candidate.elevated === null ? 'unknown' : candidate.elevated ? 'tagged' : 'not_tagged', substation_m: candidate.powerM,
-          residential_zone_m: candidate.residentialM, rating: candidate.rating, reason: t(candidate.reason), owner_checked: false, ownership: t('owner') },
-      })) }), 'corridor-candidates.geojson', 'application/geo+json')
-    } else {
+          residential_zone_m: p ? p.residentialZoneM : candidate.residentialM, rating: candidate.rating, reason: t(candidate.reason), owner_checked: false, ownership: t('owner'),
+          proposal_rank: row?.rank ?? null, proposal_score: p?.rank.score ?? null, confidence: p?.rank.confidence ?? null, breakdown: p?.rank.points ?? null,
+          constrained: p ? !!p.rank.adverse : null, current_use: p?.land ?? null, registry: p?.registry ?? null,
+          assessed_area_m2: p?.mappedAreaM2 ?? null, unconfirmed: t('limits'),
+          hazards: p?.hazards ?? null, power: p?.power ?? null, home_m: p?.homeM ?? null, road: p?.road ?? null, frontage: p?.frontage ?? null,
+          terrain_known: p?.terrainKnown ?? null, evaluation: p?.evaluation ?? null, center: p?.center ?? null }
+    }
+    if (format === 'geojson') downloadFile(JSON.stringify({ type: 'FeatureCollection', metadata, features: (ranked.length ? rows : candidates).map(candidate => ({
+      ...(rankedById.get(candidate.id)?.proposal.registry.snap ?? candidate.polygon), properties: properties(candidate),
+    })) }), 'corridor-candidates.geojson', 'application/geo+json')
+    else if (format === 'json') downloadFile(JSON.stringify({ metadata, candidates: rows.map(properties) }), 'corridor-candidates.json', 'application/json')
+    else {
+      const values = rows.map(properties)
       downloadCsv(spreadsheet([
-        [t('candidate'), `${t('area')} (m²)`, t('zoning'), t('floodClass'), `${t('power')} (m)`, `${t('residential')} (m)`, t('elevatedTag'), t('reason'), t('owner'), t('vintage')],
-        ...candidates.map(candidate => [String(candidate.id), candidate.areaM2.toFixed(1), zoneNames[candidate.zone][lang], depth(candidate),
-          candidate.powerM?.toFixed(1) ?? t('unknown'), candidate.residentialM?.toFixed(1) ?? t('unknown'),
-          candidate.elevated ? t('elevatedTag') : candidate.elevated === null ? t('elevatedUnknown') : '',
-          `${t(candidate.rating)}: ${t(candidate.reason)}`, t('owner'), JSON.stringify(metadata)]),
+        [...Object.keys(values[0]), t('vintage')],
+        ...values.map(value => [...Object.values(value).map(v => v == null ? t('unknown') : typeof v === 'object' ? JSON.stringify(v) : String(v)), JSON.stringify(metadata)]),
       ]), 'corridor-candidates.csv')
     }
   }
@@ -256,7 +309,7 @@ export default function CorridorScan({ active, map, lang, onClose, onCandidate, 
       </select></label>}
       <label>{t('width')}<input type="number" min="1" max={CORRIDOR.maxWidthM} step="1" value={width} required onChange={event => { reset(); setWidth(event.target.value) }} /></label>
       <label>{t('minArea')}<input type="number" min={parcelArea.min * 10000} max={parcelArea.max * 10000} step="1" value={minimum} required onChange={event => { reset(); setMinimum(event.target.value) }} /></label>
-      {drawing && <div className="corridor-wide corridor-draw"><p>{t(points.length >= 2 && !usableDrawnLine ? 'invalidDraw' : 'drawHint')}</p>
+      {drawing && <div className="corridor-wide corridor-draw"><p>{t(points.length >= 2 && !usableDrawnLine ? 'invalidDraw' : 'drawHint', CORRIDOR.maxDrawKm)}</p>
         <button type="button" className="text-button" disabled={!points.length || busy} onClick={() => change({ points: points.slice(0, -1) })}>{t('undo')}</button>
       </div>}
       <button type="submit" className="button primary corridor-wide" aria-live="polite" disabled={busy || !map || !preview || drawing && !usableDrawnLine}>{t(busy ? 'scanning' : 'start')}</button>
@@ -267,9 +320,9 @@ export default function CorridorScan({ active, map, lang, onClose, onCandidate, 
     {result && <section className="corridor-results" aria-label={t('count')} data-testid="corridor-results">
       <div className="corridor-legend">
         {(['promising', 'review', 'unsuitable', 'missing'] as const).map(rating =>
-          <span key={rating} title={rating === 'unsuitable' ? t('excluded') : undefined}><i style={{ background: colors[rating] }} />{t(rating)}</span>)}
+          <span key={rating} title={rating === 'unsuitable' ? t('excluded', SCREENING.severeDepthM) : undefined}><i style={{ background: colors[rating] }} />{t(rating)}</span>)}
       </div>
-      {result.missingShare > 0 && <p data-testid="corridor-missing" role="status">{t('missing')} · {fraction}%</p>}
+      <p data-testid="corridor-missing" role="status">{t('missing')} · {result.missingShare > 0 ? fraction : '0.0'}%</p>
       {!!result.badTiles && <p role="status">{t('someFailed')}</p>}
       <details className="corridor-sources">
         <summary>{t('vintage')} · {t('planning')}</summary>
@@ -280,25 +333,47 @@ export default function CorridorScan({ active, map, lang, onClose, onCandidate, 
         <p>{t('notes')}</p>
       </details>
       {candidates.length > 0 ? <>
+        <form className="corridor-list-tools" onSubmit={event => {
+          event.preventDefault()
+          void assessCandidates([...result.candidates].sort(shortlistOrder).slice(0, Number(count)))
+        }}>
+          <label>{t('shortlist')} <input type="number" min="1" max={PROPOSAL.maximum} step="1" value={count} required
+            disabled={!!progress} onChange={event => setCount(event.target.value)} /></label>
+          {progress ? <button key="cancel" type="button" className="button secondary" onClick={cancelAssessment}>{t('cancel')}</button>
+            : <button key="assess" type="submit" className="button primary">{t('assess')}</button>}
+        </form>
+        <p role="status" data-testid="corridor-progress">{progress ? `${progress.done}/${progress.total}` : ranked.length ? `${t('rank')} · ${ranked.length}` : ''}</p>
+        {!!assessmentErrors.length && <details className="corridor-error"><summary>{t('partial')}</summary>{assessmentErrors.join(' · ')}</details>}
         <div className="corridor-list-tools">
           <strong>{t('count')} {candidates.length}</strong>
           <select aria-label={t('sort')} value={sort} onChange={event => setSort(event.target.value)}>
-            {(['sortArea', 'sortRating', 'sortPower', 'sortResidential'] as const).map(sort => <option key={sort} value={sort}>{t(sort)}</option>)}
+            {(['rank', 'sortArea', 'sortRating', 'sortPower', 'sortResidential'] as const).map(sort => <option key={sort} value={sort}>{t(sort)}</option>)}
           </select>
         </div>
         <div className="corridor-export">
           <button className="button secondary" onClick={() => exportCandidates('csv')}>CSV</button>
           <button className="button secondary" onClick={() => exportCandidates('geojson')}>GeoJSON</button>
+          <button className="button secondary" onClick={() => exportCandidates('json')}>JSON</button>
+          {ranked.length > 0 && <button className="button secondary" disabled={!!progress || sheetBusy} onClick={() => void exportSheets(ranked, true)}>{t('combined')}</button>}
         </div>
-        <ul className="corridor-list">{candidates.map(candidate => <li key={candidate.id}>
-          <button className="corridor-candidate" data-testid="corridor-candidate" onClick={() => onCandidate(candidate, Number(minimum))} title={t('evaluation')}>
-            <span className="corridor-title"><strong>{zoneNames[candidate.zone][lang]}</strong><b className={candidate.rating}>{t(candidate.rating)}</b></span>
+        <ul className="corridor-list">{candidates.map(candidate => {
+          const row = rankedById.get(candidate.id)
+          const p = row?.proposal
+          return <li key={candidate.id}>
+          <button className="corridor-candidate" data-testid="corridor-candidate" onClick={() => openCandidate(candidate)} title={t('evaluation')}>
+            <span className="corridor-title"><strong>{t('candidate')} {candidate.id} · {zoneLabel(candidate, lang, t)}</strong><b className={candidate.rating}>{p?.rank.adverse ? t('constraints') : t(candidate.rating)}</b></span>
+            {candidate.source === 'railway' && <strong>{t('railwayLand')}</strong>}
+            {row && <span>{t('rank')} {row.rank} · {row.proposal.rank.score}/100 · {t('confidence')} {row.proposal.rank.confidence}% · {t(useLabels[row.proposal.land.currentUse])}</span>}
             <span>{areaFormat.format(candidate.areaM2)} m² · {depth(candidate)}</span>
             <span>{t('power')} {distance(candidate.powerM)} / {t('residential')} {distance(candidate.residentialM)}</span>
             <span>{t(candidate.reason)}{candidate.elevated ? ` · ${t('elevatedTag')}` : candidate.elevated === null ? ` · ${t('elevatedUnknown')}` : ''}</span>
             <span>{t('owner')} <Icon name="arrow" size={15} /></span>
           </button>
-        </li>)}</ul>
+          {row ? <details className="corridor-candidate-details"><summary>{t('breakdown')}</summary>
+            <p>{(Object.keys(pointLabels) as (keyof typeof pointLabels)[]).map(key => `${t(pointLabels[key])} ${row.proposal.rank.points[key]}/${PROPOSAL.weights[key]}`).join(' · ')}</p>
+            <button className="text-button" disabled={sheetBusy} onClick={() => void exportSheets([row], false)}>{t('sheet')}</button>
+          </details> : <button className="text-button corridor-candidate-details" disabled={!!progress} onClick={() => void assessCandidates([candidate], true)}>{t('assessOne')}</button>}
+        </li>})}</ul>
       </> : result.missingShare < .999 && <p role="status">{t('noCandidates')}</p>}
     </section>}
   </aside>

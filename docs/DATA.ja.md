@@ -30,7 +30,13 @@ npm run fetch:zoning
 
 浜松・静岡・名古屋の東海道新幹線・東海道本線に加え、名古屋の中央本線を収録しています。[OpenStreetMap](https://www.openstreetmap.org/copyright)（ODbL 1.0）から**2026年12月21日**に取得し、線形・ウェイID・路線区分・橋／階層タグによる高架フラグを抽出しました。クエリ、取得元、取得日時、対象範囲は `public/data/corridor/index.json` にあります。用途地域には既存の[国土数値情報 A55（2024年度）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html)、変電所には既存の地域別OSMデータを使用します。
 
-駅周辺の[洪水浸水想定区域（想定最大規模）](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)の z16 タイルと[地理院タイルの淡色地図](https://maps.gsi.go.jp/development/ichiran.html)は**2026年12月21日**に取得しました。広域には低ズームの背景地図を収録していますが、収録区間全体に洪水データがあるわけではありません。取得日時と HTTP 200／404 の実際の応答はタイルマニフェストを参照してください。更新は `node scripts/fetch-corridor.mjs && node scripts/prepare-data.mjs` で行います。既存の 200／404 の応答は再利用します。
+全収録区間の片側1 kmにかかる市区町村のA55を読み込みます。空白を用途指定なしと断定しません。同じ範囲を対象に、[ハザードマップポータル](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)の z16 洪水（想定最大規模）、高潮、津波、土砂3種と、[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)の標高・航空写真（`seamlessphoto`）を取得します。2026年12月21〜22日の取得日時と実際のHTTP 200／404は `tile-manifest.json` と `corridor/photos.json` に記録しています。配信範囲外と通信未確認は区別します。航空写真の取得日は撮影日ではありません。
+
+鉄道施設の面、建物外形、駐車場、道路・線路は[OSM Overpass](https://overpass-api.de/)および[Geofabrikの中部抽出](https://download.geofabrik.de/asia/japan/chubu.html)（ODbL 1.0）から取得しました。Overpassの取得済み範囲と、代替データの取得日・データ時点をマニフェストに記録しています。未取得範囲は取得スクリプトで特定・再試行できます。鉄道施設は面の分類・OSM ID・事業者／名称タグの有無を保存し、名称の値は保存しません。OSMにない地物が実際にないとは限りません。区域別のデータは必要な時だけ読み込み、出典・取得日は地域別マニフェストに従います。
+
+[AIGIDの法務省登記所備付地図（2026年版）](https://www.geospatial.jp/ckan/dataset?q=aigid-moj)（CC BY 4.0）は、対象範囲にかかる公共座標の筆だけを既存の形式で同梱しています。市区町村ごとの出典・取得日・収録可否は `corridor/registry.json` にあります。所有者情報はありません。液状化は[静岡県の第4次地震被害想定・南海トラフ基本ケース](https://www.geospatial.jp/ckan/dataset/shizuokakenhigaisoutei1811-02)（CC BY）と[名古屋市の地震ハザードマップ](https://data.bodik.jp/dataset/231002_0200030000_31)（CC BY 4.0）のPL値を使います。公表範囲外または有効値がない範囲は未確認です。地域別ファイルに配布元と取得日を記録しています。
+
+更新は `node scripts/fetch-corridor.mjs`、`node scripts/fetch-corridor-coverage.mjs --hazards` と `--photos-only`、最後に `node scripts/prepare-data.mjs` を実行します。OSM・登記・液状化の再生成手順は各取得スクリプト（`scripts/fetch-corridor-osm.mjs`、`scripts/moj/corridor_osm.py`、`scripts/moj/corridor.py`、`scripts/moj/corridor_liquefaction.py`）を参照してください。
 
 ## 調査成果表の根拠図
 
