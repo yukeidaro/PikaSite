@@ -6,11 +6,13 @@ Input: the AIGID conversion of the Ministry of Justice registry map XML for one 
 (public coordinates only), e.g. 36404_板野郡板野町_公共座標4系_筆R_2026.geojson from
 https://www.geospatial.jp/ckan/dataset/aigid-moj-36404 (CC BY 4.0, source data: 法務省 登記所備付地図データ).
 Output: public/data/registry/<code>-<x>-<y>.json cells of about 2 km, and public/data/registry/manifest.json.
-Each lot is [大字コード, 大字名, 丁目コード, 小字コード, 小字名, 予備コード, 地番, 精度区分, rings].
+Each lot is [大字コード, 大字名, 丁目コード, 小字コード, 小字名, 予備コード, 地番, 精度区分, rings, 丁目名].
+The trailing 丁目名 (NFKC, e.g. 7丁目) is empty where the sheet has none; older cells stop at rings.
 """
 import json
 import math
 import sys
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
@@ -27,7 +29,7 @@ for feature in features:
     rings = [[[round(x, 6), round(y, 6)] for x, y in ring] for ring in feature['geometry']['coordinates']]
     lon, lat = rings[0][0]
     cells[(math.floor(lon * 50), math.floor(lat * 50))].append(
-        [p['大字コード'], p.get('大字名') or '', p['丁目コード'], p['小字コード'], p.get('小字名') or '', p['予備コード'], p['地番'], p.get('精度区分') or '', rings])
+        [p['大字コード'], p.get('大字名') or '', p['丁目コード'], p['小字コード'], p.get('小字名') or '', p['予備コード'], p['地番'], p.get('精度区分') or '', rings, unicodedata.normalize('NFKC', p.get('丁目名') or '')])
 
 manifest_path = out / 'manifest.json'
 manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {'cells': [], 'municipalities': {}}
@@ -36,7 +38,7 @@ for (x, y), lots in sorted(cells.items()):
     name = f'{code}-{x}-{y}.json'
     (out / name).write_text(json.dumps({'code': code, 'city': city, 'lots': lots}, ensure_ascii=False, separators=(',', ':')))
     # Actual geometry bounds include lots reaching into neighbouring cells.
-    xs, ys = zip(*(point for lot in lots for ring in lot[-1] for point in ring))
+    xs, ys = zip(*(point for lot in lots for ring in lot[8] for point in ring))
     manifest['cells'].append({'file': 'registry/' + name, 'code': code, 'bbox': [min(xs), min(ys), max(xs), max(ys)], 'count': len(lots)})
 manifest['municipalities'][code] = {
     'name': city, 'lots': len(features), 'year': year, 'url': url,
@@ -46,11 +48,15 @@ manifest['municipalities'][code] = {
 # the national geocoder only recognizes the municipality or is unavailable.
 origins = defaultdict(list)
 for lots in cells.values():
-    for _, oaza, _, _, aza, _, _, _, rings in lots:
+    for _, oaza, _, _, aza, _, _, _, rings, chome in lots:
         if oaza:
             origins[oaza].append(rings[0][0])
             if aza:
                 origins[oaza+aza].append(rings[0][0])
+            if chome:
+                origins[oaza+chome].append(rings[0][0])
+                if aza:
+                    origins[oaza+chome+aza].append(rings[0][0])
 centers = {}
 for name, points in sorted(origins.items()):
     centers[name] = [round((min(axis)+max(axis))/2,6) for axis in zip(*points)]

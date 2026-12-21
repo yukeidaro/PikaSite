@@ -7,7 +7,7 @@ import { Account, AccountHeader } from './backend/account'
 import { useLotEvaluation } from './components/useLotEvaluation'
 import { lotCaption, LotSource } from './components/LotSource'
 import { Suspense, useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { area, centroid } from '@turf/turf'
+import { area, booleanPointInPolygon, centroid } from '@turf/turf'
 import type { Position } from 'geojson'
 import { DEFAULTS, HAZARD_CATALOG } from './config'
 import { usePlanningEvaluation } from './components/usePlanningEvaluation'
@@ -18,7 +18,7 @@ import { landNames, landBasis, landSources, okayamaNote } from './engine/landUse
 import { useFillEvaluation } from './components/useFillEvaluation'
 import { fillBasis, fillKinds, fillSource } from './engine/fillRegulation'
 import { combinedAddressName, importedAddress, addressLots, geocoderLocality, lotSearchPlaceLabel, sitePlace } from './engine/addressLots'
-import { collectEvidence, GSI_POWER_SOURCE, dataUrl, loadPower, mergeAssets, REGIONS, reverseAddress, samplePolygon, registryCenter, searchAddress, setExternalServices, SAMPLES } from './data'
+import { collectEvidence, GSI_POWER_SOURCE, dataUrl, loadPower, mergeAssets, REGIONS, reverseAddress, samplePolygon, registryCenter, loadRegistryLots, REGISTRY_SOURCE_PROPERTY, searchAddress, setExternalServices, SAMPLES } from './data'
 import { jstDate } from './format'
 import { intersectZoning } from './engine/evaluate'
 import { evaluateSite, projectDecision } from './engine/project'
@@ -532,9 +532,9 @@ export default function App() {
   const quickSite = (position: Position, seed: NonNullable<ReturnType<typeof addressLots>>) => {
     setBlockLoading(true); setBlockMessage(text('住所を含む区画を探しています…', 'Finding the block at this address…'))
     const id = request.current
-    const finish = (polygon: Site['polygon'], basis: Text, message: Text) => {
+    const finish = (polygon: Site['polygon'], basis: Text, message: Text, extra: Partial<Site> = {}) => {
       if (request.current !== id) return
-      const next = { ...makeCustom(polygon), ...seed, boundaryBasis: basis }
+      const next = { ...makeCustom(polygon), ...seed, ...extra, boundaryBasis: basis }
       setBoundaryEdited(false); setMode('none'); setVertices([]); invalidate(next); setBlockMessage(message)
       map.current?.focus(next); void runEvaluation(next)
     }
@@ -545,13 +545,37 @@ export default function App() {
         text(`道路ブロックを取れなかったため${why ? `（${why.ja}）` : ''}、住所の位置に ${rectangleHa} ha の矩形を置いて評価しました。「区画を指定」から描き直せます。`,
           `No road block${why ? ` (${why.en})` : ''}, so a ${rectangleHa} ha rectangle was placed on the address and evaluated. Redraw it from "Select parcel".`))
     }
-    loadPower(rectangle(position, 100, 100), undefined, external).then(data => {
+    const block = () => loadPower(rectangle(position, 100, 100), undefined, external).then(data => {
       const proposed = data.state === 'unavailable' || data.featuresUnknown ? { polygon: null, reason: data.featureReason ?? data.reason } : pickBlock(position, data.assets)
       if (proposed.polygon) finish(proposed.polygon,
         text('OSM道路・水路・鉄道で囲まれたブロック。地籍ではありません。筆界は登記所で確認します。', 'Road / waterway / railway-bounded OSM block, not cadastral. Check lot boundaries in the registry.'),
         text('住所を含む道路ブロックを仮の敷地にして評価しました。地籍ではありません。「区画を指定」から調整できます。', 'Evaluated the road block that holds the address as a provisional site. Not cadastral; adjust it from "Select parcel".'))
       else square(proposed.reason)
-    }).catch(() => square()).finally(() => setBlockLoading(false))
+    }).catch(() => square())
+    // Where the registry map is bundled, the lot itself is the site: the typed lot number in the typed locality,
+    // or else the lot under the address point when it is large enough to matter (1,000 m², JR's smallest site).
+    const registryLot = async () => {
+      const d = 0.015
+      const lots = await loadRegistryLots([position[0] - d, position[1] - d, position[0] + d, position[1] + d]).catch(() => null)
+      if (!lots?.length) return
+      const { confidence, normalizeLot, parseLotQuery } = await import('./engine/lotSearch')
+      const query = parseLotQuery(`${seed.addressText} ${seed.lotText}`.trim())
+      const away = (f: (typeof lots)[number]) => { const [x, y] = f.geometry.coordinates[0][0]; return (x - position[0]) ** 2 + (y - position[1]) ** 2 }
+      const named = query.lots[0] && lots.filter(f => normalizeLot(f.properties.地番) === query.lots[0] && confidence(f.properties, query) === 'exact').sort((a, b) => away(a) - away(b))[0]
+      const here = named || lots.find(f => booleanPointInPolygon(position, f))
+      if (!here || (!named && area(here) < 1000)) return
+      const p = here.properties
+      const place = [p.大字名, p.丁目名, p.小字名].filter(Boolean).join('')
+      const source = p[REGISTRY_SOURCE_PROPERTY].split('|')[0]
+      finish({ type: 'Feature', properties: {}, geometry: here.geometry },
+        text(`${source}。地番 ${p.地番}・精度区分 ${p.精度区分 || '—'}。測量した境界ではありません。筆界は現地と一致しないことがあります。`,
+          `Registry map (MOJ, AIGID GeoJSON conversion). Lot ${p.地番}, accuracy ${p.精度区分 || '—'}. Map boundaries may differ on the ground. This is not a survey.`),
+        named ? text(`登記所備付地図で ${place} ${p.地番} の筆を見つけて評価しました。所有者・権利関係は登記事項証明書で確かめてください。`, `Found lot ${p.地番} (${place}) in the registry map and evaluated it. Check ownership in the registry certificate.`)
+          : text(`住所の位置にある筆（${place} ${p.地番}・図上 約${Math.round(area(here)).toLocaleString()} m²）を登記所備付地図から取って評価しました。別の筆は「区画を指定」から選べます。`, `Evaluated the registry lot under the address (${place} ${p.地番}, about ${Math.round(area(here)).toLocaleString()} m² on the map). Choose another from "Select parcel".`),
+        { lotText: p.地番, municipalityCode: p.市区町村コード, registryParts: [here], registryRetrievedAt: new Date().toISOString() })
+      return true
+    }
+    registryLot().catch(() => undefined).then(found => { if (!found) return block() }).finally(() => setBlockLoading(false))
   }
   /** Use a search result: evaluate it at once, or open the lot-number lookup when that was asked for. */
   const pickAddress = (center: Position, input: string, parsed: LotSeed | undefined, lotLookup = false) => {

@@ -65,10 +65,19 @@ export default function LotLookup({seed,clicked,lang,onClose,onMap,onApply,selec
       setSelected(data.matches.filter(f=>!data.ambiguous.includes(normalizeLot(f.properties.地番)) &&
         !(data.incomplete && omittedAza(f.properties,query.addressText))).map(f=>lotKey(f.properties)))
       if(data.matches.length)onFocus(centroid(featureCollection(data.matches)).geometry.coordinates)
+      // A lot number typed with its address (home chat or map search) evaluates at once when exactly one lot matches
+      // both; same numbers in other localities stay listed as suggestions.
+      if(firstSearch.current && data.matches.length===1 && !data.ambiguous.length && !data.missing.length && !data.incomplete){
+        firstSearch.current=false
+        const layout=layoutLots(data.matches)
+        if(layout.kind==='single')applyShape(layout.shape,data.matches)
+      }
+      firstSearch.current=false
     } catch {if(!abort.signal.aborted)setError(t('所在地または地図データを取得できません。','Could not retrieve the locality or map data.'))}
     finally {if(!abort.signal.aborted)setBusy(false)}
   }
-  const startLookup=useEffectEvent(()=>{void search(seed.center,seed.municipalityCode)})
+  const firstSearch=useRef(false)
+  const startLookup=useEffectEvent(()=>{firstSearch.current=true;void search(seed.center,seed.municipalityCode)})
   useEffect(()=>{if(seed.start)startLookup()},[seed])
   // Resolve a clicked vector feature against the archive before using its geometry.
   // MapLibre's rendered feature can be clipped at the viewport tile boundary.

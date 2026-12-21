@@ -454,7 +454,7 @@ export const bundledDataUrl = dataUrl
 /** Registry parcels bundled for lot-number search (scripts/moj/registry.py), in the shape of the registry tiles. */
 export const REGISTRY_SOURCE_PROPERTY = '出典'
 type RegistryManifest = { cells: { file: string; code: string; bbox: number[] }[]; municipalities: Record<string, { name: string; year: string; url: string; source: string; centers?:Record<string,Position> }> }
-type RegistryCell = { code: string; city: string; lots: [string, string, string, string, string, string, string, string, Position[][]][] }
+type RegistryCell = { code: string; city: string; lots: [string, string, string, string, string, string, string, string, Position[][], string?][] }
 type BundledLot = Feature<Polygon, Record<string, string>>
 let registryManifest: Promise<RegistryManifest> | undefined
 const registryCells = new Map<string, Promise<BundledLot[]>>()
@@ -467,7 +467,10 @@ export async function registryCenter(address:string,signal:AbortSignal) {
   const region=addressRegion(input)
   if (!region) return
   const {municipalities}=await waitFor(registryIndex(),signal)
+  // Registry centers spell 丁目 with digits (彩都あさぎ7丁目); people also type 七丁目.
+  const digits:Record<string,number>={〇:0,一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9}
   const locality=input.slice(region.prefix.length).replace(/^大字/,'')
+    .replace(/([〇一二三四五六七八九十]+)(?=丁目)/g,(_,k:string)=>{const [tens,ones]=k.split('十');return String(k.includes('十')?(tens?digits[tens]:1)*10+(ones?digits[ones]:0):Number([...k].map(c=>digits[c]).join('')))})
   for (const [municipalityCode,city] of Object.entries(municipalities)) {
     if (prefectureNames[Number(municipalityCode.slice(0,2))-1]!==region.prefecture) continue
     if (region.prefix!==region.prefecture+city.name) continue
@@ -483,10 +486,10 @@ export async function loadRegistryLots(bounds: number[], signal?: AbortSignal): 
     let request = registryCells.get(file)
     if (!request) {
       const source = municipalities[code]
-      request = json<RegistryCell>(dataUrl(file), signal).then(cell => cell.lots.map(([oazaCode, oaza, chomeCode, azaCode, aza, spare, lot, accuracy, rings]) => ({
+      request = json<RegistryCell>(dataUrl(file), signal).then(cell => cell.lots.map(([oazaCode, oaza, chomeCode, azaCode, aza, spare, lot, accuracy, rings, chome = '']) => ({
         type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: rings },
         properties: {
-          市区町村コード: cell.code, 市区町村名: cell.city, 大字コード: oazaCode, 大字名: oaza, 丁目コード: chomeCode,
+          市区町村コード: cell.code, 市区町村名: cell.city, 大字コード: oazaCode, 大字名: oaza, 丁目コード: chomeCode, 丁目名: chome,
           小字コード: azaCode, 小字名: aza, 予備コード: spare, 地番: lot, 精度区分: accuracy,
           [REGISTRY_SOURCE_PROPERTY]: source ? `${source.source}|${source.url}` : '',
         },
