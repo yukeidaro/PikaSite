@@ -24,6 +24,8 @@ export type RankEvidence = {
 
 export function reuseTier(land: NonNullable<Candidate['openLand']>) {
   const { type, aerial, attachedParking } = land
+  if (land.freightYard) return 7
+  if (aerial.suggestsStorage) return 6
   if (attachedParking) return 5
   if (type === 'parking' || aerial.suggestsInUse) return 4
   if (type === 'farmland') return 2
@@ -49,7 +51,7 @@ function openPoints(candidate: Candidate) {
   const m2 = candidate.areaM2
   const { aerial } = land
   const tier = reuseTier(land)
-  return { vacancy: [22, 14, 8, 0, 0, 0][tier], area: m2 < PROPOSAL.minClearM2 ? 0 : m2 >= small && m2 <= large ? 10 : 4,
+  return { vacancy: [22, 14, 8][tier] ?? 0, area: m2 < PROPOSAL.minClearM2 ? 0 : m2 >= small && m2 <= large ? 10 : 4,
     photo: tier < 4 && aerial.suggestsStructures === false && aerial.shares
       ? Math.round(PROPOSAL.openWeights.photo * (aerial.shares.bareSoil + aerial.shares.gravelLike + aerial.shares.vegetation * .5)) : 0 }
 }

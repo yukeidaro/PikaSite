@@ -348,25 +348,45 @@ def classify_photo(image):
     gravel &= box_share(gravel, 4) >= .50
     blobs = small_blobs(image.convert("L"))
     vehicles = blobs & (box_share(asphalt & ~gravel, 7) >= .45)
-    return np.select([green, soil, vehicles, gravel, asphalt, roof], [1, 2, 8, 7, 3, 4], default=5).astype(np.uint8)
+    # Use the surroundings of a blob, not the colour of the object itself.
+    ground = (r > b + 7) & ~green & (avg >= 65) & (avg < 205)
+    blurred = image.convert("L").filter(ImageFilter.BoxBlur(1))
+    objects = small_blobs(blurred, (r - b < 15, green))
+    clutter = objects & ~vehicles & (box_share(ground, 8) >= .35)
+    classes = np.select([green, soil, vehicles, gravel, asphalt, roof], [1, 2, 8, 7, 3, 4], default=5).astype(np.uint8)
+    return classes | (clutter.astype(np.uint8) << 4)
 
 
 def box_share(mask, radius):
     return np.asarray(Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.BoxBlur(radius))) / 255
 
 
-def small_blobs(luminance):
-    delta = np.asarray(luminance, dtype=np.int16) - np.asarray(luminance.filter(ImageFilter.BoxBlur(5)))
+def small_blobs(luminance, material_colors=None):
+    material = material_colors is not None
+    value = np.asarray(luminance, dtype=np.int16)
+    delta = value - np.asarray(luminance.filter(ImageFilter.BoxBlur(6 if material else 5)))
     near = np.zeros(delta.shape, dtype=bool)
+    axes = [(0, 6), (3, 5), (5, 3), (6, 0), (5, -3), (3, -5)] if material else [
+        (0, 5), (2, 5), (4, 4), (5, 2), (5, 0), (5, -2), (4, -4), (2, -5)]
     for sign in (1, -1):
         detail = (sign * delta) >= 23
         core = detail & (box_share(detail, 1) >= .44)
         # Repeated compact contrast patches are a hint; long markings, edges and single pixels are not.
-        compact = core & (box_share(detail, 4) <= .52) & (box_share(detail, 9) <= .16)
-        for dy, dx in [(0, 5), (2, 5), (4, 4), (5, 2), (5, 0), (5, -2), (4, -4), (2, -5)]:
-            compact &= ~(np.roll(detail, (dy, dx), axis=(0, 1)) & np.roll(detail, (-dy, -dx), axis=(0, 1)))
+        compact = core & (box_share(detail, 4) <= (.60 if material else .52)) & (box_share(detail, 9) <= (.20 if material else .16))
+        if material_colors is None:
+            for dy, dx in axes:
+                compact &= ~(np.roll(detail, (dy, dx), axis=(0, 1)) & np.roll(detail, (-dy, -dx), axis=(0, 1)))
+        else:
+            padded = np.pad(detail, 6, mode="edge")
+            h, w = detail.shape
+            for dy, dx in axes:
+                compact &= ~(padded[6 + dy:6 + dy + h, 6 + dx:6 + dx + w] &
+                             padded[6 - dy:6 - dy + h, 6 - dx:6 - dx + w])
+            neutral, green = material_colors
+            compact &= (neutral | (value > 145 if sign > 0 else value < 78)) & ~green
         near |= np.asarray(Image.fromarray(compact.astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) != 0
-    near[:6, :] = near[-6:, :] = near[:, :6] = near[:, -6:] = False
+    if not material:
+        near[:6, :] = near[-6:, :] = near[:, :6] = near[:, -6:] = False
     return near
 
 

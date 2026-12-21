@@ -33,12 +33,16 @@ test('filters mapped grounds and strips and flags published land readjustment ar
   expect(features.some(candidate => booleanPointInPolygon([137.85477, 34.71195], candidate))).toBe(false)
   const preserved = features.find(candidate => booleanPointInPolygon([137.88490, 34.71961], candidate))
   expect(preserved?.properties.readjustment).toBe(label)
-  const badge = results.getByTestId('corridor-candidate').filter({ hasText: `候補 ${preserved?.properties.id} ·` }).getByText(label, { exact: true })
+  const card = results.getByTestId('corridor-candidate').filter({ hasText: `候補 ${preserved?.properties.id} ·` })
+  const group = card.locator('xpath=ancestor::details[@data-cluster]')
+  if (await group.count()) await group.locator('summary').first().click()
+  const badge = card.getByText(label, { exact: true })
   await expect(badge).toBeVisible()
   if (process.env.CORRIDOR_SCREENSHOTS) {
     await badge.scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(process.env.CORRIDOR_SCREENSHOTS, 'J4-readjustment.png') })
   }
   await page.getByRole('button', { name: '英語に切り替え' }).click()
-  await expect(page.getByTestId('corridor-results').getByText('In a land readjustment district (may include reserve land; verify)', { exact: true }).first()).toBeVisible()
+  await expect(page.getByTestId('corridor-results').getByTestId('corridor-candidate').filter({ hasText: `Area ${preserved?.properties.id} ·` })
+    .getByText('In a land readjustment district (may include reserve land; verify)', { exact: true })).toBeVisible()
 })

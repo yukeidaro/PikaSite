@@ -50,6 +50,11 @@ describe('open-land screening', () => {
     expect(aerialSignal(outer, [x, y, 8, classes])).toMatchObject({
       shares: { bareSoil: .125, gravelLike: .375, vehicleLike: .25 }, suggestsBare: true, suggestsInUse: true,
     })
+    const clutter = btoa(String.fromCharCode(...Array.from({ length: 8 }, () => [2, 23, 7, 23, 3, 3, 3, 3]).flat()))
+    expect(aerialSignal(outer, [x, y, 8, clutter])).toMatchObject({
+      shares: { bareSoil: .125, gravelLike: .375, vehicleLike: 0 }, suggestsStorage: true, suggestsInUse: false, suggestsBare: true,
+    })
+    expect(aerialSignal(rect(1, 13), [x, y, 8, clutter])).toMatchObject({ suggestsStorage: null })
   })
   describe('exclusions', () => {
     const center = [137.7, 34.7]

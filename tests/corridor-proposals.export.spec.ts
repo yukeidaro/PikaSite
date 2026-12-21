@@ -52,6 +52,7 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
       expect(value.metadata.assessment_errors).toEqual([])
       for (const candidate of value.candidates) {
         if (candidate.constrained) expect(candidate.constraints.length).toBeGreaterThan(0)
+        if (candidate.traction_substation_osm_id) expect(candidate.substation_osm_id).not.toBe(candidate.traction_substation_osm_id)
         if (candidate.power !== null) {
           expect(candidate.substation_osm_id).toBe(candidate.power.assetId)
           expect(candidate.substation_m).toBe(candidate.power.straightKm === null ? null : candidate.power.straightKm * 1000)
@@ -68,7 +69,10 @@ for (const [city, lines] of Object.entries({ hamamatsu: ['shinkansen', 'main'], 
         const screenshot = process.env.CORRIDOR_SCREENSHOTS
         if (screenshot) {
           const name = process.env.CORRIDOR_ARTIFACT_PREFIX ?? 'J'
-          await results.getByText('順位の根拠', { exact: true }).first().click()
+          const ranking = results.getByText('順位の根拠', { exact: true }).first()
+          const group = ranking.locator('xpath=ancestor::details[@data-cluster]')
+          if (await group.count()) await group.locator('summary').first().click()
+          await ranking.click()
           await page.screenshot({ path: join(screenshot, `${name}-ranked.png`) })
           const print = await page.context().newPage()
           await print.setContent(await readFile(join(out, `${prefix}.html`), 'utf8'))

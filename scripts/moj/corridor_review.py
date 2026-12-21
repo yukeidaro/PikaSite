@@ -19,7 +19,8 @@ EXCLUSIONS = {
     "school": "学校（敷地）", "likelySchool": "学校（同街区の可能性）", "park": "公園・運動場・墓地", "woodland": "樹林地",
     "worship": "宗教施設", "river": "河川敷・堤防", "riverStrip": "河川沿い細長地", "waterfront": "海岸線・水面近接",
     "port": "港湾・岸壁", "constructionStructure": "建設中の可能性・構造物あり", "constructionUnverified": "工事区域で裸地未確認",
-    "roofLike": "屋根状の写真", "narrow": "幅不足・細長形状",
+    "roofLike": "屋根状の写真", "narrow": "幅不足・細長形状", "sportsGround": "運動場（OSM・写真）",
+    "trafficGreen": "交通用の緑地（写真）", "harbourYard": "水際の作業用地（写真）",
 }
 
 
@@ -95,7 +96,9 @@ def land_reason(values):
     if values["likely_attached_parking"]:
         label += "・附属駐車場の可能性"
     photo = values["aerial"]
-    if photo["suggestsInUse"]:
+    if values.get("land_use_warning"):
+        label += f'・{values["land_use_warning"]}'
+    elif photo["suggestsInUse"]:
         label += "・写真で車両等の利用の可能性"
     elif photo["suggestsStructures"]:
         label += "・写真で建物の可能性"
@@ -146,8 +149,8 @@ def main(directory, cache):
     with ThreadPoolExecutor(max_workers=6) as pool:
         for city, selected in ranked_sites(directory):
             markdown += [f"### {REGIONS[city]}", "",
-                         "| 順位・航空写真 | 区間・候補ID | 中心（緯度, 経度） | 面積 m² | 土地利用・順位の根拠 | 用途地域 | 制約の根拠 | 変電所 m（OSM ID） | 住宅 m | 提案点／確度 |",
-                         "|---:|---|---|---:|---|---|---|---|---:|---:|"]
+                         "| 順位・航空写真 | 区間・候補ID | 中心（緯度, 経度） | 面積 m² | 土地利用・順位の根拠 | 用途地域 | 制約の根拠 | 一般系統の変電所 m（OSM ID） | 鉄道事業者の変電所 m（OSM ID） | 住宅 m | 提案点／確度 |",
+                         "|---:|---|---|---:|---|---|---|---|---|---:|---:|"]
             jobs = [pool.submit(aerial_image, directory, cache, photo_records, city, i, g)
                     for i, (_, g, _) in enumerate(selected, 1)]
             for rank, ((values, _, route), job) in enumerate(zip(selected, jobs), 1):
@@ -158,10 +161,13 @@ def main(directory, cache):
                 station = metres(values["substation_m"])
                 if values["substation_osm_id"]:
                     station += f' ({values["substation_osm_id"]})'
+                traction = metres(values.get("traction_substation_m"))
+                if values.get("traction_substation_osm_id"):
+                    traction += f' ({values["traction_substation_osm_id"]})'
                 score = f'{values["proposal_score"]}／{values["confidence"]}%'
                 markdown.append(f'| [{rank}]({image["image"]}) | {LINE[line]}{"・全区間" if stretch == "regional" else "・駅周辺"} #{values["id"]} '
                                 f'| {lat:.5f}, {lon:.5f} | {values["area_m2"]:,.0f} | {land_reason(values)} | {values["zoning"]} | {reasons} '
-                                f'| {station} | {metres(values["home_m"])} | {score} |')
+                                f'| {station} | {traction} | {metres(values["home_m"])} | {score} |')
                 index.append({"region": city, "regional_rank": rank, "stretch": route, **image, **values})
             markdown.append("")
     write_json(directory / "regional-top10.json", index)

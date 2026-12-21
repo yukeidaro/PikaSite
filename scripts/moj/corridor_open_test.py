@@ -6,11 +6,33 @@ import shapely
 from shapely.geometry import box, GeometryCollection, LineString, Point
 
 from corridor_open import classify_photo, cut_open, open_parts, open_sources
+from corridor_power import land_kind, properties
 from corridor_screen import same_block, school_evidence
 from corridor_tags import screening_tags
 
 
 class OpenLandTests(unittest.TestCase):
+    def test_material_clutter_is_not_inferred_on_plain_soil_or_asphalt(self):
+        soil = np.full((256, 256, 3), (146, 129, 108), dtype=np.uint8)
+        road = np.full((256, 256, 3), 100, dtype=np.uint8)
+        def signal(rgb):
+            return np.count_nonzero(classify_photo(Image.fromarray(rgb)) & 16)
+        self.assertEqual(signal(soil), 0)
+        for y in range(20, 230, 22):
+            for x in range(20, 230, 22):
+                soil[y:y + 6, x:x + 6] = 206
+                road[y:y + 6, x:x + 6] = 206
+        self.assertGreater(signal(soil), 3000)
+        self.assertEqual(signal(road), 0)
+
+    def test_distinguishes_mapped_traction_and_freight_without_retaining_operator_names(self):
+        for tagging in ({"substation": "traction"}, {"operator": "JR"}, {"name": "鉄道変電所"}):
+            self.assertEqual(properties({"power": "substation", **tagging}),
+                             {"power": "substation", "substationKind": "traction"})
+        self.assertEqual(properties({"power": "substation", "voltage": "6600"}).get("substationKind"), "grid")
+        self.assertEqual(land_kind({"railway": "yard", "operator": "freight"}), "freight")
+        self.assertIsNone(land_kind({"railway": "yard"}))
+
     def test_cuts_obstacles_and_keeps_parking_separate(self):
         zoning = box(0, 0, 160, 80)
         rail = box(74, -3, 86, 83)

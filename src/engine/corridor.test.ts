@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { area, bboxPolygon, booleanPointInPolygon, destination, lineString, multiPolygon, point } from '@turf/turf'
-import { classifyCandidate, corridorBuffer, minimumPieces, scanCorridor, zoningClass, type PublicPlan } from './corridor'
+import { classifyCandidate, corridorBuffer, minimumPieces, scanCorridor, zoningClass, type Candidate, type PublicPlan } from './corridor'
+import { clusterOpenLand } from './corridorClusters'
+import { rectangle } from './geometry'
 
 describe('rail corridor geometry', () => {
   it('buffers the line on both sides by the selected width', () => {
@@ -76,6 +78,20 @@ describe('rail corridor evidence', () => {
     expect(outside.missingShare).toBeLessThan(1)
   })
 
+  it('reports closer traction separately and leaves grid proximity unknown if only traction is mapped', async () => {
+    const utility = point([lon(250), lat(130)], { substationKind: 'grid' }, { id: 'way/1' })
+    const traction = point([lon(96), lat(128)], { substationKind: 'traction', voltage: '6600' }, { id: 'way/2' })
+    const industrial = point([lon(96), lat(128)], { substationKind: 'other', voltage: '6600' }, { id: 'way/3' })
+    const scan = (assets: typeof utility[]) => scanCorridor(corridor, zones, [{ x, y, outside: true, retrievedAt: '2026-01-01' }],
+      null, coverage, assets, coverage, 1000, new AbortController().signal)
+    const [withGrid] = (await scan([utility, traction, industrial])).candidates
+    expect(withGrid.substation?.id).toBe('way/1')
+    expect(withGrid.traction?.id).toBe('way/2')
+    expect(withGrid.traction!.km).toBeLessThan(withGrid.substation!.km)
+    const [withoutGrid] = (await scan([traction, industrial])).candidates
+    expect(withoutGrid).toMatchObject({ substation: null, traction: { id: 'way/2' }, reason: 'proximityUnknown' })
+  })
+
   it('flags positive area of a published plan, not a shared edge', async () => {
     const properties = { id: 'test', status: 'soundingResults', source: 'https://example.invalid/notice',
       geometrySource: 'https://example.invalid/outline', publishedOn: '2026-01-01', retrievedOn: '2026-01-02' } as const
@@ -83,6 +99,17 @@ describe('rail corridor evidence', () => {
     const result = await scanCorridor(corridor, zones, [{ x, y, outside: true, retrievedAt: '2026-01-01' }],
       null, coverage, [], null, 1000, new AbortController().signal, [], undefined, plans)
     expect(result.candidates[0].publicPlans?.map(plan => plan.id)).toEqual(['test'])
+  })
+
+  it('groups nearby lot edges transitively only within their own district without merging parcels', () => {
+    const origin = [137.73, 34.70]
+    const lot = (id: number, offsetM: number, district?: number): Candidate => {
+      const polygon = rectangle(destination(origin, offsetM / 1000, 90).geometry.coordinates, 60, 50)
+      return { id, polygon, areaM2: area(polygon), district, zone: null, planning: null, source: 'zoning', flood: null,
+        floodKnown: 1, elevated: null, substation: null, residentialM: null, rating: 'review', reason: 'proximityUnknown' }
+    }
+    const lots = [lot(1, 0, 1), lot(2, 205, 1), lot(3, 410, 1), lot(4, 620.5, 1), lot(5, 60, 2), lot(6, 50)]
+    expect([...clusterOpenLand(lots)]).toEqual([[1, 1], [2, 1], [3, 1]])
   })
 
   it('cuts severe flood on both sides of a flood tile boundary', async () => {

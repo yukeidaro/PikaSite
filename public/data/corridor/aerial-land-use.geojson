@@ -1,0 +1,48 @@
+{
+  "type": "FeatureCollection",
+  "source": "https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto",
+  "terms": "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
+  "method": "Approximate shapes traced against GSI z18 imagery. Interpretations reflect visible use at capture, not parcel boundaries or current operating status.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "sportsGround",
+        "interpretation": "Sports field with visible baseball infield",
+        "tiles": [
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/230699/103628.jpg", "retrievedAt": "2026-12-21T19:10:03Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/230699/103629.jpg", "retrievedAt": "2026-12-21T19:10:03Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/230700/103628.jpg", "retrievedAt": "2026-12-21T19:10:03Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/230700/103629.jpg", "retrievedAt": "2026-12-21T19:10:03Z"}
+        ]
+      },
+      "geometry": {"type": "Polygon", "coordinates": [[[136.81778917,35.23104123],[136.81872874,35.23103942],[136.81879093,35.23100313],[136.81880648,35.2309487],[136.81882203,35.23037899],[136.81878204,35.23033],[136.81871319,35.23031004],[136.81774918,35.23043705],[136.81769143,35.23046789],[136.81768699,35.23052958],[136.81773364,35.23079811],[136.81772919,35.23087794],[136.81773141,35.23095051],[136.81778917,35.23104123]]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "trafficGreen",
+        "interpretation": "Landscaped green island in a paved circulation area",
+        "tiles": [
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/230725/103647.jpg", "retrievedAt": "2026-12-21T19:10:04Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/230725/103648.jpg", "retrievedAt": "2026-12-21T19:10:04Z"}
+        ]
+      },
+      "geometry": {"type": "Polygon", "coordinates": [[[136.85302568,35.20965682],[136.85306815,35.20967201],[136.85320219,35.20959068],[136.8534079,35.2093814],[136.85344373,35.20932393],[136.85329111,35.20918297],[136.85320484,35.20917646],[136.85306151,35.20930984],[136.85286908,35.20951911],[136.85288368,35.20955598],[136.85302568,35.20965682]]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "harbourYard",
+        "interpretation": "Waterfront work yard and adjacent apron",
+        "tiles": [
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231255/104106.jpg", "retrievedAt": "2026-12-21T19:05:15Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231255/104107.jpg", "retrievedAt": "2026-12-21T19:05:15Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231256/104106.jpg", "retrievedAt": "2026-12-21T19:05:15Z"},
+          {"url": "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/231256/104107.jpg", "retrievedAt": "2026-12-21T19:05:15Z"}
+        ]
+      },
+      "geometry": {"type": "Polygon", "coordinates": [[[137.58122056,34.69352334],[137.58262132,34.69350634],[137.58263682,34.6932301],[137.58274537,34.69317273],[137.58275312,34.69283061],[137.58124641,34.69282848],[137.58122056,34.6931876],[137.58122056,34.69352334]]]}
+    }
+  ]
+}

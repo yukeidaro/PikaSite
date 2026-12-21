@@ -3,7 +3,7 @@ import { DEFAULTS, SCREENING } from '../config'
 import { collectEvidence, GSI_POWER_SOURCE, HAZARD_KEYS, loadRegistryLots } from '../data'
 import type { Assets, HazardKey, Nearest, RasterStats, Text } from '../types'
 import { type Candidate, type Substation } from './corridor'
-import { currentUseAssets, liquefactionData, type CorridorResult } from './corridorData'
+import { currentUseAssets, liquefactionData, loadCorridorPower, type CorridorResult } from './corridorData'
 import { currentUseDetails, matchRegistry, roadAccess } from './corridorLand'
 import { type CorridorCity } from './corridorOptions'
 import { PROPOSAL, proposalRank, type HazardFact } from './corridorRank'
@@ -20,7 +20,7 @@ const pad = ([w, s, e, n]: number[], metres: number) => [w - metres / 88000, s -
 
 type Hazard = HazardFact & { label?: Text; value: Text | null; retrievedAt: string; source: string; pl?: number | null; severeFraction: number | null }
 export type Proposal = Awaited<ReturnType<typeof evaluateProposal>>
-export type ProposalEvidence = Pick<CorridorResult, 'current' | 'planning' | 'powerDate' | 'utilityArea'>
+export type ProposalEvidence = Pick<CorridorResult, 'current' | 'planning' | 'powerDate' | 'powerCity' | 'utilityArea'>
 export type ProposalContext = [ProposalEvidence, CorridorCity, number, boolean]
 export const proposalModuleUrl = import.meta.url
 
@@ -95,10 +95,11 @@ export async function evaluateProposal(candidate: Candidate, scan: ProposalEvide
   const cleaned = measure('outline', () => stableArea(candidate.polygon))
   const original = cleaned?.geometry.type === 'Polygon' ? { ...cleaned, geometry: cleaned.geometry } : candidate.polygon
   const initialBounds = bbox(original)
-  const [lots, mapped, liquid] = await Promise.all([
+  const [lots, mapped, liquid, gridData] = await Promise.all([
     partial(loadRegistryLots(initialBounds, signal), 'registry'),
     partial(currentUseAssets(scan.current, pad(initialBounds, 1000), signal), 'OSM'),
     partial(liquefactionData(city), 'PL'),
+    scan.powerCity && partial(loadCorridorPower(scan.powerCity), 'power'),
   ])
   signal.throwIfAborted()
   const registry = measure('registry overlay', () => matchRegistry(original, lots, !candidate.openLand)) ?? matchRegistry(original, null)
@@ -115,13 +116,16 @@ export async function evaluateProposal(candidate: Candidate, scan: ProposalEvide
   const evaluated = await collectEvidence(site, () => {}, signal, false, undefined, true)
   signal.throwIfAborted()
   const { power } = evaluated
-  const base = power.assets.features.filter(f => !f.properties.building && !f.properties.highway && !f.properties.railway)
+  const reference = pointOnFeature(candidate.polygon).geometry.coordinates
+  const grid = gridData && boundsOverlap(gridData.bbox, [...reference, ...reference]) ? gridData : null
+  const base = grid ? grid.assets.features.filter(f => !f.properties.substationKind || f.properties.substationKind === 'grid')
+    : power.assets.features.filter(f => !f.properties.building && !f.properties.highway && !f.properties.railway)
   const localId = new Set(local?.map(f => f.id))
   const roads = [...(local ?? []), ...power.assets.features.filter(f => f.properties.highway && !localId.has(f.id ?? f.properties.id as string))]
   const evidence = { ...evaluated, planning, power: { ...power, assets: featureCollection([...base, ...roads]),
+    ...(grid && { state: 'bundled' as const, retrievedAt: grid.retrievedAt, failure: undefined, reason: undefined }),
     featuresUnknown: !existing, roadsUnknown: !roads.some(f => !!f.properties.highway) } }
   const assumptions = { ...DEFAULTS, facilityType: 'small' as const, minAreaHa: minimum / 10000, residenceSeparationM: PROPOSAL.homesM }
-  const reference = pointOnFeature(candidate.polygon).geometry.coordinates
   const indicative = receivingVoltages(PROPOSAL.receivingKw, scan.utilityArea)
   const supply = corridorSupply(candidate.substation, indicative)
   const result = evaluate(site, assumptions, evidence, undefined, undefined,

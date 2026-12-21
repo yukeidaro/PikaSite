@@ -19,6 +19,7 @@ A55 = "A55-24_{}_GEOJSON.zip"
 SCHOOL_REACH_M = 100
 # The strip test uses the clipped candidate's width; these are evidence corridors, not surveyed boundaries.
 BUFFERS = {"river": 12, "riverStrip": 30, "port": 20, "waterfront": 20, "workStructure": 12}
+USE_MASKS = {"sportsGround", "trafficGreen", "harbourYard", "freight"}
 
 
 def archive_features(archive, suffixes):
@@ -51,6 +52,38 @@ def school_evidence(points, grounds, schools, buildings):
         inferred.append((building if building is not None else point, SCHOOL_REACH_M if building is not None else 45))
     inferred.extend((g, SCHOOL_REACH_M) for g in schools if not grounds.query(g, predicate="intersects").size)
     return inferred
+
+
+def attach_land_use(region, data):
+    project, unproject = projector(region)
+    mapped = read_json(ROOT / f'{region["id"]}-mapped-use.geojson.gz')
+    reviewed = read_json(ROOT / "aerial-land-use.geojson")
+    layers = defaultdict(list)
+    for row in [*mapped["features"], *reviewed["features"]]:
+        kind = row["properties"]["kind"]
+        if kind == "park":
+            kind = "sportsGround"
+        if kind not in USE_MASKS:
+            raise ValueError(f"Unrecognized land-use indicator: {kind}")
+        g = project(shapely.make_valid(shape(row["geometry"])))
+        if g.geom_type == "Point" and kind == "sportsGround":
+            g = g.buffer(35)
+        if g.area:
+            layers[kind].append(g)
+    indexes = {kind: shapely.STRtree(geometries) for kind, geometries in layers.items()}
+    masks = data["screening"]["features"]
+    masks[:] = [mask for mask in masks if mask["properties"]["kind"] not in USE_MASKS]
+    counts = Counter()
+    for i, row in enumerate(data["features"]):
+        piece = project(shapely.make_valid(shape(row["geometry"])))
+        for kind, index in indexes.items():
+            if kind == "freight" and row["properties"]["rail"] is None:
+                continue
+            clipped = mask_for(index, piece)
+            if clipped.area > 1:
+                masks.append({"type": "Feature", "properties": {"patch": i, "kind": kind}, "geometry": coordinates(unproject(clipped))})
+                counts[kind] += 1
+    print(region["id"], "supplementary land-use masks:", dict(counts), flush=True)
 
 
 def screen_region(region, meta, cache, schools, a55, reviewed):
@@ -128,6 +161,7 @@ def screen_region(region, meta, cache, schools, a55, reviewed):
         {"type": "Feature", "properties": {}, "geometry": coordinates(unproject(g))}
         for g in districts if g.area > 1
     ]}
+    attach_land_use(region, data)
     print(city, f"{len(data['features'])} base outlines; intersecting evidence:", dict(counts), flush=True)
     write_json(path, data)
     receipt = f"{city}-water-coverage.json.gz"
@@ -163,4 +197,11 @@ def main(cache):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    if sys.argv[1:] == ["--refresh-land-use"]:
+        for region in read_json(ROOT / "index.json")["regions"]:
+            path = OUT / f'{region["id"]}.geojson.gz'
+            data = read_json(path)
+            attach_land_use(region, data)
+            write_json(path, data)
+    else:
+        main(*sys.argv[1:])

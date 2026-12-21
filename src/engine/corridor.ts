@@ -8,7 +8,7 @@ import type { Assets } from '../types'
 import tileLayers from '../../shared/tile-layers.json'
 import { decodeFlood } from './raster'
 import { boundsOverlap as overlaps } from './lots'
-import { openLandFor, screenOpen, type Exclusion, type OpenLand, type OpenScan, type OpenSource } from './corridorOpen'
+import { districtFor, openLandFor, screenOpen, type Exclusion, type OpenLand, type OpenScan, type OpenSource } from './corridorOpen'
 import { parseVoltages } from './powerLabels'
 
 export const CORRIDOR = { widthM: 200, minAreaM2: 1000, elevationM: 15, maxWidthM: 1000, maxDrawKm: 35 }
@@ -26,8 +26,9 @@ export type Candidate = {
   source: 'zoning' | 'railway'; railwayLand?: { id: string } & RailwayLand['properties']
   openLand?: OpenLand
   readjustment?: true
+  district?: number
   publicPlans?: PlanNotice[]
-  flood: FloodBand | null; floodKnown: number; elevated: boolean | null; substation: Substation | null; residentialM: number | null
+  flood: FloodBand | null; floodKnown: number; elevated: boolean | null; substation: Substation | null; traction?: Substation | null; residentialM: number | null
   rating: 'promising' | 'review'; reason: Reason
 }
 export type Zone = { shape: Shape; code: number; planning: string }
@@ -241,6 +242,8 @@ export async function scanCorridor(
     await checkpoint()
   }
   const stations = substations.filter(shape => typeof (shape.id ?? shape.properties.id) === 'string').map(shape => ({ shape, bounds: bbox(shape) }))
+  const grid = stations.filter(({ shape }) => !['traction', 'other'].includes(String(shape.properties.substationKind)))
+  const traction = stations.filter(({ shape }) => shape.properties.substationKind === 'traction')
   const publicPlans = plans.map(shape => ({ shape, bounds: bbox(shape) }))
   const excluded = [...severe, ...[...combined.values()].filter(({ zone }) => zoningClass(zone) === 'residential')
     .flatMap(group => group.shapes)].map(shape => ({ shape, bounds: bbox(shape) }))
@@ -270,16 +273,22 @@ export async function scanCorridor(
       && overlaps(bounds, bandBounds) && clip(piece.polygon, shape))?.band ?? null
     const covered = rail && flood && clip(flood, piece.polygon)
     const floodKnown = rail ? covered ? Math.min(1, area(covered) / piece.areaM2) : 0 : 1
-    const power = powerCoverage && overlaps(powerCoverage, [p[0], p[1], p[0], p[1]]) ? nearest(p, stations) : null
-    const substation = power && substationAt(p, power.shape)
+    const powerKnown = powerCoverage && overlaps(powerCoverage, [p[0], p[1], p[0], p[1]])
+    const closest = (assets: typeof stations) => {
+      const match = powerKnown && nearest(p, assets)
+      return match ? substationAt(p, match.shape) : null
+    }
+    const substation = closest(grid)
+    const district = screening?.readjustment && open?.districts ? districtFor(piece.polygon, piece.areaM2, bounds, open.districts) : undefined
     const residentialM = nearest(p, residential)?.metres ?? null
     const affectedPlans = publicPlans.filter(plan => overlaps(bounds, plan.bounds) && area(clip(piece.polygon, plan.shape) ?? featureCollection([])) > 1)
     const rating = classifyCandidate(floodClass, elevatedTrack, substation?.km ?? null, residentialM)
     candidates.push({ ...piece, id: candidates.length + 1, zone, planning, source: rail ? 'railway' : 'zoning',
       ...(rail && { railwayLand: rail }), ...(openLand && { openLand }), ...(screening?.readjustment && { readjustment: true as const }),
+      ...(district !== undefined && { district }),
       ...(affectedPlans.length && { publicPlans: affectedPlans.map(plan => plan.shape.properties) }),
       flood: floodClass, floodKnown, elevated: elevatedTrack,
-      substation, residentialM, ...(zone !== null && zoningClass(zone) === 'residential'
+      substation, traction: closest(traction), residentialM, ...(zone !== null && zoningClass(zone) === 'residential'
         ? { rating: 'review', reason: 'residentialZoning' } as const : zone === null || floodKnown < .98 && !floodClass
           ? { rating: 'review', reason: 'proximityUnknown' } as const : rating) })
     return true

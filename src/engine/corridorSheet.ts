@@ -19,7 +19,7 @@ const pointLabels = {
   photo: 'photoPoint',
 } as const
 export const photoHint = (land: NonNullable<Candidate['openLand']>, t: Copy) =>
-  t(land.aerial.suggestsStructures === null ? 'noPhotoSignal' : land.aerial.suggestsInUse ? 'inUseHint' : land.aerial.suggestsStructures ? 'structureHint'
+  t(land.aerial.suggestsStorage ? 'storageYard' : land.aerial.suggestsStructures === null ? 'noPhotoSignal' : land.aerial.suggestsInUse ? 'inUseHint' : land.aerial.suggestsStructures ? 'structureHint'
     : land.aerial.suggestsBare ? 'bareHint' : 'noStructureHint')
 export function substationLabel(station: Substation | null, t: Copy) {
   if (!station) return t('unknown')
@@ -112,13 +112,15 @@ function details(row: RankedProposal, lang: Lang, t: Copy) {
   return [
     [t('source'), [t(candidate.source === 'railway' ? 'railwayLand' : candidate.openLand ? 'openMode' : 'cut'),
       ...(candidate.openLand ? [t(candidate.openLand.type)] : []), ...(candidate.openLand?.attachedParking ? [t('attachedParking')] : []),
+      ...(candidate.openLand?.freightYard ? [t('freightYard')] : []),
       ...(candidate.readjustment ? [t('readjustment')] : [])].join(' · ')],
     [t('areaZone'), `${number(candidate.areaM2, ' m²')} · ${zoneLabel(candidate, lang, t)} · ${p.center.map(x => x.toFixed(5)).join(', ')}`],
     [t('use'), `${t(useLabels[p.land.currentUse])} · ${t('buildings')} ${fraction(p.land.buildingShare)} · ${t('parking')} ${fraction(p.land.parkingShare)} · ${t('traffic')} ${fraction(p.land.roadTrackShare)}`],
     [t('contiguous'), `${t('buildingFree')} ${number(p.land.buildingFreeM2, ' m²')} · ${t('clear')} ${number(p.land.clearM2, ' m²')}`],
     [t('registry'), p.registry.areaM2 === null ? unknown : `${t('overlap')} ${number(p.registry.areaM2, ' m²')} · ${p.registry.snap ? `${t('snap')} ${number(p.mappedAreaM2, ' m²')} · ` : ''}${p.registry.ids.length} ${t('lots')}: ${p.registry.ids.slice(0, 5).join(', ')}${p.registry.ids.length > 5 ? t('moreLots') : ''}`],
     [t('hazards'), [floodLabel(candidate, lang, t), ...habitats].join(' / ')],
-    [t('intake'), `${t('scenario')} ${PROPOSAL.receivingKw} kW / ${evidence.indicative.map(v => v / 1000).join(' / ')} kV · ${substationLabel(candidate.substation, t)} · ${t('fit')} ${t(evidence.voltageMatches == null ? 'unknown' : evidence.voltageMatches ? 'match' : 'mismatch')} · ${t('route')} ${number(evidence.roadKm, ' km')} · ${t('straight')} ${number(evidence.straightKm, ' km')}`],
+    [t('intake'), `${t('scenario')} ${PROPOSAL.receivingKw} kW / ${evidence.indicative.map(v => v / 1000).join(' / ')} kV · ${t('power')} ${number(evidence.straightKm, ' km')} · ${substationLabel(candidate.substation, t)} · ${t('fit')} ${t(evidence.voltageMatches == null ? 'unknown' : evidence.voltageMatches ? 'match' : 'mismatch')} · ${t('route')} ${number(evidence.roadKm, ' km')}`],
+    [t('traction'), candidate.traction ? `${number(candidate.traction.km, ' km')} · ${substationLabel(candidate.traction, t)}` : unknown],
     [t('surroundings'), `${t('home')} ${number(p.homeM, ' m')} · ${t('zoneDistance')} ${number(p.residentialZoneM, ' m')} · ${t('road')} ${number(p.road?.distanceM, ' m')} · ${t('roadWidth')} ${width}`],
     [t('assessment'), `${p.evaluation.score}/100 · ${VERDICTS[p.evaluation.verdict][lang]}`],
     ...(p.rank.constraints.length ? [[t('constraints'), constraintLabels(candidate, p, lang, t).join(' / ')]] : []),
@@ -139,6 +141,7 @@ export async function proposalHtml(rows: RankedProposal[], scan: CorridorResult,
     const { buildings, screening } = scan.openSources ?? {}
     const sources = [...new Map([
       ['https://www.openstreetmap.org/copyright', scan.current?.retrievedAt ?? scan.railDate],
+      ...(scan.powerResource && scan.powerDate ? [[scan.powerResource, scan.powerDate]] : []),
       ['https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html', 'FY2024'],
       ...Object.values(screening ?? {}).map(({ source, retrievedAt }) => [source, retrievedAt]),
       ...p.hazards.flatMap(h => h?.source ? [[h.source, h.retrievedAt]] : []),

@@ -23,6 +23,9 @@
 .corridor-candidate .review { color: #b45309; }
 .corridor-candidate svg { float: right; }
 .corridor-candidate-details { margin: 3px 8px 6px; }
+.corridor-cluster { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.corridor-cluster > summary { cursor: pointer; }
+.corridor-cluster > ul { margin-top: 6px; }
 .corridor-photo { margin: 6px 0; color: var(--muted); }
 .corridor-photo img { display: block; width: 128px; height: 128px; border-radius: 6px; }
 .corridor-list-tools input { width: 62px; }

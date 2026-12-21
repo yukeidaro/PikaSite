@@ -1,6 +1,6 @@
 import { bbox, bboxClip, length, lineString } from '@turf/turf'
 import type { BBox, Feature, FeatureCollection, LineString, Position } from 'geojson'
-import { bundledSubstations, dataUrl, loadPlanning, pixelTile, tileManifest, waitFor } from '../data'
+import { dataUrl, loadPlanning, pixelTile, tileManifest, waitFor } from '../data'
 import type { Assets } from '../types'
 import { isRecord, validateGeoJSON } from '../validation'
 import { regionalZoneCode, type PlanningFile } from './planningData'
@@ -40,6 +40,19 @@ function railIndex() {
   }).catch(error => { index = undefined; throw error })
 }
 const tracks = new Map<CorridorCity, Promise<Rail[]>>()
+type CorridorPower = { assets: Assets; bbox: BBox; resource: string; retrievedAt: string; osmBase: string }
+const powerFiles = new Map<CorridorCity, Promise<CorridorPower>>()
+export function loadCorridorPower(city: CorridorCity) {
+  if (!powerFiles.has(city)) powerFiles.set(city, json(`${city}-power.geojson.gz`).then(value => {
+    if (!isRecord(value) || !Array.isArray(value.bbox) || value.bbox.length !== 4 || !value.bbox.every(Number.isFinite)
+      || typeof value.resource !== 'string' || !value.resource.startsWith('https://download.geofabrik.de/')
+      || typeof value.retrievedAt !== 'string' || typeof value.osmBase !== 'string') throw new Error('Invalid corridor power metadata')
+    return { assets: validateGeoJSON(value, 'power'), bbox: value.bbox as BBox,
+      resource: value.resource, retrievedAt: value.retrievedAt, osmBase: value.osmBase }
+  }).catch(error => { powerFiles.delete(city); throw error }))
+  return powerFiles.get(city)!
+}
+
 type Current = { assets: Assets; source: string; retrievedAt: string; osmBase: string; files: { file: string; bbox: BBox }[] }
 const currentFiles = new Map<CorridorCity, Promise<Current | null>>()
 async function loadCurrent(city: CorridorCity) {
@@ -136,9 +149,9 @@ function loadOpen(city: CorridorCity) {
       if (!photoTile(tile)) throw new Error(`Invalid open-land thumbnail: ${city}/${key}`)
       return [key, tile] as const
     }))
-    const largeBuildingBuffers = validateGeoJSON(value.largeBuildingBuffers, 'zoning').features.map(feature => {
+    const located = (value: unknown) => validateGeoJSON(value, 'zoning').features.map(feature => {
       const { geometry } = feature
-      if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') throw new Error('Invalid large-building buffer')
+      if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') throw new Error('Invalid open-land context area')
       return { ...feature, geometry, bbox: bbox(feature) }
     })
     const sources = region.screening
@@ -147,7 +160,8 @@ function loadOpen(city: CorridorCity) {
       if (!isRecord(row)) throw new Error('Invalid corridor screening source')
       return reference(row.source, [row.retrievedAt])
     }
-    return { features: shapes, photos, largeBuildingBuffers, coverage: { ...coverage, geometry: coverage.geometry },
+    return { features: shapes, photos, largeBuildingBuffers: located(value.largeBuildingBuffers), districts: located(value.readjustmentAreas),
+      coverage: { ...coverage, geometry: coverage.geometry },
       buildings: reference(region.buildings.source, region.buildings.tiles.map(tile => isRecord(tile) ? tile.retrievedAt : null)),
       osm: reference(region.osm.source, [region.osm.retrievedAt]), aerial: reference(manifest.photo.source, region.photoDates),
       screening: { osm: screeningReference('osm'), schools: screeningReference('schools'), planning: screeningReference('planning'), water: screeningReference('water') } }
@@ -248,7 +262,7 @@ export async function runCorridor(choice: ScanChoice, preview: RailPreview, widt
   let badTiles = 0
   const [planning, power, nearby, current, open, plans] = region ? await waitFor(Promise.all([
     zoningCodes(region).then(codes => Promise.all(codes.map(async code => [code, await loadPlanning(code)] as const))),
-    bundledSubstations(region.id), loadTracks(region.id), loadCurrent(region.id),
+    loadCorridorPower(region.id), loadTracks(region.id), loadCurrent(region.id),
     blocks ? null : loadOpen(region.id),
     publicPlans(),
     tileManifest().then(async manifest => {
@@ -286,10 +300,12 @@ export async function runCorridor(choice: ScanChoice, preview: RailPreview, widt
   const raised = nearby?.filter(rail => rail.properties.elevated && overlaps(bbox(rail), boundsNear)) ?? []
   const elevated = raised.length ? corridorBuffer(raised, CORRIDOR.elevationM) : null
   const result = await scanCorridor(corridor, zones, tiles, elevated, drawn ? null : region?.bbox ?? null,
-    power?.substations ?? [], power?.region.bbox ?? null, minAreaM2, signal, railwayLand, blocks ? undefined : open ?? null, plans)
+    power?.assets.features.filter(f => f.properties.power === 'substation') ?? [], power?.bbox ?? null,
+    minAreaM2, signal, railwayLand, blocks ? undefined : open ?? null, plans)
   const openSources = open ? { buildings: open.buildings, osm: open.osm, aerial: open.aerial, screening: open.screening } : null
   return { ...result, badTiles, railSource: metadata.source, railDate: metadata.retrievedAt, osmBase: metadata.osmBase,
-    powerDate: power?.region.retrievedAt, utilityArea: power?.region.utilityArea, current, openSources, lines, bandTracks: nearby,
+    powerDate: power?.retrievedAt, powerResource: power?.resource, powerSnapshot: power?.osmBase, powerCity: region?.id,
+    utilityArea: region ? 'chubu' as const : undefined, current, openSources, lines, bandTracks: nearby,
     planning: { type: 'FeatureCollection', features: zoningFeatures } satisfies PlanningFile }
 }
 export type CorridorResult = Awaited<ReturnType<typeof runCorridor>>

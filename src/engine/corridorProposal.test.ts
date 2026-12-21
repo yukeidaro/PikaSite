@@ -95,10 +95,11 @@ describe('railway proposal evidence', () => {
   })
 
   it('ranks bare land, grass and farmland ahead of parking regardless of size, and demotes attached and in-use lots', () => {
-    const open = (type: NonNullable<Candidate['openLand']>['type'], areaM2: number, attachedParking = false, inUse = false): Candidate => ({
-      ...candidate, areaM2, openLand: { type, attachedParking, thumbnail: null,
-        aerial: { samples: 50, coverage: 1, shares: { vegetation: .2, bareSoil: .2, asphalt: .1, roofLike: .1, gravelLike: .3, vehicleLike: 0 },
-          sampleTile: null, suggestsStructures: false, suggestsInUse: inUse, suggestsBare: true } },
+    const open = (type: NonNullable<Candidate['openLand']>['type'], areaM2: number, attachedParking = false, inUse = false,
+      storage = false, freightYard = false): Candidate => ({
+      ...candidate, areaM2, openLand: { type, patch: 0, freightYard, attachedParking, thumbnail: null,
+        aerial: { samples: 50, coverage: 1, shares: { vegetation: .2, bareSoil: .2, asphalt: .1, roofLike: .1, gravelLike: .3, vehicleLike: 0, clutter: storage ? .2 : 0 },
+          sampleTile: null, suggestsStructures: false, suggestsInUse: inUse, suggestsBare: true, suggestsStorage: storage } },
     })
     const brownfield = open('brownfield', 1_000)
     const parking = open('parking', 8_000)
@@ -108,10 +109,13 @@ describe('railway proposal evidence', () => {
     const inUse = open('plain', 15_000, false, true)
     const bare = open('plain', 7_000)
     const works = open('construction', 7_000)
-    const ranked = [attached, parking, grass, farmland, inUse, bare, brownfield, works].sort(shortlistOrder)
-    expect(ranked).toEqual([bare, brownfield, grass, farmland, works, parking, inUse, attached])
+    const yard = open('plain', 12_000, false, false, true)
+    const freight = { ...open('plain', 20_000, false, false, false, true), source: 'railway' as const }
+    const ranked = [attached, parking, grass, freight, farmland, inUse, bare, brownfield, works, yard].sort(shortlistOrder)
+    expect(ranked).toEqual([bare, brownfield, grass, farmland, works, parking, inUse, attached, yard, freight])
     expect(proposalRank(parking, absent).points.area).toBeGreaterThan(proposalRank(open('parking', 21_000), absent).points.area)
     expect(proposalRank(parking, absent).points).toMatchObject({ photo: 0, vacancy: 0 })
+    expect(proposalRank(yard, absent).points).toMatchObject({ photo: 0, vacancy: 0 })
     expect(proposalRank(bare, absent).points.photo).toBeGreaterThan(0)
     expect(proposalRank(inUse, absent).constraints).toEqual([])
   })
