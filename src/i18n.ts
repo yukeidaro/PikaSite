@@ -22,6 +22,7 @@ export const UI = {
   faultUncovered: text('未収録 — 確認', 'Not covered — verify'),
   faultSource: text('国土地理院 活断層図', 'GSI Active Fault Map'),
   welcomeZone: text('ウェルカムゾーンマップ', 'Welcome-zone maps'),
+  corridorScan: text('沿線スキャン', 'Corridor scan'),
   parcelTools: text('区画を指定', 'Select parcel'),
   searchSettings: text('検索の設定', 'Search settings'),
   contactOffices: text('窓口への確認', 'Office checks'),

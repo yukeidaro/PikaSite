@@ -26,6 +26,12 @@ npm run fetch:zoning
 
 [経済産業省の資料](https://www.meti.go.jp/shingikai/enecho/denryoku_gas/saisei_kano/smart_power_grid_wg/pdf/001_05_00.pdf)では、ウェルカムゾーンマップは一般送配電事業者が公表する立地検討資料です。[送配電網協議会の一覧](https://www.tdgc.jp/areainfo/zonemap/)から全10エリアの公開資料を2026-12-21に確認しました。PDF・画像・閲覧用ウェブ地図を公式リンクで案内します。北海道のウェブ地図は内部でGeoJSONを使いますが、第三者の重ね合わせに利用できるGISデータ公開は確認できませんでした。掲載情報は供給の確約ではありません。
 
+## 沿線スキャン
+
+浜松・静岡・名古屋の東海道新幹線・東海道本線に加え、名古屋の中央本線を収録しています。[OpenStreetMap](https://www.openstreetmap.org/copyright)（ODbL 1.0）から**2026年12月21日**に取得し、線形・ウェイID・路線区分・橋／階層タグによる高架フラグを抽出しました。クエリ、取得元、取得日時、対象範囲は `public/data/corridor/index.json` にあります。用途地域には既存の[国土数値情報 A55（2024年度）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html)、変電所には既存の地域別OSMデータを使用します。
+
+駅周辺の[洪水浸水想定区域（想定最大規模）](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)の z16 タイルと[地理院タイルの淡色地図](https://maps.gsi.go.jp/development/ichiran.html)は**2026年12月21日**に取得しました。広域には低ズームの背景地図を収録していますが、収録区間全体に洪水データがあるわけではありません。取得日時と HTTP 200／404 の実際の応答はタイルマニフェストを参照してください。更新は `node scripts/fetch-corridor.mjs && node scripts/prepare-data.mjs` で行います。既存の 200／404 の応答は再利用します。
+
 ## 調査成果表の根拠図
 
 「調査成果表・用地調査票」から「根拠図」を開きます。位置図、用途地域、農地、森林、災害ごとの図は同じ敷地と縮尺を使います。斜線は未取得の部分です。無着色の部分も未収録の可能性があります。提出用の用地調査票では、印刷時だけ位置図を末尾に付けられます。

@@ -266,6 +266,12 @@ export function bundledPowerAssets(file: string) {
   }
   return request
 }
+export async function bundledSubstations(id: string) {
+  const region = (await bundledPowerRegions()).regions.find(region => region.id === id)
+  if (!region) throw new Error(`Missing bundled power region: ${id}`)
+  const { features } = await bundledPowerAssets(region.file)
+  return { region, substations: features.filter(asset => asset.properties.power === 'substation') }
+}
 export async function loadPower(site: Feature<Polygon>, signal?: AbortSignal, allowLive = externalServices, onPrimary?: (value: PowerData) => void, runtimeOnly = false, surroundingsOnly = false): Promise<PowerData> {
   const [lon, lat] = centroid(site).geometry.coordinates
   let bundledRegion: Region | undefined
