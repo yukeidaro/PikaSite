@@ -33,7 +33,7 @@ const isSkipped = (endpoint: string) => {
   return skipped.has(endpoint)
 }
 /** Default timing; tests shorten it. */
-export const overpassTiming = { timeoutMs: 18000, staggerMs: 5000, backoffMs: [1500, 5000] }
+export const overpassTiming = { timeoutMs: 18000, staggerMs: 2500, backoffMs: [1500, 5000] }
 
 /** Round a centre to about 100 m so that redrawing the same parcel reuses the same request and cache entry. */
 export function overpassCentre(lon: number, lat: number): [number, number] {

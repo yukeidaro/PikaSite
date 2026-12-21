@@ -402,3 +402,21 @@ it('retries A55 retrieval and shares the municipality file across callers',async
   expect(a?.file).toBe(b?.file)
   expect(fetcher).toHaveBeenCalledTimes(3)
 })
+
+describe('planning file for a designated-city ward', () => {
+  const known = ['01100', '13101', '14100', '14130', '22100', '22130', '22203', '23100', '27100', '27140']
+  it('reads the city file for a ward code, and leaves other codes alone', async () => {
+    const { planningCode } = await import('./data')
+    expect(planningCode('22138', known)).toBe('22130') // 浜松市中央区
+    expect(planningCode('22102', known)).toBe('22100') // 静岡市駿河区
+    expect(planningCode('23116', known)).toBe('23100') // 名古屋市天白区
+    expect(planningCode('14118', known)).toBe('14100') // 横浜市都筑区
+    expect(planningCode('14133', known)).toBe('14130') // 川崎市中原区
+    expect(planningCode('27128', known)).toBe('27100') // 大阪市中央区
+    expect(planningCode('27141', known)).toBe('27140') // 堺市堺区
+    expect(planningCode('01110', known)).toBe('01100') // 札幌市清田区
+    expect(planningCode('13101', known)).toBe('13101') // 千代田区 has its own file
+    expect(planningCode('22203', known)).toBe('22203')
+    expect(planningCode('22219', known)).toBe('22219') // a city with no file stays missing
+  })
+})

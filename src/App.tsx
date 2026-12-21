@@ -525,6 +525,41 @@ export default function App() {
       }).catch(() => fallbackToDrawing()).finally(() => setBlockLoading(false))
     }
   }
+  /**
+   * Turn a searched address into a site at once, so it can be typed in during a meeting: the road block that holds the
+   * point (as 「街区を選ぶ」 would give), or else a rectangle of the set area on the point. Then evaluate it.
+   */
+  const quickSite = (position: Position, seed: NonNullable<ReturnType<typeof addressLots>>) => {
+    setBlockLoading(true); setBlockMessage(text('住所を含む区画を探しています…', 'Finding the block at this address…'))
+    const id = request.current
+    const finish = (polygon: Site['polygon'], basis: Text, message: Text) => {
+      if (request.current !== id) return
+      const next = { ...makeCustom(polygon), ...seed, boundaryBasis: basis }
+      setBoundaryEdited(false); setMode('none'); setVertices([]); invalidate(next); setBlockMessage(message)
+      map.current?.focus(next); void runEvaluation(next)
+    }
+    const square = (why?: Text) => {
+      const width = Math.sqrt(rectangleHa * 10000 * 1.25)
+      finish(rectangle(position, width, width / 1.25),
+        text('住所の位置に置いた仮の矩形。地籍・所有境界ではありません。', 'Provisional rectangle on the address. Not cadastral or ownership boundaries.'),
+        text(`道路ブロックを取れなかったため${why ? `（${why.ja}）` : ''}、住所の位置に ${rectangleHa} ha の矩形を置いて評価しました。「区画を指定」から描き直せます。`,
+          `No road block${why ? ` (${why.en})` : ''}, so a ${rectangleHa} ha rectangle was placed on the address and evaluated. Redraw it from "Select parcel".`))
+    }
+    loadPower(rectangle(position, 100, 100), undefined, external).then(data => {
+      const proposed = data.state === 'unavailable' || data.featuresUnknown ? { polygon: null, reason: data.featureReason ?? data.reason } : pickBlock(position, data.assets)
+      if (proposed.polygon) finish(proposed.polygon,
+        text('OSM道路・水路・鉄道で囲まれたブロック。地籍ではありません。筆界は登記所で確認します。', 'Road / waterway / railway-bounded OSM block, not cadastral. Check lot boundaries in the registry.'),
+        text('住所を含む道路ブロックを仮の敷地にして評価しました。地籍ではありません。「区画を指定」から調整できます。', 'Evaluated the road block that holds the address as a provisional site. Not cadastral; adjust it from "Select parcel".'))
+      else square(proposed.reason)
+    }).catch(() => square()).finally(() => setBlockLoading(false))
+  }
+  /** Use a search result: evaluate it at once, or open the lot-number lookup when that was asked for. */
+  const pickAddress = (center: Position, input: string, parsed: LotSeed | undefined, lotLookup = false) => {
+    const seed = parsed ?? addressLots(input) ?? { addressText: input, lotText: '' }
+    setIntake(seed); setAddressFocus(center); setAddresses([]); setVertices([]); setParcelToolsOpen(false)
+    if (lotLookup && parsed) { setLotSeed({ ...parsed, center, start: true }); setMode('none') }
+    else quickSite(center, seed)
+  }
   const importLabel = text('ファイルから読み込む', 'Import site from file')[lang]
   const japanTool = <span className="hover-tip japan-tip"><button className="map-tool" aria-label={tr('japanView', lang)} aria-describedby="national-coverage" onClick={japan}><Icon name="globe" size={16} />{tr('japanShort', lang)}</button><span id="national-coverage" role="tooltip" className="tip-bubble national-coverage">{text('日本全体を表示','Show all Japan')[lang]}</span></span>
   const exportLabel = text('KMLで書き出す', 'Export KML')[lang]
@@ -633,7 +668,7 @@ export default function App() {
   }
   const search = (event: React.FormEvent) => { event.preventDefault(); void findAddress(query) }
   /** Look an address or lot number up. The home screen passes the address a request named. */
-  const findAddress = async (query: string) => {
+  const findAddress = async (query: string, auto = false) => {
     searchController.current?.abort()
     if (!query.trim()) { setSearchState('invalid'); setAddresses([]); return }
     const abort = new AbortController()
@@ -658,7 +693,10 @@ export default function App() {
       let found = await searchAddress(parsed.addressText || entered, signal)
       const locality = geocoderLocality(parsed.addressText)
       if (!found.length && locality && locality !== parsed.addressText) found = await searchAddress(locality, signal)
-      if (!abort.signal.aborted) { setSearchInput(query.trim()); setAddresses(found.slice(0, 6)); setSearchState(found.length ? 'idle' : 'empty') }
+      if (abort.signal.aborted) return
+      setSearchInput(entered); setAddresses(found.slice(0, 6)); setSearchState(found.length ? 'idle' : 'empty')
+      // From the home chat the first match is what was asked for: evaluate it without another click.
+      if (auto && found[0]) pickAddress(found[0].geometry.coordinates, entered, parsed.lots.length ? parsed : undefined)
     } catch { if (!abort.signal.aborted) setSearchState('error') }
   }
   const jumpToInquiry = (id: string) => {
@@ -744,7 +782,7 @@ export default function App() {
   return <FeedbackView.Provider value={{
     page: inquiriesOpen ? 'inquiries' : 'map', siteName: site?.name[lang], position: feedbackPosition,
   }}><main className="app-shell">
-    {agent && <AgentHome key={agentVersion} lang={lang} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} onAddress={(address, target) => { setAssumptions(previous => ({ ...previous, ...target })); openWorkspace(false); setQuery(address); void findAddress(address) }} />}
+    {agent && <AgentHome key={agentVersion} lang={lang} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} onAddress={(address, target) => { setAssumptions(previous => ({ ...previous, ...target })); openWorkspace(false); setQuery(address); void findAddress(address, true) }} />}
     <header className="app-header" inert={agent || undefined} style={agent ? { display: 'none' } : undefined}><a className="brand" href={import.meta.env.BASE_URL} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong></a><nav className="workspace-nav" aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}><button data-testid="open-sites" aria-expanded={drawerOpen && leftTab === 'sites'} onClick={() => { setLeftTab('sites'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="pin" size={17} />{tr('sites', lang)}</button><button data-testid="open-layers" aria-expanded={drawerOpen && leftTab === 'layers'} onClick={() => { setLeftTab('layers'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="layers" size={17} />{tr('layers', lang)}</button><button data-testid="open-progress-nav" aria-expanded={modal === 'progress'} onClick={() => { setDrawerOpen(false); setParcelToolsOpen(false); setProgressTopic(undefined); setModal('progress') }}><Icon name="list" size={17} />{text('進捗', 'Progress')[lang]}</button></nav><div className="header-actions"><AccountHeader lang={lang} /><details className="mobile-agent-menu"><summary aria-label={text("メニュー","Menu")[lang]}>☰</summary><div className="mobile-menu-items"><AccountHeader lang={lang} /><button onClick={e => { e.currentTarget.closest('details')!.open = false; openWorkspace(true) }}>{text("AIに相談","Ask AI")[lang]}</button></div></details><button className="back-to-pika" data-testid="open-agent" onClick={() => openWorkspace(true)}>{lang === 'ja' ? 'AIに相談' : 'Ask AI'}</button><button className="language-toggle" aria-label={text('英語に切り替え','Switch to Japanese')[lang]} onClick={() => {
       const next = lang === 'ja' ? 'en' : 'ja'
       setLang(next)
@@ -810,8 +848,7 @@ export default function App() {
         {searchState !== 'idle' && <p className={`search-message ${searchState === 'error' || searchState === 'invalid' ? 'error-text' : ''}`} role="status">{tr(searchState === 'loading' ? 'searching' : searchState === 'empty' ? 'searchEmpty' : searchState === 'invalid' ? 'searchRequired' : 'searchError', lang)}</p>}
         {addresses.length > 0 && <div className="address-results">{addresses.map((address,i)=>{
           const center=address.geometry.coordinates
-          const pick=(start=false)=>{setIntake(parsedSearch ?? addressLots(searchInput) ?? {addressText:searchInput,lotText:''});setAddressFocus(center);setAddresses([]);setVertices([]);setParcelToolsOpen(false)
-            if(parsedSearch){setLotSeed({...parsedSearch,center,municipalityCode:address.properties.addressCode,start});setMode('none')}else setMode('rectangle')}
+          const pick=(start=false)=>start && parsedSearch ? (setLotSeed({...parsedSearch,center,municipalityCode:address.properties.addressCode,start}),setIntake(parsedSearch),setAddressFocus(center),setAddresses([]),setVertices([]),setParcelToolsOpen(false),setMode('none')) : pickAddress(center,searchInput,parsedSearch)
           return <div key={i}><button onClick={()=>pick()}><Icon name="pin" size={14}/>{address.properties.title}</button>{parsedSearch && <button onClick={()=>pick(true)}>{lotSearchPlaceLabel(address.properties.title,parsedSearch.addressText,parsedSearch.lotText)} · {text('地番で区画を探す','Find parcels by lot number')[lang]}</button>}</div>
         })}</div>}
         {lotSeed && (external || lotSeed.municipalityCode) && !agent && <SectionBoundary lang={lang}><Suspense fallback={null}><LotLookup key={JSON.stringify(lotSeed)} seed={lotSeed} clicked={clickedLot} lang={lang} onClose={closeLookup} onMap={setLotResults} selected={selectedLots} setSelected={setSelectedLots} onFocus={setAddressFocus} onApply={(shape,details)=>{

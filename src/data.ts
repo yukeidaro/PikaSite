@@ -554,12 +554,26 @@ type PlanningFile=import('./engine/planningData').PlanningFile
 type PlanningIndex={municipalities:Record<string,PlanningFile['features'][number]['properties']['t'][]>}
 let planningIndex:Promise<PlanningIndex>|undefined
 const planningFiles=new Map<string,Promise<{file:PlanningFile;retrievedAt:string}>>()
+/**
+ * The planning file a municipality code reads. A55 is published per designated city (浜松市 22130), while the GSI
+ * reverse geocoder gives the ward (浜松市中央区 22138), so every ward of 名古屋・静岡・浜松・大阪… read as "unknown".
+ * Ward codes end in 101–199 and sit just after their city's code in the same prefecture.
+ */
+export function planningCode(code:string,known:string[]) {
+  if (known.includes(code)) return code
+  const n=Number(code), ward=n%1000
+  if (!/^\d{5}$/.test(code) || ward<101 || ward>199) return code
+  const city=known.map(Number).filter(k=>Math.floor(k/1000)===Math.floor(n/1000) && k%10===0 && k<=n && n-k<30).sort((a,b)=>b-a)[0]
+  return city===undefined ? code : String(city).padStart(5,'0')
+}
 export async function loadPlanning(code:string) {
   planningIndex ??= json<PlanningIndex>(dataUrl('planning/index.json')).then(index=>{
     if (!index.municipalities || !Object.keys(index.municipalities).length) throw Error('Invalid planning index')
     return index
   }).catch(error=>{planningIndex=undefined;throw error})
-  const available=(await planningIndex).municipalities[code]
+  const index=await planningIndex
+  code=planningCode(code,Object.keys(index.municipalities))
+  const available=index.municipalities[code]
   if (!available) return null
   let file=planningFiles.get(code)
   if (!file) {
