@@ -3,28 +3,21 @@
 uv run --with osmium --with shapely scripts/moj/corridor_osm.py PBF RETRIEVED_AT
 """
 import json
+import gzip
 import sys
-from math import cos, radians
-from pathlib import Path
+from collections import defaultdict
+from math import floor
 
 import osmium
 import shapely
 from shapely.geometry import shape
+from corridor_band import ROOT, band_for
 
-ROOT = Path("public/data/corridor")
 SOURCE = "https://download.geofabrik.de/asia/japan/chubu.html"
 PBF_URL = "https://download.geofabrik.de/asia/japan/chubu-latest.osm.pbf"
 FACILITY = {"yard", "depot", "works", "siding"}
 LINE_KEYS = ("highway", "access", "railway", "service", "width", "bridge", "tunnel", "layer", "waterway")
 HOME = {"residential", "apartments", "house", "detached", "semidetached_house", "terrace", "bungalow", "dormitory"}
-
-
-def band_for(region):
-    tracks = json.loads((ROOT / (region["id"] + ".geojson")).read_text())
-    mx, my = cos(radians(region["center"][1])) * 111320, 111000
-    ways = shapely.union_all([shape(f["geometry"]) for f in tracks["features"]])
-    metric = shapely.transform(ways, lambda x, y: (x * mx, y * my), interleaved=False)
-    return shapely.transform(metric.buffer(1003), lambda x, y: (x / mx, y / my), interleaved=False)
 
 
 def area_props(tags):
@@ -39,6 +32,27 @@ def area_props(tags):
     if tags.get("building") not in (None, "no"):
         props["building"] = tags["building"] if tags["building"] in HOME else "yes"
     return props
+
+
+def shard(id, data):
+    directory = ROOT / id
+    directory.mkdir(exist_ok=True)
+    groups = defaultdict(list)
+    railway = []
+    for row in data.pop("features"):
+        bounds = shape(row["geometry"]).bounds
+        if "railwayArea" in row["properties"]:
+            railway.append(row)
+        groups[(floor((bounds[0] + bounds[2]) * 20), floor((bounds[1] + bounds[3]) * 20))].append((bounds, row))
+    files = []
+    for (x, y), features in sorted(groups.items()):
+        file = f"{id}/{x}-{y}.json.gz"
+        extents, rows = zip(*features)
+        w, s, e, n = zip(*extents)
+        raw = json.dumps({"type": "FeatureCollection", "features": rows}, ensure_ascii=False, separators=(",", ":"))
+        (ROOT / file).write_bytes(gzip.compress(raw.encode(), compresslevel=6, mtime=0))
+        files.append({"file": file, "bbox": [min(w), min(s), max(e), max(n)], "count": len(rows)})
+    (ROOT / f"{id}-current.json").write_text(json.dumps({**data, "features": railway, "files": files}, separators=(",", ":")) + "\n")
 
 
 def main(path, retrieved):
@@ -99,10 +113,8 @@ def main(path, retrieved):
             raise ValueError(f"No mapped features in {id}")
         header = {"type": "FeatureCollection", "source": SOURCE, "resource": PBF_URL, "license": "ODbL 1.0",
                   "retrievedAt": retrieved, "osmBase": timestamp, "bandM": 1000}
-        # Ways mapped as both an area and a centreline keep each representation.
-        (ROOT / f"{id}-current.geojson").write_text(json.dumps({**header, "features": rows}, ensure_ascii=False,
-                                                              separators=(",", ":")) + "\n")
         print(f"{id}: {len(rows)} mapped features; {sum('railwayArea' in f['properties'] for f in rows)} railway areas", flush=True)
+        shard(id, {**header, "features": rows})
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ from pathlib import Path
 import pyogrio
 import shapely
 from pyproj import Transformer
+from corridor_band import band_for
 
 ROOT = Path("public/data")
 N03 = "https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_{}_GML.zip"
@@ -49,17 +50,6 @@ def shapefile(path):
     with zipfile.ZipFile(path) as archive:
         name, = [name for name in archive.namelist() if name.lower().endswith(".shp")]
     return f"/vsizip/{path}/{name}"
-
-
-def band_for(region):
-    tracks = json.loads((ROOT / "corridor" / (region["id"] + ".geojson")).read_text())
-    # Use a locally scaled metric grid; a 3 m pad covers scale variation over each extract.
-    import math
-    mx = math.cos(math.radians(region["center"][1])) * 111320
-    my = 111000
-    track = shapely.union_all([shapely.geometry.shape(f["geometry"]) for f in tracks["features"]])
-    return shapely.transform(shapely.transform(track, lambda x, y: (x * mx, y * my), interleaved=False).buffer(1003),
-                             lambda x, y: (x / mx, y / my), interleaved=False)
 
 
 def municipalities(tmp, prefecture, band):
