@@ -1,10 +1,10 @@
-import { area, bbox, booleanIntersects, difference, featureCollection, lineString } from '@turf/turf'
+import { area, bbox, booleanIntersects, featureCollection, lineString } from '@turf/turf'
 import type { Feature, Polygon } from 'geojson'
 import { REGISTRY_SOURCE_PROPERTY, loadRegistryLots } from '../data'
 import type { Assets } from '../types'
 import { minimumPieces, type Shape } from './corridor'
 import { PROPOSAL } from './corridorRank'
-import { checkExistingFeatures, mergeAreas, siteClipper } from './features'
+import { checkExistingFeatures, mergeAreas, siteClipper, subtractArea } from './features'
 import { boundaryDistanceKm } from './frontage'
 import { boundsOverlap } from './lots'
 
@@ -32,7 +32,7 @@ export function currentUseDetails(site: Feature<Polygon>, features: Assets['feat
   const currentUse = buildingShare > 0 ? 'built' : parkingShare !== null && parkingShare >= PROPOSAL.parkingMajority && !mostlyTraffic ? 'open' : 'unknown'
   const mapped = buildingShare > 0 || parkingShare !== null
   const land = { currentUse, buildingShare: mapped ? buildingShare : null,
-    buildingFreeM2: mapped ? largest(buildings ? difference(featureCollection([site, buildings])) : site) : null,
+    buildingFreeM2: mapped ? largest(buildings ? subtractArea(site, buildings) : site) : null,
     clearM2: mapped ? largest(existing.available) : null,
     parkingShare, roadTrackShare: mostlyTraffic || existing.crossings.length ? roadTrackShare : null, mostlyTraffic: existing.crossings.length || mapped ? mostlyTraffic : null } as const
   return { land, existing }

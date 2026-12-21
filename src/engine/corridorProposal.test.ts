@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { scanCorridor, type Candidate, type RailwayLand } from './corridor'
 import { currentUse, matchRegistry, roadAccess } from './corridorLand'
 import { PROPOSAL, proposalRank, type RankEvidence } from './corridorRank'
+import { siteClipper, subtractArea } from './features'
 
 const site = bboxPolygon([137.7, 34.7, 137.701, 34.701])
 const candidate: Candidate = { id: 1, polygon: site, areaM2: 10000, zone: 10, planning: '22130', source: 'zoning',
@@ -63,6 +64,26 @@ describe('railway proposal evidence', () => {
     const cut = polygon([[...bottom, [137.704, 34.704], [137.698, 34.704], bottom[0]], hole.geometry.coordinates[0]])
     const lot = { ...bboxPolygon([137.6997, 34.6997, 137.7003, 34.7003]), properties: { 地番: '1' } }
     expect(matchRegistry(cut, [lot]).areaM2).toBeCloseTo(area(lot) - area(hole), 3)
+  })
+
+  it('distinguishes footprints wholly inside a parcel from footprints in a hole or outside', () => {
+    const hole = bboxPolygon([137.7004, 34.7004, 137.7006, 34.7006])
+    const clip = siteClipper(polygon([...site.geometry.coordinates, hole.geometry.coordinates[0]]))
+    const footprint = bboxPolygon([137.7001, 34.7001, 137.7002, 34.7002])
+    expect(clip(footprint)).toEqual(footprint)
+    expect(clip(bboxPolygon([137.70045, 34.70045, 137.70055, 34.70055]))).toBeNull()
+    expect(clip(bboxPolygon([137.7011, 34.7011, 137.7012, 34.7012]))).toBeNull()
+  })
+
+  it('subtracts obstructions with near-coincident edges without losing the available area', () => {
+    const shell = polygon([[[136.88148, 35.16691], [136.88224, 35.16689],
+      [136.88129226, 35.16740178263158], [136.88148, 35.16691]]])
+    const blocked = polygon([[[136.88148, 35.16691], [136.88179226, 35.16690178],
+      [136.88179226, 35.16690179], [136.88184556, 35.16690038], [136.88191165, 35.16689864],
+      [136.882, 35.16689632], [136.88165061, 35.16721227], [136.88167359, 35.16699198],
+      [136.88148, 35.16691]]])
+    const available = subtractArea(shell, blocked)
+    expect(available && area(available) / area(shell)).toBeCloseTo(.69, 2)
   })
 
   it('distinguishes mapped proximity, tagged width and actual road access', () => {

@@ -189,7 +189,7 @@ export async function scanCorridor(
     if (masks) bands.push(...masks.bands)
     await checkpoint()
   }
-  const flood = combine(knownFlood), severeMask = combine(severe)
+  const flood = combine(knownFlood)
   const combined = new Map<string, { zone: number; shapes: Shape[]; planning: string }>()
   const knownZoning: Shape[] = [], residential: Located[] = []
   const locatedZones: (Zone & { bounds: BBox })[] = []
@@ -212,7 +212,8 @@ export async function scanCorridor(
     await checkpoint()
   }
   const stations = substations.map(shape => ({ shape, bounds: bbox(shape) }))
-  const excluded = [...[...combined.values()].filter(({ zone }) => zoningClass(zone) === 'residential').flatMap(group => group.shapes), ...(severeMask ? [severeMask] : [])]
+  const excluded = [...severe, ...[...combined.values()].filter(({ zone }) => zoningClass(zone) === 'residential')
+    .flatMap(group => group.shapes)].map(shape => ({ shape, bounds: bbox(shape) }))
   const candidates: Candidate[] = []
   const bandOrder = bands.sort((a, b) => b.band.lower - a.band.lower)
   function add(piece: ReturnType<typeof minimumPieces>[number], zone: number | null, planning: string | null, rail?: RailwayLand) {
@@ -238,8 +239,9 @@ export async function scanCorridor(
     if (zoningClass(zone) !== 'eligible') continue
     const part = combine(shapes)
     if (!part) continue
-    const safe = cut(part, excluded)
-    if (safe) excluded.push(safe)
+    const bounds = bbox(part)
+    const safe = cut(part, excluded.filter(other => overlaps(bounds, other.bounds)).map(other => other.shape))
+    if (safe) excluded.push({ shape: safe, bounds })
     for (const piece of minimumPieces(safe, minAreaM2)) {
       add(piece, zone, planning)
       await checkpoint()

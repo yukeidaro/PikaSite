@@ -21,7 +21,22 @@ const pad = ([w, s, e, n]: number[], metres: number) => [w - metres / 88000, s -
 type Hazard = HazardFact & { id: string; label?: Text; value?: Text; retrievedAt: string; source: string; pl?: number }
 export type Proposal = Awaited<ReturnType<typeof evaluateProposal>>
 export type ProposalEvidence = Pick<CorridorResult, 'current' | 'planning'>
+export type ProposalContext = [ProposalEvidence, CorridorCity, number, boolean]
 export const proposalModuleUrl = import.meta.url
+
+// Use the same lazy module as the worker entry so the evaluation engine is not bundled twice.
+if (typeof window === 'undefined' && typeof self !== 'undefined') {
+  let context: ProposalContext
+  self.onmessage = async ({ data }: MessageEvent<{ context: ProposalContext } | { candidate: Candidate }>) => {
+    if ('context' in data) { context = data.context; return }
+    try {
+      const value = await evaluateProposal(data.candidate, ...context, AbortSignal.timeout(90000))
+      self.postMessage({ value })
+    } catch (error) {
+      self.postMessage({ error: String(error) })
+    }
+  }
+}
 
 export async function evaluateProposal(candidate: Candidate, scan: ProposalEvidence, city: CorridorCity, minimum: number, external: boolean, signal: AbortSignal) {
   const errors: string[] = []

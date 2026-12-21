@@ -55,12 +55,26 @@ export function stableArea(input: Feature<Polygon | MultiPolygon> | null): Featu
   return repaired ? truncate(repaired, { precision: 8, coordinates: 2 }) : null
 }
 
+type Shape = Feature<Polygon | MultiPolygon>
+const brokenRing = (error: unknown) => error instanceof Error && error.message.startsWith('Unable to complete output ring')
+
+export function subtractArea(site: Shape, blocked: Shape) {
+  const shapes = featureCollection([site, blocked])
+  try {
+    return difference(shapes)
+  } catch (error) {
+    if (!brokenRing(error)) throw error
+    // Retry near-coincident survey edges on a roughly decimetre grid.
+    return difference(truncate(shapes, { precision: 6, coordinates: 2 }))
+  }
+}
+
 export function mergeAreas(parts: Feature<Polygon | MultiPolygon>[]): Feature<Polygon | MultiPolygon> | null {
   if (parts.length < 2) return stableArea(parts[0] ?? null)
   try {
     return stableArea(union(truncate(featureCollection(parts), { precision: 8, coordinates: 2 })))
   } catch (error) {
-    if (!(error instanceof Error) || !error.message.startsWith('Unable to complete output ring')) throw error
+    if (!brokenRing(error)) throw error
     // A zero-width buffer dissolves overlaps without the sweep-line join that fails on near-coincident survey edges.
     const dissolved = stableArea(multiPolygon(parts.flatMap(({ geometry }) => geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates)))
     if (!dissolved) throw error
@@ -68,13 +82,16 @@ export function mergeAreas(parts: Feature<Polygon | MultiPolygon>[]): Feature<Po
   }
 }
 
-type Shape = Feature<Polygon | MultiPolygon>
 export function siteClipper(site: Shape) {
   const cache = new Map<string, Shape | null>()
   const polygons = site.geometry.type === 'Polygon' ? [site.geometry.coordinates] : site.geometry.coordinates
   const complex = polygons.reduce((sum, rings) => sum + rings.reduce((n, ring) => n + ring.length, 0), 0) >= 300
+  const edges = geojsonRbush<LineString>().load(lineSegment(site))
   return (feature: Shape): Shape | null => {
-    const [w, s, e, n] = bbox(feature)
+    const bounds = bbox(feature)
+    const [w, s, e, n] = bounds
+    // An envelope untouched by any outline edge is wholly inside or outside, including holes.
+    if (!edges.collides(bounds)) return booleanPointInPolygon([w, s], site) ? feature : null
     const step = .002
     // Cache small windows of complex outlines so thousands of lots/buildings don't reclip the whole site.
     if (!complex || e - w >= step || n - s >= step)
@@ -101,7 +118,6 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData, 
   }
   if (result.state === 'unknown') return result
   const [w, s, e, n] = bbox(site)
-  const exclusions: Feature<Polygon | MultiPolygon>[] = []
   const corridors: Feature<Polygon | MultiPolygon>[] = []
   const interior = buffer(site, -.2, { units: 'meters', steps: 2 })
   const edges = geojsonRbush<LineString>().load(lineSegment(site))
@@ -113,7 +129,6 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData, 
       const overlap = clip(asset as Shape)
       if (overlap && area(overlap) > 1) {
         result.buildings.features.push({ ...overlap, properties: p, id: asset.id })
-        exclusions.push(overlap)
       }
     }
     const kind = p.highway ? 'road' : p.railway && !['abandoned', 'disused', 'proposed'].includes(String(p.railway)) ? 'railway' : p.waterway ? 'waterway' : null
@@ -127,7 +142,7 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData, 
       result.crossings.push({ id: String(asset.id ?? p.id ?? ''), kind, class: cls, lengthM: meters, widthM })
       const band = buffer(line, widthM / 2, { units: 'meters', steps: 4 })
       const overlap = band ? clip(band) : null
-      if (overlap) { corridors.push(overlap); exclusions.push(overlap) }
+      if (overlap) corridors.push(overlap)
     }
   }
   result.corridors = mergeAreas(corridors)
@@ -135,8 +150,8 @@ export function checkExistingFeatures(site: Feature<Polygon>, power: PowerData, 
   const buildings = result.buildings.features as Feature<Polygon | MultiPolygon>[]
   const footprints = mergeAreas(buildings)
   result.buildingAreaM2 = footprints ? area(footprints) : 0
-  const blocked = mergeAreas(exclusions)
-  result.available = blocked ? stableArea(difference(featureCollection([site, blocked]))) : site
+  const blocked = result.corridors && footprints ? mergeAreas([result.corridors, footprints]) : result.corridors ?? footprints
+  result.available = blocked ? stableArea(subtractArea(site, blocked)) : site
   return result
 }
 

@@ -1,15 +1,11 @@
-import workerUrl from './corridorWorker.js?url&no-inline'
 import type { Candidate } from './corridor'
-import type { CorridorCity } from './corridorOptions'
-import type { Proposal, ProposalEvidence } from './corridorProposal'
+import type { Proposal, ProposalContext } from './corridorProposal'
 
-export async function proposalWorker(context: [ProposalEvidence, CorridorCity, number, boolean], signal: AbortSignal) {
-  const module = await import('./corridorProposal')
-  // The worker imports this built chunk by URL, so keep its evaluator in the public module namespace.
-  if (typeof Reflect.get(module, 'evaluateProposal') !== 'function') throw new Error('Proposal evaluator is unavailable')
+export async function proposalWorker(context: ProposalContext, signal: AbortSignal) {
+  const { proposalModuleUrl } = await import('./corridorProposal')
   signal.throwIfAborted()
-  const worker = new Worker(workerUrl, { type: 'module' })
-  worker.postMessage({ url: module.proposalModuleUrl, context })
+  const worker = new Worker(proposalModuleUrl, { type: 'module' })
+  worker.postMessage({ context })
   const close = () => worker.terminate()
   signal.addEventListener('abort', close, { once: true })
   return {

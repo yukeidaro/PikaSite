@@ -72,4 +72,16 @@ describe('rail corridor evidence', () => {
     expect(outside.candidates[0]).toMatchObject({ flood: null, powerM: null, rating: 'review' })
     expect(outside.missingShare).toBeLessThan(1)
   })
+
+  it('cuts severe flood on both sides of a flood tile boundary', async () => {
+    const extent = stripe(4, 508)
+    const pixels = new Uint8ClampedArray(256 * 256 * 4)
+    for (let row = 0; row < 256; row++) for (let col = 80; col < 100; col++)
+      pixels.set([255, 183, 183, 255], (row * 256 + col) * 4)
+    const result = await scanCorridor(extent, [{ shape: extent, code: 10, planning: '22130' }],
+      [x, x + 1].map(x => ({ x, y, pixels, retrievedAt: '2026-01-01' })), null, null, [], null, 1000, new AbortController().signal)
+    expect(result.candidates).toHaveLength(3)
+    for (const col of [90, 346]) expect(booleanPointInPolygon([lon(col), lat(128)], result.unsuitable!)).toBe(true)
+    expect(result.floodMissingShare).toBeLessThan(1e-8)
+  })
 })
