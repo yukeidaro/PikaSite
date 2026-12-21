@@ -6,6 +6,7 @@ import { text, type Assumptions, type Evaluation, type Lang, type Site } from '.
 import { tr } from '../i18n'
 import { sitePlace } from './addressLots'
 import { coordinates, jstDate } from '../format'
+import { powerAnswerSummary, reconfirmPower } from './powerAnswer'
 
 export function draftFacts(site: Site, result: Evaluation, assumptions: Assumptions, lang: Lang, address: string | null, addressVerified: boolean) {
   const requested = demand(result.fit, assumptions, utilityRegion(site))
@@ -17,14 +18,16 @@ export function draftFacts(site: Site, result: Evaluation, assumptions: Assumpti
 }
 
 export function consultationDraft(...args: Parameters<typeof draftFacts>) {
-  return draftBody(draftFacts(...args), args[3])
+  const [site, , assumptions, lang] = args
+  return draftBody(draftFacts(...args), lang, site.powerAnswer && powerAnswerSummary(site.powerAnswer, assumptions.powerAnswerMaxMonths, lang))
 }
 
-export function draftBody(facts: ReturnType<typeof draftFacts>, lang: Lang) {
+export function draftBody(facts: ReturnType<typeof draftFacts>, lang: Lang, answer?: string) {
   const { requested, nearest, location, addressVerified } = facts
+  const reconfirm = answer && `${answer}\n${reconfirmPower[lang]}`
   const number = (value: number, digits = 0) => value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  if (!(requested.itMw > 0)) return text(`候補地：${facts.name}\n所在地：${location}\n規模は未定。受電できる容量の目安と時期を教えてください。`, `Site: ${facts.name}\nLocation: ${location}\nCapacity is undecided. What capacity could you supply, and when?`)[lang]
-  if (lang === 'ja') return `データセンターの新設を検討しております。以下の計画について、供給可否、接続点、工事条件および受電可能時期をご相談させてください。
+  if (!(requested.itMw > 0)) return text(`候補地：${facts.name}\n所在地：${location}\n${reconfirm || '規模は未定。受電できる容量の目安と時期を教えてください。'}`, `Site: ${facts.name}\nLocation: ${location}\n${reconfirm || 'Capacity is undecided. What capacity could you supply, and when?'}`)[lang]
+  if (lang === 'ja') return `データセンターの新設を検討しております。${reconfirm ? '\n' + reconfirm : '以下の計画について、供給可否、接続点、工事条件および受電可能時期をご相談させてください。'}
 
 候補地：${facts.name}
 所在地：${location}
@@ -38,11 +41,11 @@ export function draftBody(facts: ReturnType<typeof draftFacts>, lang: Lang) {
 最寄り変電所の候補：${nearest ? `${assetLabel(nearest,'substation').ja}（${nearest.voltage ? `${nearest.voltage / 1000} kV` : '電圧不明'}、直線距離（経路ではありません） 約${number(nearest.km, 2)} km）` : '不明'}
 ${nearest?.outsideGuide ? 'この候補は需要電圧の一次目安外ですが除外しません。貴社に受電電圧・接続条件を確認します。' : ''}
 
-変電所はOSM由来の地理的な候補であり、電力会社の指定や接続可能性を示すものではありません。需要側の空き容量・受電時期は不明です。
+変電所はOSM由来の地理的な候補であり、電力会社の指定や接続可能性を示すものではありません。${reconfirm ? '' : '需要側の空き容量・受電時期は不明です。'}
 ${tr('coolingUnknown', lang)}
 評価日：${jstDate(facts.evaluatedAt, lang)} JST
 出典：国土地理院、ハザードマップポータル、国土数値情報A29、© OpenStreetMap contributors。`;
-  return `We are considering a new data center and would like to discuss supply availability, the connection point, construction conditions and feasible energization dates.
+  return `${reconfirm || 'We are considering a new data center and would like to discuss supply availability, the connection point, construction conditions and feasible energization dates.'}
 
 Candidate: ${facts.name}
 Location: ${location}
@@ -56,7 +59,7 @@ Phased expansion plan: ${facts.phasing || tr('unspecified', lang)}
 Nearby substation candidate: ${nearest ? `${assetLabel(nearest,'substation').en} (${nearest.voltage ? `${nearest.voltage / 1000} kV` : 'voltage unknown'}, approximately ${number(nearest.km, 2)} km straight-line distance (not a route))` : 'Unknown'}
 ${nearest?.outsideGuide ? 'This candidate is outside the indicative demand-voltage guide, not excluded. Please confirm the receiving voltage and connection conditions.' : ''}
 
-The OSM-derived substation is a geographic candidate, NOT a utility-designated connection point or evidence of connectability. Available grid capacity and supply timing are unknown.
+The OSM-derived substation is a geographic candidate, NOT a utility-designated connection point or evidence of connectability.${reconfirm ? '' : ' Available grid capacity and supply timing are unknown.'}
 ${tr('coolingUnknown', lang)}
 Screening date: ${jstDate(facts.evaluatedAt, lang)} JST
 Sources: GSI, Hazard Map Portal, MLIT A29, © OpenStreetMap contributors.`

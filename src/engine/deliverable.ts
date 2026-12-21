@@ -5,6 +5,8 @@ import { planningBasis,planningValue,planningSource } from './planningData'
 import { fillBasis,fillSource,fillValue } from './fillRegulation'
 import { jstDate } from '../format'
 import { gsiLineLabel, gsiFailure, gsiEmpty, gsiBasis } from '../engine/powerLabels'
+import { powerAnswerSummary, separationTitle } from './powerAnswer'
+import { separationValue } from './residenceSeparation'
 import { text, type Evaluation, type Nearest, type InquiryRecord, type InquiryRecords, type Lang, type Metric, type Site } from '../types'
 import { HAZARD_CATALOG, ZONING_CATALOG } from '../config'
 import { hasRecordedAnswer, answerText } from './inquiryAnswers'
@@ -46,7 +48,7 @@ type SourceRef = {title:string; url:string; date:string}
 export type SurveyRow = { no: number; classification?: string; applies?: boolean; label: string; value: string; status: Status; basis: string; source: string; askWho: string; inquiryId?: string; links: string[]; date?: string; replyOffice?: string; note?: string; sourceRefs?: SourceRef[]; waterReply?: {value:string; who:string; date:string; byMail?: boolean}; /** The recorded reply arrived as an email. */ replyByMail?: boolean }
 /** A reply email was found for the inquiry, so the answer came by email rather than at the office or by phone. */
 const byMail = (record?: InquiryRecord) => !!record && (!!record.mailReply || !!record.history?.some(event => event.kind === 'received'))
-export function deliverableRows(_site: Site, e: Evaluation, records: InquiryRecords, extras: { frontage?: import('./frontage').Frontage; items?: Inquiry[]; forest?:ForestResult }, lang: Lang): SurveyRow[] {
+export function deliverableRows(_site: Site, e: Evaluation, records: InquiryRecords, extras: { frontage?: import('./frontage').Frontage; items?: Inquiry[]; forest?:ForestResult; powerAnswerMaxMonths?: number }, lang: Lang): SurveyRow[] {
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const metrics = e.categories.flatMap(c => c.metrics)
   const metric = (id: string) => metrics.find(m => m.id === id)
@@ -259,6 +261,8 @@ export function deliverableRows(_site: Site, e: Evaluation, records: InquiryReco
   for (const row of rows) {
     const check = row.no===4 ? records.forest?.mapCheck : row.no===15 ? records.services?.mapCheck : undefined
     if (check) row.note = [row.note,mapCheckNote(check,lang)].filter(Boolean).join('\n')
+    if (row.no === 12 && _site.powerAnswer) row.note = [row.note, powerAnswerSummary(_site.powerAnswer, extras.powerAnswerMaxMonths, lang)].filter(Boolean).join('\n')
+    if (row.no === 1 && e.separation) row.note = [row.note, `${separationTitle[lang]} · ${separationValue(e.separation, lang)}`].filter(Boolean).join('\n')
   }
   const hazardRow = rows.find(r => r.no === 11)
   if (hazardRow && hazardRow.status !== 'answered' && hazards.some(m=>m?.knownFraction && (m.knownVerdict === 'caution' || m.knownVerdict === 'fail'))) hazardRow.applies = true

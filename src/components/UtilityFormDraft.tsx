@@ -43,10 +43,10 @@ export function UtilityFormDraft(props: Props) {
 export function LoadedFormDraft({ data, compact, copy, ...props }: Props & { data: Forms }) {
   const { lang } = props
   const [retailer, setRetailer] = useState(false)
-  const { area, form, fallback, rows } = formDraft(data, props, retailer)
+  const { area, form, fallback, rows, supplement } = formDraft(data, props, retailer)
   const t = (value: Text) => text(value.ja, value.en)[lang]
   const exportCsv = () => {
-    const url = URL.createObjectURL(new Blob(['\ufeff', exportRows(rows, 'csv')], { type: 'text/csv;charset=utf-8' }))
+    const url = URL.createObjectURL(new Blob(['\ufeff', exportRows([...rows, ...supplement], 'csv')], { type: 'text/csv;charset=utf-8' }))
     const link = document.createElement('a')
     link.href = url
     link.download = 'PikaSite-' + (area ?? 'occto') + '.csv'
@@ -73,8 +73,11 @@ export function LoadedFormDraft({ data, compact, copy, ...props }: Props & { dat
       <tbody>{rows.map((row, i) => <Fragment key={i}>
         {row.section !== rows[i-1]?.section && <tr><th className="form-section" colSpan={3}>{t(text(row.section, data.sectionNames[row.section]))}</th></tr>}
         <tr><th scope="row">{row.label}{lang === 'en' && categories[row.category] && <small> · {t(categories[row.category])}</small>}{row.required && <small> · {t(text('必須', 'Required'))}</small>}</th><td>{row.value}</td><td><span className={'draft-status ' + row.status}>{t(statuses[row.status])}</span></td></tr>
-      </Fragment>)}</tbody></table>
-    {!compact && <div>{copy && <button className="button secondary small-button" onClick={() => copy(exportRows(rows, 'tsv'))}>{t(text('コピー', 'Copy'))}</button>} <button className="button secondary small-button" onClick={exportCsv}>{t(text('CSVで書き出す', 'Export CSV'))}</button></div>}
+      </Fragment>)}
+        {!!supplement.length && <tr><th className="form-section" colSpan={3}>{t(text('申込みの補足', 'Application notes'))}</th></tr>}
+        {supplement.map(row => <tr key={row.label}><th scope="row">{row.label}</th><td>{row.value}</td><td><span className={'draft-status ' + row.status}>{t(statuses[row.status])}</span></td></tr>)}
+      </tbody></table>
+    {!compact && <div>{copy && <button className="button secondary small-button" onClick={() => copy(exportRows([...rows, ...supplement], 'tsv'))}>{t(text('コピー', 'Copy'))}</button>} <button className="button secondary small-button" onClick={exportCsv}>{t(text('CSVで書き出す', 'Export CSV'))}</button></div>}
     <p className="small">{t(text('この下書きは PikaSite が公式の書式を読んで作ったものです。申込み前に必ず最新の書式で確認してください。', 'PikaSite prepared this draft from the official forms. Check the latest form before applying.'))} {t(text('確認日', 'Read on'))} {data.note.readDate}</p>
   </section>
 }

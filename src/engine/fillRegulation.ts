@@ -15,8 +15,8 @@ export type FillResult = {state:'missing'|'failed'} | {state:'1'|'2'|'both'|'par
 function rings(parcel:Parcel):Position[][] {
   return parcel.geometry.type === 'Polygon' ? parcel.geometry.coordinates : parcel.geometry.coordinates.flat()
 }
-export function boundaryDistance(site:Parcel,zone:Parcel) {
-  let nearest = 100
+export function boundaryDistance(site:Parcel,zone:Parcel, limit = 100) {
+  let nearest = limit
   for (const a of rings(site)) for (const b of rings(zone)) {
     const left = lineString(a), right = lineString(b)
     if (booleanIntersects(left,right)) return 0

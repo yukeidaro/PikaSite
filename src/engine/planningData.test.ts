@@ -32,6 +32,11 @@ it('measures a nearby boundary from the parcel edge', () => {
   expect(d).toBeGreaterThan(15)
   expect(d).toBeLessThan(25)
 })
+it('can measure a residential zone outside the parcel without turning it into zoning overlap', () => {
+  const features = [feature(140.004, 140.006, { ...zone, YoutoCode: 8 }), feature(140.003, 140.004, { ...zone, YoutoCode: 10 })]
+  const r = planningData(site, { type: 'FeatureCollection', features }, undefined, true)
+  expect(r).toMatchObject({ state: 'ready', residentialZoneM: expect.closeTo(182, -1), zones: { features: [] } })
+})
 it('distinguishes a planning area without zoning, an outside parcel and unavailable data', () => {
   expect(planningValue(measure(planning), 'zone', 'ja')).toContain('用途地域の収録なし')
   expect(planningValue(measure(planning), 'classification', 'ja')).toContain('区域区分の収録なし')

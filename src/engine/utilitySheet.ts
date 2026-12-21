@@ -2,6 +2,7 @@ import { displayLocality, sitePlace } from './addressLots'
 import { centroid } from '@turf/turf'
 import { demand } from './project'
 import { utilityRegion } from './inquiryState'
+import { powerAnswerSummary } from './powerAnswer'
 import { text, type Assumptions, type Evaluation, type Lang, type Site, type Text, type UtilityArea } from '../types'
 
 type Field = { section: string; label: string; category: string; required: boolean | null }
@@ -29,10 +30,18 @@ export function formDraft(data: Forms, { site, result, assumptions, lang, addres
   const knownAddress = !site.addressFromFile && site.addressText?.trim() && sitePlace(site,lang)
   const locality = site.addressFromFile && site.addressText ? sitePlace(site,lang) : displayLocality(address || site.reverseLocality || site.lotText)
   const entry = (value: string, status: Status) => ({ value, status })
+  const poleField = (label: string) => ['電柱番号（最寄柱）', '引込柱'].includes(label)
+  const pole = (line: 1 | 2) => {
+    const value = line === 1 ? site.poleNumbers?.line1 : site.poleNumbers?.line2
+    return value ? entry(value, site.powerAnswer?.beforeBoundary ? 'indicative' : 'filled') : entry(text(
+      '現地の電柱札、または道路沿いの画像で番号を確認してください。', 'Check the pole tag on site or in street imagery.',
+    )[lang], 'missing')
+  }
   function fill(label: string) {
     if (['電気の使用住所（需要場所）', '電気の使用場所（需要場所）', '電気の使用場所住所'].includes(label)) {
       return knownAddress ? entry(knownAddress, 'filled') : entry((locality || lat.toFixed(5) + ', ' + lon.toFixed(5)) + ' · ' + text('住所は要記入', 'Enter address')[lang], 'indicative')
     }
+    if (poleField(label)) return pole(1)
     switch (label) {
       case '契約電力':
       case '高圧供給／契約電力':
@@ -62,7 +71,12 @@ export function formDraft(data: Forms, { site, result, assumptions, lang, addres
     }
     return entry(text('ご自身で記入', 'Fill in yourself')[lang], 'missing')
   }
-  return { form, fallback, area, rows: fields.map(field => ({ ...field, ...fill(field.label) })) }
+  const supplement = []
+  if (!fields.some(field => poleField(field.label))) supplement.push({ label: text('電柱番号（1回線目）', 'Pole number (line 1)')[lang], ...pole(1) })
+  if (site.powerAnswer?.lines === 2 || site.poleNumbers?.line2) supplement.push({ label: text('電柱番号（2回線目）', 'Pole number (line 2)')[lang], ...pole(2) })
+  if (site.powerAnswer) supplement.push({ label: text('既存の電力回答（参考）', 'Utility answer on file (reference)')[lang],
+    ...entry(powerAnswerSummary(site.powerAnswer, assumptions.powerAnswerMaxMonths, lang), 'indicative') })
+  return { form, fallback, area, rows: fields.map(field => ({ ...field, ...fill(field.label) })), supplement }
 }
 
 export function exportRows(rows: { label: string; value: string }[], format: 'csv' | 'tsv') {

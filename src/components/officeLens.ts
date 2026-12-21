@@ -53,7 +53,7 @@ export function inboxRows(progress: ProgressItem[], lang: Lang) {
       : partial && state !== 'alert' ? t('一部回答','Partial reply') : state === 'received' ? t('返信あり','Reply received')
       : state === 'waiting' && step.flow === 'sent' ? t('メール返信待ち','Awaiting email')
       : state === 'answered' ? t('回答済み','Answered')
-      : state === 'draft' ? r.mailDraft ? t('下書き保存済み','Draft saved') : t('未照会','Not asked')
+      : state === 'draft' ? r.mailDraft ? t('下書き保存済み','Draft saved') : entry.item.answerOnFile?.[lang] ?? t('未照会','Not asked')
       : step.label
     const rank = state === 'received' ? 0 : state === 'alert' ? 1 : state === 'waiting' ? 2
       : state === 'answered' ? 3 : r.mailDraft ? 4 : 5

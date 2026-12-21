@@ -9,7 +9,7 @@ export function nextActions(result: Evaluation, pending: string[], needsLotCount
   const zoning = result.categories.flatMap(category => category.metrics).find(metric => metric.id === 'zoning')
   const planning = pending.includes('planning')
   if (blocker) actions.push(blocker.code === 'residential' && planning ? 'planning' : 'blocker')
-  if (result.fit.itMw > 0 && pending.includes('utility')) actions.push('draft')
+  if ((result.fit.itMw > 0 || result.powerAnswer) && pending.includes('utility')) actions.push('draft')
   if (!actions.includes('planning') && planning && (zoning?.knownFraction ?? (zoning?.verdict === 'unknown' ? 0 : 1)) < 0.5) actions.push('planning')
   if (needsLotCounts) actions.push('lots')
   if (pending.length) actions.push('contact')

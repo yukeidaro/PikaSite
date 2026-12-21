@@ -2,6 +2,7 @@ import { lateSupply, offeredKva, shortSupply } from './project'
 import { text, type Evaluation, type InquiryRecords, type Lang, type Text } from '../types'
 import type { Inquiry } from './inquiries'
 import { answerText, BEFORE_BOUNDARY, hasRecordedAnswer, openQuestions, overallOutcome } from './inquiryAnswers'
+import { answerOnFile } from './powerAnswer'
 
 export const levels = { short: text('不足', 'Short'), late: text('希望時期との不一致', 'Too late'), refused: text('不可の回答', 'Refused'), conditional: text('条件付き', 'Conditional'), known: text('確認済み', 'Known'), partial: text('一部確認済み', 'Partial'), unknown: text('未確認', 'Not yet') }
 export function fiveQuestions(result: Evaluation, items: Inquiry[], records: InquiryRecords, lang: Lang, required: number, wanted = '') {
@@ -46,8 +47,8 @@ export function fiveQuestions(result: Evaluation, items: Inquiry[], records: Inq
     : text('各窓口の回答で手順と時期を確認してください。', 'Check the recorded replies for steps and timing.')[lang]
   const pathReply = reply('development')
   if (pathReply) permitting.detail += ' · ' + pathReply
-  const powerRow = row(text('電力供給の可否・受電時期', 'Grid availability and energization schedule'), group('utility'), !!result.nearestSupply || !!result.candidates?.length,
-      [complete('utility') && power.capacityKva + ' kVA', reply('utility'), text('公開容量は主に発電側の情報で、古い場合があります。', 'Public capacity data mostly covers generators and may be old.')[lang]].filter(Boolean).join(' · '))
+  const powerRow = row(text('電力供給の可否・受電時期', 'Grid availability and energization schedule'), group('utility'), !!result.powerAnswer || !!result.nearestSupply || !!result.candidates?.length,
+      [complete('utility') && power.capacityKva + ' kVA', reply('utility'), (result.powerAnswer ? answerOnFile : text('公開容量は主に発電側の情報で、古い場合があります。', 'Public capacity data mostly covers generators and may be old.'))[lang]].filter(Boolean).join(' · '))
   const short = shortSupply(power, required), late = lateSupply(power, wanted)
   if (late) { powerRow.status = 'late'; powerRow.detail = late[lang] }
   else if (!wanted && complete('utility') && power.energizationDate) powerRow.detail += ' · ' + text('希望受電時期が未入力のため、時期は判定していません。', 'No requested energization date, so timing was not judged.')[lang]

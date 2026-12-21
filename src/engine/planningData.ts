@@ -3,6 +3,7 @@ import { area, bbox, bboxPolygon, featureCollection, intersect, union, booleanIn
 import type { Feature, FeatureCollection, Polygon, MultiPolygon } from 'geojson'
 import { text, type Text, type Lang } from '../types'
 import { boundaryDistance } from './fillRegulation'
+import { isResidentialZone, nearestResidentialFeature } from './residenceSeparation'
 
 export const planningSource = 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html'
 export const planningBasis = text('国土数値情報 都市計画決定情報データ（2024年度）。概ねの位置で、建築確認や重要事項説明の根拠にはなりません', 'MLIT city planning decisions (FY2024). Approximate locations, unsuitable for building approval or real estate disclosures.')
@@ -13,7 +14,7 @@ export type PlanningFile = FeatureCollection<Polygon | MultiPolygon, Props>
 type Parcel = Feature<Polygon | MultiPolygon>
 type Value = { name: string; share: number; properties: Props }
 type Measurement = { present: boolean; values: Value[]; outside: number; touchingSliver?: boolean; metres?: number }
-export type PlanningResult = { state: 'missing' | 'failed' | 'loading' } | { state: 'ready'; retrievedAt?: string; layers: Record<Layer, Measurement>; zones: FeatureCollection }
+export type PlanningResult = { state: 'missing' | 'failed' | 'loading' } | { state: 'ready'; retrievedAt?: string; layers: Record<Layer, Measurement>; zones: FeatureCollection; residentialZoneM?: number | null }
 export const zoneNames: Record<number, Text> = {
   1: text('第一種低層住居専用地域', 'Category I low-rise exclusive residential'),
   2: text('第二種低層住居専用地域', 'Category II low-rise exclusive residential'),
@@ -31,7 +32,7 @@ export function regionalZoneCode(code: number | undefined) {
   if (code === undefined || code < 1 || code > 13) return undefined
   return code === 8 ? 13 : code > 8 ? code - 1 : code
 }
-export function planningData(site: Parcel, file: PlanningFile | null | undefined, available?: readonly Layer[]): PlanningResult {
+export function planningData(site: Parcel, file: PlanningFile | null | undefined, available?: readonly Layer[], checkResidences = false): PlanningResult {
   if (!file) return { state: file === null ? 'missing' : 'failed' }
   const total = area(site)
   if (!(total > 0)) return { state: 'failed' }
@@ -81,7 +82,9 @@ export function planningData(site: Parcel, file: PlanningFile | null | undefined
     const overlap = covered.length > 1 ? union(featureCollection(covered)) : covered[0]
     if (overlap && m.values.length) m.outside = Math.max(0, 1 - area(overlap) / total)
   }
-  return { state: 'ready', layers: measured, zones }
+  const residentialZoneM = checkResidences ? nearestResidentialFeature(site, file.features.filter(({ properties: p }) =>
+    p.t === 'youto' && isResidentialZone(regionalZoneCode(p.YoutoCode)))) : undefined
+  return { state: 'ready', layers: measured, zones, ...(checkResidences && { residentialZoneM }) }
 }
 const areaNames: Record<string, Text> = {
   市街化区域: text('市街化区域', 'Urbanization area'),
