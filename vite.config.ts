@@ -3,10 +3,11 @@ import { defineConfig } from 'vitest/config'
 import { loadEnv } from 'vite'
 import { agentApi } from './server/agent-api'
 import react from '@vitejs/plugin-react'
-import { readdir, readFile, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { cp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { join, relative, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { randomBytes } from 'node:crypto'
+import tileLayers from './shared/tile-layers.json'
 
 export default defineConfig(({ mode, command, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
@@ -106,17 +107,31 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
         if (total > totalLimit) this.error(`Total JavaScript exceeds its gzip budget: ${total} > ${totalLimit} bytes`)
       },
     }, {
-      name: 'compressed-public-data',
+      name: 'publish-data',
       async writeBundle(options) {
-        const directory = join(options.dir ?? 'dist', 'data')
-        const compress = async (directory: string): Promise<void> => {
-          for (const entry of await readdir(directory, { withFileTypes: true })) {
-            const file = join(directory, entry.name)
-            if (entry.isDirectory()) await compress(file)
-            else if (/\.(geo)?json$/.test(entry.name)) await writeFile(`${file}.gz`, gzipSync(await readFile(file)))
-          }
+        const publicDir = resolve('public')
+        const photos: { tiles: Record<string, { path?: string }> } = JSON.parse(await readFile(join(publicDir, 'data/corridor/photos.json'), 'utf8'))
+        const thumbnails = new Set(Object.values(photos.tiles).flatMap(({path}) => path ? [`data/${path}`] : []))
+        const photoFolders = new Set([...thumbnails].map(path => path.slice(0, path.lastIndexOf('/'))))
+        const photoRoots = new Set([...photoFolders].map(path => path.slice(0, path.lastIndexOf('/'))))
+        const planningFile = /^\d{5}\.json$/
+        await cp(publicDir, options.dir ?? 'dist', {
+          recursive: true,
+          filter(source) {
+            const path = relative(publicDir, source).replaceAll('\\', '/')
+            if (path.startsWith('data/planning/') && planningFile.test(path.slice('data/planning/'.length))) return false
+            const match = /^data\/tiles\/(pale|std|seamlessphoto)(?:\/(\d+))?(?:\/|$)/.exec(path)
+            if (!match) return true
+            if (match[1] === 'pale') return !match[2] || Number(match[2]) <= tileLayers.offlinePaleMaxZoom
+            return match[1] === 'seamlessphoto' && (!match[2] || photoRoots.has(path) || photoFolders.has(path) || thumbnails.has(path))
+          },
+        })
+        const planning = join('data', 'planning')
+        for (const file of await readdir(join(publicDir, planning))) {
+          if (!planningFile.test(file)) continue
+          const raw = await readFile(join(publicDir, planning, file))
+          await writeFile(join(options.dir ?? 'dist', planning, `${file}.gz`), gzipSync(raw))
         }
-        await compress(directory)
       },
       configurePreviewServer(server) {
         server.middlewares.use(async (request, response, next) => {
@@ -126,7 +141,7 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
           response.setHeader('Vary', 'Accept-Encoding')
           if (!request.headers['accept-encoding']?.includes('gzip')) return next()
           try {
-            const bytes = await readFile(resolve(server.config.root, server.config.build.outDir, `.${path}.gz`))
+            const bytes = gzipSync(await readFile(resolve(server.config.root, server.config.build.outDir, `.${path}`)))
             response.setHeader('Content-Type', path.endsWith('.geojson') ? 'application/geo+json' : 'application/json')
             response.setHeader('Content-Encoding', 'gzip')
             response.end(bytes)
@@ -140,6 +155,7 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
     preview: { headers: securityHeaders },
     server: { headers: securityHeaders },
     build: {
+      copyPublicDir: false,
       // Modern browsers preload modules natively; older browsers still follow the import graph.
       modulePreload: { polyfill: false },
       minify: 'terser',
@@ -154,7 +170,7 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
           hoistTransitiveImports: false,
           onlyExplicitManualChunks: true,
           // Amortize import and compression overhead across small compatible chunks.
-          experimentalMinChunkSize: 14000,
+          experimentalMinChunkSize: 50_000,
           manualChunks(id) {
             // Keep the separately budgeted check form out of the parcel-map dependency cycle.
             if (id.endsWith('/components/PublicCheck.tsx')) return 'PublicCheck'

@@ -1,6 +1,6 @@
 import { bbox, bboxClip, length, lineString } from '@turf/turf'
 import type { BBox, Feature, FeatureCollection, LineString, Position } from 'geojson'
-import { dataUrl, loadPlanning, pixelTile, tileManifest, waitFor } from '../data'
+import { dataUrl, loadPlanning, pixelTile, readGzipJson, tileManifest, waitFor } from '../data'
 import type { Assets } from '../types'
 import { isRecord, validateGeoJSON } from '../validation'
 import { regionalZoneCode, type PlanningFile } from './planningData'
@@ -8,6 +8,7 @@ import { CORRIDOR, corridorBuffer, corridorTileRange, FLOOD_Z, scanCorridor, typ
 import { boundsOverlap as overlaps } from './lots'
 import { corridorCities, type CorridorCity, type ScanChoice } from './corridorOptions'
 import { maskTypes, openTypes, type OpenPatch, type OpenScan, type OpenSource, type PhotoTile } from './corridorOpen'
+import type { Municipality } from './corridorDisclosure'
 
 type RailRegion = { id: CorridorCity; center: [number, number]; bbox: BBox; planning: string }
 type RailIndex = { regions: RailRegion[]; source: string; retrievedAt: string; osmBase: string }
@@ -16,14 +17,17 @@ const json = async (file: string, optional = false): Promise<unknown> => {
   const response = await fetch(dataUrl(`corridor/${file}`), { signal: AbortSignal.timeout(20000) })
   if (optional && response.status === 404) return null
   if (!response.ok) throw new Error(`Corridor data HTTP ${response.status}: ${file}`)
-  if (file.endsWith('.gz')) {
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    // Hosts with Content-Encoding may have already decompressed the response.
-    return bytes[0] === 0x1f && bytes[1] === 0x8b
-      ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
-      : JSON.parse(new TextDecoder().decode(bytes))
-  }
-  return response.json()
+  return file.endsWith('.gz') ? readGzipJson(response) : response.json()
+}
+let municipalities: Promise<Municipality[]> | undefined
+export function loadCorridorMunicipalities() {
+  return municipalities ??= json('municipalities.geojson.gz').then(value => {
+    return validateGeoJSON(value, 'zoning').features.map(feature => {
+      const { geometry, properties: { name } } = feature
+      if (typeof name !== 'string' || !name || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) throw new Error('Invalid municipality boundary')
+      return { shape: { ...feature, geometry, bbox: bbox(feature) }, name }
+    })
+  }).catch(error => { municipalities = undefined; throw error })
 }
 const validRegion = (value: unknown): value is RailRegion => isRecord(value)
   && corridorCities.some(id => id === value.id) && typeof value.planning === 'string' && /^\d{5}$/.test(value.planning)

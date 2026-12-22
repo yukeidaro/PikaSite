@@ -181,7 +181,7 @@ union all
 select id, lower('<member sign-in address>'), 'member' from workspace;
 ```
 
-To add another member later, insert into `pikasite_workspace_members` using the ID from `pikasite_workspaces` for that slug. Both roles can edit the workspace’s project data; only administrators with database access can manage workspace settings and membership. In PikaSite, switch under **Account → Workspace**, or open `/?ws=example` after signing in. **Personal** keeps its existing data; nothing is copied into a workspace.
+To add another member later, insert into `pikasite_workspace_members` using the ID from `pikasite_workspaces` for that slug. Workspace roles can edit the workspace’s project data; only administrators with database access can manage settings and membership. In PikaSite, switch under **Account → Workspace**, or open `/?ws=example` after signing in. **Personal** keeps its existing data; nothing is copied into a workspace.
 
 Optional `settings` JSON (example values are configuration inputs):
 
@@ -190,6 +190,7 @@ Optional `settings` JSON (example values are configuration inputs):
   "focus": { "center": [137.734, 34.703], "zoom": 13 },
   "tools": ["bulk", "corridor", "matching", "envelope", "faults", "welcome"],
   "corridor": { "region": "hamamatsu", "line": "shinkansen" },
+  "disclosure": { "mode": "full", "previewTopN": 3 },
   "seed": {
     "requirementProfiles": [
       { "id": "demo", "name": "Demo profile", "locations": ["22"], "checks": [] }
@@ -200,3 +201,9 @@ Optional `settings` JSON (example values are configuration inputs):
 ```
 
 `focus` sets the starting map camera (`[longitude, latitude]`, zoom 3–19). `tools` orders the shortcuts at the top of **Sites**. `corridor` accepts `hamamatsu`, `shizuoka`, or `nagoya` and `shinkansen` or `main` (`chuo` is available in Nagoya). `note` is plain text. Optionally add `seed.candidatesCsv` with the same headers as the bulk import template. **Load demo candidates** appears in an empty workspace after sync; it imports only when clicked and never replaces an existing profile. Language and external-services consent are browser preferences. Other people on a shared device should use separate browser profiles.
+
+After an administrator applies `0007_pikasite_workspace_trials.sql`, set `role = 'trial'` and an `expires_at` timestamp on the workspace membership, then share its `?ws=<slug>` sign-in URL. For an account-wide deadline, also set `expires_at` on its allowed-email row. `NULL` means no deadline; use an explicit time zone (for example, 23:59:59 JST on the final day). Owners do not expire in workspaces they own.
+
+`disclosure.mode` defaults to `full`. Set it to `preview` to limit corridor results for the `trial` role only. `previewTopN` is a whole number from 0 through 20, defaulting to 3. It opens the top-ranked lots and all lots in their open-land clusters. Other lots show a size band, municipality and approximate map marker. Downloads retain the overall scan summary but omit locked lots. `0` produces a summary-only export. Owners and regular members retain full details.
+
+Preview is a UI limit: the static app still computes results from downloadable public data, and scans with different inputs can surface different lots. To enforce disclosure, compute and authorize results on the server and serve only approved geometries, details, sheets and exports to each trial account.

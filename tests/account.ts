@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
+import type { Membership } from '../src/backend/trials'
 
 /** The backend address the build under test was made with, or undefined when the build has no login. */
 export function backendUrl() {
@@ -17,6 +18,7 @@ export type WorkspaceMock = {
 type Options = {
   plan?: string | null; stored?: boolean; link?: 'accepted' | 'used'
   workspaces?: WorkspaceMock[] | 'error'; projects?: ProjectMocks
+  memberships?: Membership[]
 }
 /**
  * Stand in for a signed-in account: a stored session plus canned backend replies.
@@ -25,7 +27,7 @@ type Options = {
  * stored: false leaves the browser signed out, so a login link has something to do.
  * link: what the backend says when the code from a login link is presented.
  */
-export async function signIn(page: Page, { plan = 'unlimited', stored = true, link = 'accepted', workspaces = [], projects }: Options = {}) {
+export async function signIn(page: Page, { plan = 'unlimited', stored = true, link = 'accepted', workspaces = [], projects, memberships = [] }: Options = {}) {
   const url = backendUrl()
   if (!url) return
   const { hostname, origin } = new URL(url)
@@ -39,6 +41,8 @@ export async function signIn(page: Page, { plan = 'unlimited', stored = true, li
     if (path.endsWith('/auth/v1/verify')) return link === 'accepted' ? route.fulfill({ json: session, headers })
       : route.fulfill({ status: 403, json: { code: 403, error_code: 'otp_expired', msg: 'Email link is invalid or has expired' }, headers })
     if (path.endsWith('/auth/v1/user')) return route.fulfill({ json: user, headers })
+    if (path.endsWith('/pikasite_invitation_status')) return route.fulfill({ json: plan === null ? [] : [{ plan, expires_at: null, expired: false }], headers })
+    if (path.endsWith('/pikasite_workspace_memberships')) return route.fulfill({ json: memberships, headers })
     if (path.endsWith('/pikasite_allowed_emails')) return route.fulfill({ json: plan === null ? [] : [{ plan }], headers })
     if (path.endsWith('/pikasite_workspaces')) return workspaces === 'error'
       ? route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'Table not found' }, headers })

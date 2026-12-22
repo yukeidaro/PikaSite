@@ -45,10 +45,18 @@ export const HAZARD_KEYS = Object.keys(tileLayers.hazards) as HazardKey[]
 export const DISPLAY_LAYERS = [...Object.keys(tileLayers.basemaps), ...HAZARD_KEYS] as Exclude<TileLayer, 'dem'>[]
 export const dataUrl = (path: string) => `${import.meta.env.BASE_URL}data/${path}`
 
+export async function readGzipJson(response: Response) {
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  // A host that supplied Content-Encoding may have already decoded the file.
+  return bytes[0] === 0x1f && bytes[1] === 0x8b
+    ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+    : JSON.parse(new TextDecoder().decode(bytes))
+}
+
 async function json<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(url.startsWith(dataUrl('')) ? 20000 : 6000)]) })
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`)
-  return response.json() as Promise<T>
+  return url.endsWith('.gz') ? readGzipJson(response) : response.json() as Promise<T>
 }
 
 let manifestPromise: Promise<TileManifest> | undefined
@@ -97,6 +105,11 @@ function tileUrl(layer: TileLayer, z: number, x: number, y: number) {
 export async function fetchTile(layer: TileLayer, z: number, x: number, y: number, signal?: AbortSignal, displayOnly = false) {
   const key = `${layer}/${z}/${x}/${y}`
   const url = tileUrl(layer, z, x, y)
+  const basemap = Object.hasOwn(BASEMAP_MAX_ZOOM, layer)
+  const live = basemap && externalServices
+  if (basemap && !live && (layer !== 'pale' || z > tileLayers.offlinePaleMaxZoom)) {
+    return { record: { url, status: -2, retrievedAt: '', error: 'External services disabled; no bundled tile.' } }
+  }
   if (displayOnly && HAZARD_KEYS.includes(layer as HazardKey)) {
     try {
       const manifest = await tileManifest()
@@ -106,13 +119,13 @@ export async function fetchTile(layer: TileLayer, z: number, x: number, y: numbe
       return { record: { url, status: 0, retrievedAt: '', error: String(error) } }
     }
   }
-  let request = tileBuffers.get(key)
+  const cacheKey = live ? url : key
+  let request = tileBuffers.get(cacheKey)
   if (!request) {
     const transportSignal = AbortSignal.timeout(6000)
     request = (async () => {
     try {
-      const manifest = await waitFor(tileManifest(), transportSignal)
-      const bundled = manifest.tiles[key]
+      const bundled = live ? undefined : (await waitFor(tileManifest(), transportSignal)).tiles[key]
       if (bundled?.status === 404) return { record: bundled }
       if (!bundled?.path && !externalServices) return { record: { url, status: -2, retrievedAt: '', error: 'External services disabled; no bundled tile.' } }
       const response = await fetch(bundled?.path ? dataUrl(bundled.path) : url, { signal: transportSignal })
@@ -124,8 +137,8 @@ export async function fetchTile(layer: TileLayer, z: number, x: number, y: numbe
       return { record: { url, status: 0, retrievedAt: '', error: error instanceof Error ? error.message : String(error) } }
     }
     })()
-    tileBuffers.set(key, request)
-    request.then(value => { if (!value.buffer && value.record.status !== 404) tileBuffers.delete(key) })
+    tileBuffers.set(cacheKey, request)
+    request.then(value => { if (!value.buffer && value.record.status !== 404) tileBuffers.delete(cacheKey) })
   }
   try { return await (signal ? waitFor(request, signal) : request) }
   catch (error) { return { record: { url, status: -1, retrievedAt: '', error: error instanceof Error ? error.message : String(error) } } }
@@ -581,7 +594,7 @@ export async function loadPlanning(code:string) {
   if (!available) return null
   let file=planningFiles.get(code)
   if (!file) {
-    file=json<PlanningFile>(dataUrl('planning/'+code+'.json')).then(data=>{
+    file=json<PlanningFile>(dataUrl(`planning/${code}.json${import.meta.env.PROD ? '.gz' : ''}`)).then(data=>{
       if (data.type!=='FeatureCollection' || !data.features.length) throw Error('Invalid planning data')
       const observed=new Set<string>()
       for (const f of data.features) {

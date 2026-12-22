@@ -1,4 +1,5 @@
 import { text, type Lang } from '../types'
+import type { Membership } from './trials'
 
 export const categories = {
   readability: text('見づらい', 'Hard to read'),
@@ -38,13 +39,14 @@ export async function hashSiteRef(id: string) {
   return Array.from(new Uint8Array(digest).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('')
 }
 
-export type GateState = { status: 'checking' | 'signedOut' | 'linkSent' | 'notAllowed' | 'error' } |
-  { status: 'allowed'; email: string; plan: string }
-export type GateEvent = { type: 'checking' | 'signedOut' | 'linkSent' | 'error' } |
-  { type: 'signedIn'; email: string; plan: string | null }
+type Access = { membership?: Membership; deadline?: number | null; trialOnly?: boolean }
+export type GateState = { status: 'checking' | 'signedOut' | 'linkSent' | 'notAllowed' | 'expired' | 'error' } |
+  ({ status: 'allowed'; email: string; plan: string } & Access)
+export type GateEvent = { type: 'checking' | 'signedOut' | 'linkSent' | 'expired' | 'error' } |
+  { type: 'signedIn'; email: string; plan: string | null; access?: Access }
 export function gateReducer(state: GateState, event: GateEvent): GateState {
   if (event.type === 'signedIn') return event.plan === null ? {status: 'notAllowed'} :
-    { status: 'allowed', email: event.email, plan: event.plan }
+    { status: 'allowed', email: event.email, plan: event.plan, ...event.access }
   if (event.type === 'linkSent' && state.status !== 'signedOut') return state
   return { status: event.type }
 }

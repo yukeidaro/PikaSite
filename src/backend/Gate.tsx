@@ -1,22 +1,33 @@
 import { Suspense, useEffect, useReducer, useRef, useState, useLayoutEffect, type ReactNode } from 'react'
 import { text, type Lang } from '../types'
+import { readLanguage } from '../storage'
 import { startCloud, type SaveState } from './cloudStore'
 import { Account } from './account'
-import { getSession, isAllowed, observeSession, openLoginLink, recordEvent, signInWithEmail, signOut, withClient } from './client'
+import { getSession, isAllowed, observeSession, openLoginLink, recordEvent, signInWithEmail, signOut, withClient, workspaceMemberships } from './client'
 import { gateReducer } from './model'
 import { Feedback } from './launcher'
 import type { Workspace } from './workspaces'
+import { trialContact, trialExpired, workspaceAccess, type Membership } from './trials'
 
 // Set when this browser asks for a login email, so the link from that email signs in without another click.
 // Anything else that opens the link (a mail scanner, another device) must press the button, and so cannot use it up unseen.
 const REQUESTED = 'pikasite:login-requested:v1'
 const REQUESTED_WS = 'pikasite:login-workspace'
+const spacePreference = (id: string) => `pika:space:${id}`
+function requestedSpace(id: string) {
+  const direct = new URLSearchParams(location.search).get('ws')
+  if (direct !== null) return direct
+  try { return localStorage.getItem(spacePreference(id)) } catch { return null }
+}
 
 const opened = new Set<string>()
-function SignedIn({id,email,plan,lang,logout,children}:{id:string;email:string;plan:string;lang:Lang;logout:()=>void;children:ReactNode}) {
+function SignedIn({id,email,plan,lang,logout,membership,trialOnly,children}:{
+  id:string; email:string; plan:string; lang:Lang; logout:()=>void; membership?:Membership; trialOnly?:boolean; children:ReactNode
+}) {
   const [save,setSave]=useState<SaveState>('saving')
   const [workspaces,setWorkspaces]=useState<Workspace[]>()
-  const preference = `pika:space:${id}`
+  const preference = spacePreference(id)
+  const selectedSlug = membership?.slug
   const [workspace,setWorkspace]=useState<Workspace>()
   const [ready,setReady]=useState(false)
   const sync=useRef<ReturnType<typeof startCloud>>(null)
@@ -33,11 +44,10 @@ function SignedIn({id,email,plan,lang,logout,children}:{id:string;email:string;p
       if (!active) return
       const spaces = result.ok ? result.value : []
       const direct = new URLSearchParams(location.search).get('ws')
-      let slug = direct
-      if (slug === null) try { slug = localStorage.getItem(preference) } catch { /* Optional preference. */ }
+      const slug = selectedSlug ?? requestedSpace(id)
       const selected = spaces.find(space => space.slug === slug)
-      if (selected && direct !== null) try { localStorage.setItem(preference, direct) } catch { /* URL still opens it. */ }
-      if (selected && direct === null) {
+      if (selected && direct !== null) try { localStorage.setItem(preference, selected.slug) } catch { /* URL still opens it. */ }
+      if (selected && direct !== selected.slug) {
         const url = new URL(location.href)
         url.searchParams.set('ws',selected.slug)
         history.replaceState(history.state,'',url)
@@ -46,7 +56,7 @@ function SignedIn({id,email,plan,lang,logout,children}:{id:string;email:string;p
       setWorkspaces(spaces)
     })
     return () => { active=false; abort.abort(); window.clearTimeout(deadline) }
-  },[preference])
+  },[id,preference,selectedSlug])
   useEffect(()=>{
     if (opened.has(id)) return
     opened.add(id)
@@ -54,13 +64,14 @@ function SignedIn({id,email,plan,lang,logout,children}:{id:string;email:string;p
   // Once per account per page load; a later language switch is not a new visit.
   },[id])
   useLayoutEffect(()=>{
-    if (!workspaces) return
+    if (!workspaces || (selectedSlug && workspace?.slug !== selectedSlug)) return
     const stop=startCloud(id,setSave,key=>window.dispatchEvent(new CustomEvent('pika:projects',{detail:key})),workspace?.id)
     sync.current=stop
     setReady(true)
     return () => { sync.current=null; stop() }
-  },[id,workspaces,workspace])
+  },[id,workspaces,workspace,selectedSlug])
   async function switchSpace(slug: string) {
+    if (!slug && trialOnly) return false
     if (slug === (workspace?.slug ?? '') || slug && !workspaces?.some(space => space.slug === slug)) return true
     try { if (!await sync.current?.flush()) return false } catch { return false }
     const url = new URL(location.href)
@@ -76,7 +87,12 @@ function SignedIn({id,email,plan,lang,logout,children}:{id:string;email:string;p
     return true
   }
   const loading = <div className="research-map-loading" role="status">{text('読み込み中…','Loading…')[lang]}</div>
-  return <Account.Provider value={{id,email,plan,logout,save,workspace,workspaces:workspaces ?? [],switchSpace}}>
+  if (workspaces && selectedSlug && workspace?.slug !== selectedSlug) return <main className="login-page" lang={lang}><section className="login-card">
+    <p role="alert">{text('ワークスペースを読み込めませんでした。','Could not load the workspace.')[lang]}</p>
+    <button onClick={() => location.reload()}>{text('再試行','Retry')[lang]}</button>
+    <button onClick={logout}>{text('ログアウト','Sign out')[lang]}</button>
+  </section></main>
+  return <Account.Provider value={{id,email,plan,logout,save,workspace,membership,trialOnly,workspaces:workspaces ?? [],switchSpace}}>
     {/* Lazy routes must not suspend the layout effect that owns the active store. */}
     <Suspense fallback={loading}>{ready ? children : loading}</Suspense>
   </Account.Provider>
@@ -95,6 +111,7 @@ export default function Gate({children, required}: {children: ReactNode; require
   })
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const [state, dispatch] = useReducer(gateReducer, {status: 'checking'})
+  const workspaceLink = Boolean(new URLSearchParams(location.search).get('ws'))
   const [login,showLogin]=useState(false)
   useEffect(()=>{
     const open=()=>showLogin(true)
@@ -163,11 +180,17 @@ export default function Gate({children, required}: {children: ReactNode; require
       if (!session.ok) return dispatch({type: 'error'})
       if (!session.value) return dispatch({type: 'signedOut'})
       identity = session.value.user.id
-      const plan = await isAllowed()
+      const [invite, memberships] = await Promise.all([isAllowed(), workspaceMemberships()])
       if (!current || id !== generation) return
-      if (!plan.ok) return dispatch({type: 'error'})
+      if (!invite.ok || !memberships.ok) return dispatch({type: 'error'})
+      const access = workspaceAccess(invite.value, memberships.value, requestedSpace(identity))
+      if (access.status === 'expired') {
+        setLang(readLanguage().lang)
+        return dispatch({type: 'expired'})
+      }
       setUserId(session.value.user.id)
-      dispatch({type: 'signedIn', email: session.value.user.email || '', plan: plan.value ?? ''})
+      dispatch({type: 'signedIn', email: session.value.user.email || '', plan: access.plan,
+        access: { membership: access.selected, deadline: access.deadline, trialOnly: access.trialOnly } })
     }
     void check()
     const observer = observeSession(session => {
@@ -183,6 +206,22 @@ export default function Gate({children, required}: {children: ReactNode; require
     })
     return () => { current = false; void observer.then(result => { if (result.ok) result.value() }) }
   }, [refresh, required])
+  const deadline = state.status === 'allowed' ? state.deadline : null
+  useEffect(() => {
+    if (deadline == null) return
+    let timer: ReturnType<typeof setTimeout>
+    const check = () => {
+      clearTimeout(timer)
+      if (deadline <= Date.now()) {
+        setLang(readLanguage().lang)
+        dispatch({ type: 'expired' })
+      }
+      else timer = setTimeout(check, Math.min(deadline - Date.now(), 2_147_483_647))
+    }
+    check()
+    document.addEventListener('visibilitychange', check)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', check) }
+  }, [deadline])
   async function logout() {
     setBusy(true)
     const result = await signOut()
@@ -191,8 +230,14 @@ export default function Gate({children, required}: {children: ReactNode; require
     if (result.ok) dispatch({type: 'signedOut'})
   }
   const failure = <p role="alert">{t('通信できません。もう一度お試しください。', 'Connection failed. Please try again.')}</p>
-  if (state.status === 'allowed') return <SignedIn key={`${userId}:${state.email}`} id={userId} email={state.email} plan={state.plan} lang={lang} logout={logout}>{children}{error && failure}</SignedIn>
-  if (!required && !login && !link) return <LocalWorkspace>{children}{error && failure}</LocalWorkspace>
+  if (state.status === 'allowed') return <SignedIn key={`${userId}:${state.email}:${state.membership?.slug ?? ''}`} id={userId} email={state.email} plan={state.plan} lang={lang} logout={logout} membership={state.membership} trialOnly={state.trialOnly}>{children}{error && failure}</SignedIn>
+  if (state.status === 'expired') return <main className="login-page" lang={lang}><section className="login-card">
+    <button className="login-language" onClick={() => setLang(lang === 'ja' ? 'en' : 'ja')}>{t('English', '日本語')}</button>
+    <h1>{trialExpired[lang]}</h1><p>{trialContact[lang]}</p>
+    <button disabled={busy} onClick={logout}>{t('ログアウト','Sign out')}</button>
+    {error && failure}
+  </section></main>
+  if (!required && !login && !link && !workspaceLink && state.status !== 'checking') return <LocalWorkspace>{children}{error && failure}</LocalWorkspace>
   async function sendLink() {
     if (busy || remaining) return
     setBusy(true); setError(false)
@@ -221,7 +266,7 @@ export default function Gate({children, required}: {children: ReactNode; require
         event.preventDefault(); await sendLink()
       }}><label>{t('メールアドレス','Email address')}<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
         <button className="button primary" disabled={busy}>{t('ログイン用リンクを送る','Send login link')}</button></form></>}
-    {!required && <button onClick={()=>showLogin(false)}>{t('デモに戻る','Return to demo')}</button>}
+    {!required && !workspaceLink && <button onClick={()=>showLogin(false)}>{t('デモに戻る','Return to demo')}</button>}
     <small>{required ? <>{t('はじめての方も、メールアドレスを入れるとログイン用リンクが届き、そのまま登録されます。','New here? Enter your email address: the login link also registers you.')}<span data-testid="login-notice">{t('メールアドレスは、ログインと、アカウントごとの利用状況（開いた画面や操作）の記録に使います。この画面を開いた回数も、個人を特定しない形で記録します。PikaSite についてのご案内をメールでお送りすることがあります。不要な場合は hello@jinai.md までご連絡ください。','Your address is used for signing in and for recording usage per account (screens opened and actions taken). Visits to this screen are also counted without identifying you. We may email you about PikaSite; to stop these emails, write to hello@jinai.md.')}</span></> : t('この端末にだけ保存','Saved on this device only')}</small>
     {error && failure}
   </section><Feedback page="login" lang={lang} /></main>

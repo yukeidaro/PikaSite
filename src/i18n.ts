@@ -364,7 +364,7 @@ export const UI = {
   externalServices: text('外部の公開サービスを利用', 'Enable external public services'),
   aboutExternal: text('送信先と内容', 'What is sent and when'),
   externalSummary: text('送信先・タイミング：GSI / ハザードポータル（地図・評価時）', 'Recipients & timing: GSI / hazard portal (map & evaluation)'),
-  bundledOnly: text('オフライン評価は5地域の同梱範囲のみ。外部送信なし。その他の日本の地域は外部公開データをONにしてください。', 'Offline evaluation covers only the five bundled regions. No external requests. Enable live public data for other locations in Japan.'),
+  bundledOnly: text('外部送信はありません。背景地図は広域表示のみ、評価は同梱範囲のみです。', 'No external requests. Only the overview basemap and bundled evaluation data are available.'),
   enableForSearch: text('住所検索には外部サービスの利用を有効にしてください。', 'Enable external services to use address search.'),
   lookupLocation: text('所在地を調べ直す', 'Check location again'),
   locationUnverified: text('所在地未照合（座標を使用）。', 'Location unverified (coordinates used).'),

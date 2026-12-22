@@ -1,4 +1,5 @@
 {
+  "offlinePaleMaxZoom": 7,
   "basemaps": {
     "pale": { "id": "pale", "base": "https://cyberjapandata.gsi.go.jp/xyz", "extension": "png" },
     "std": { "id": "std", "base": "https://cyberjapandata.gsi.go.jp/xyz", "extension": "png" },

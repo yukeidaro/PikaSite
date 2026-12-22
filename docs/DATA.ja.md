@@ -18,6 +18,8 @@ npm run fetch:zoning
 
 出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)、[ハザードマップポータルサイト](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)、[国土数値情報 用途地域（A29）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A29-v2_1.html)、[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、ODbL 1.0。
 
+本番では、淡色・標準地図と航空写真の背景タイルは外部サービスをオンにすると地理院から取得します。同梱するのは広域の淡色地図（z4–7）、沿線の提案シート用写真、評価用タイルです。A55 の市区町村別データは本番では `.json.gz` のみを配信し、ブラウザーで展開します。座標・属性は変えていません。
+
 ## 活断層図・ウェルカムゾーンマップ
 
 [国土地理院の活断層図](https://maps.gsi.go.jp/development/ichiran.html#afm)は、地理院タイル `https://cyberjapandata.gsi.go.jp/xyz/afm/{z}/{x}/{y}.png`（z11–16）を出典付きで表示します。[利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)・[利用上の注意](https://www.gsi.go.jp/bousaichiri/use.html)、[z16の応答](https://cyberjapandata.gsi.go.jp/xyz/afm/16/58412/25221.png)、[図郭の諸元情報](https://cyberjapandata.gsi.go.jp/xyz/afm_spec/2/3/1.geojson)を2026-12-21に確認しました。諸元情報は収録図郭であり、断層線ではありません。
@@ -39,6 +41,8 @@ npm run fetch:zoning
 沿線の電力データは[Geofabrikの中部OSM抽出](https://download.geofabrik.de/asia/japan/chubu/chubu-261220.osm.pbf)（OSM時点：2026年12月20日 UTC、取得：**2026年12月22日 JST**）から、線路全体の外接範囲を6 km広げて取得しました。片側1 kmの全区間と隣接市町村を含み、変電所・電圧タグがある送電線・既存DCの判定に使うタグを保持します。`*-power.geojson.gz` に範囲、出典、日時を記録しています。名称・事業者名や投稿者情報は保持しません。同じ出典から、運動場、野球のタグ、鉄道貨物ヤードを抽出しています。写真で確認した野球の内野を含む運動場・交通用緑地・水際の作業用地は、地理院写真から概略を図化し、元タイルと**2026年12月22日 JST**の取得日時を [`aerial-land-use.geojson`](../public/data/corridor/aerial-land-use.geojson) に記録しています。取得日は撮影日ではありません。
 
 全収録区間の片側1 kmにかかる市区町村のA55を読み込みます。空白を用途指定なしと断定しません。同じ範囲を対象に、[ハザードマップポータル](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html)の z16 洪水（想定最大規模）、高潮、津波、土砂3種と、[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)の標高・航空写真（`seamlessphoto`）を取得します。2026年12月21〜22日の取得日時と実際のHTTP 200／404は `tile-manifest.json` と `corridor/photos.json` に記録しています。配信範囲外と通信未確認は区別します。航空写真の取得日は撮影日ではありません。
+
+試用時の非開示候補には、代表点を含む[国土数値情報 N03 行政区域](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-v3_1.html)の市区町村名を表示します。[静岡県](https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_22_GML.zip)・[愛知県](https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_23_GML.zip)のデータを**2026年12月22日 JST**に取得し、沿線周辺を切り出しました（CC BY 4.0）。範囲外や一致しない候補は「市区町村未確認」とし、判定や順位には使いません。
 
 鉄道施設の面、建物外形、駐車場、道路・線路は[OSM Overpass](https://overpass-api.de/)および[Geofabrikの中部抽出](https://download.geofabrik.de/asia/japan/chubu.html)（ODbL 1.0）から取得しました。Overpassの取得済み範囲と、代替データの取得日・データ時点をマニフェストに記録しています。未取得範囲は取得スクリプトで特定・再試行できます。鉄道施設は面の分類・OSM ID・事業者／名称タグの有無を保存し、名称の値は保存しません。OSMにない地物が実際にないとは限りません。区域別のデータは必要な時だけ読み込み、出典・取得日は地域別マニフェストに従います。
 
@@ -64,7 +68,7 @@ uv run --with shapely --with pyogrio --with numpy scripts/prepare-forest.py /tmp
 
 徳島県板野郡板野町の登記所備付地図は、法務省のデータを[AIGIDがGeoJSONへ変換した2026年版](https://www.geospatial.jp/ckan/dataset/aigid-moj-36404)から公共座標の筆を抽出・加工しています（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。再生成は `scripts/moj/registry.py` を参照してください。住所の検索起点は大字・字ごとに生成し、筆の形状には元の座標を使います。
 
-外部データをオフにして「徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2」を検索すると、4筆を選んで調査票を開けます。この例の周辺には地理院タイルの淡色地図と航空写真を同梱しています。同じ周辺の[ハザードマップポータルサイト](https://disaportal.gsi.go.jp/hazardmap/copyright/opendata.html)の6種の配信結果（ズーム16）も記録し、重ね合わせ用に加工しています。斜線は未取得、無着色は表示範囲に着色なしを示します。無着色だけで安全とは判断できません。
+外部データをオフにして「徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2」を検索すると、4筆を選んで調査票を開けます。現地周辺の背景地図・航空写真は外部サービスをオンにすると表示できます。[ハザードマップポータルサイト](https://disaportal.gsi.go.jp/hazardmap/copyright/opendata.html)の6種の配信結果（ズーム16）は同梱し、重ね合わせ用に加工しています。斜線は未取得、無着色は表示範囲に着色なしを示します。無着色だけで安全とは判断できません。
 
 ### 田畑と指定区域の比較
 

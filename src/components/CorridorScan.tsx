@@ -9,13 +9,14 @@ import { jstDate } from '../format'
 import { ASSUMPTION_FIELDS, SCREENING } from '../config'
 import { CORRIDOR, scanMap, type Candidate, type Rating } from '../engine/corridor'
 import { CLUSTER_GAP_M, clusterOpenLand } from '../engine/corridorClusters'
-import { drawnLine, railPreview, routeMap, runCorridor, type CorridorResult, type RailPreview } from '../engine/corridorData'
+import { drawnLine, loadCorridorMunicipalities, railPreview, routeMap, runCorridor, type CorridorResult, type RailPreview } from '../engine/corridorData'
+import { candidateMunicipality, disclosedIds, onlyDisclosed, previewMap, sizeBand, summarizeCorridor, summaryRows, type Municipality } from '../engine/corridorDisclosure'
 import { blankChoice, corridorCities, railOptions, type ScanChoice } from '../engine/corridorOptions'
 import { planningSource } from '../engine/planningData'
 import { downloadCsv, downloadFile, spreadsheet } from '../engine/deliverable'
 import { PROPOSAL, compareReuse, reuseTier, scanConstraints, shortlistOrder } from '../engine/corridorRank'
 import type { Proposal } from '../engine/corridorProposal'
-import { breakdown, constraintLabels, floodLabel, photoHint, proposalHtml, substationLabel, useLabels, zoneLabel, type RankedProposal } from '../engine/corridorSheet'
+import { breakdown, constraintLabels, floodLabel, photoHint, proposalHtml, substationLabel, useLabels, zoneLabel, type RankedProposal, type SheetRow } from '../engine/corridorSheet'
 import { loadCorridorCopy, type TranslateCorridor } from '../engine/corridorCopy'
 import { proposalWorker } from '../engine/corridorWorkerClient'
 import { Icon } from './ui'
@@ -31,15 +32,30 @@ const osmSource = 'https://www.openstreetmap.org/copyright'
 const empty = featureCollection([])
 const sourceId = 'corridor-shapes', routeId = 'corridor-route'
 const fillId = 'corridor-fill', outlineId = 'corridor-outline', lineId = 'corridor-line', dotId = 'corridor-start'
+const lockedId = 'corridor-locked'
 const parcelArea = ASSUMPTION_FIELDS.find(field => field.key === 'minAreaHa')!
+const shortlist = (result: CorridorResult, count: number) => [...result.candidates].sort(shortlistOrder).slice(0, count)
+
+function rankProposals(proposals: Proposal[], result?: CorridorResult) {
+  const byId = new Map(result?.candidates.map(candidate => [candidate.id, candidate]))
+  return proposals.flatMap(proposal => {
+    const candidate = byId.get(proposal.id)
+    return candidate ? [{ candidate, proposal }] : []
+  }).sort((a, b) => compareReuse(a.candidate, b.candidate) || Number(!!a.proposal.rank.constraints.length) - Number(!!b.proposal.rank.constraints.length)
+    || b.proposal.rank.score - a.proposal.rank.score
+    || b.proposal.rank.confidence - a.proposal.rank.confidence || shortlistOrder(a.candidate, b.candidate))
+    .map((row, i): RankedProposal => ({ ...row, rank: i + 1 }))
+}
 
 type Props = {
   active: boolean; map: GLMap | null; lang: Lang; external: boolean; onClose: () => void
   onCandidate: (candidate: Candidate, minimumArea: number, registryBoundary: boolean) => void
   preset?: WorkspaceSettings['corridor']
+  previewTopN?: number
 }
 
-export default function CorridorScan({ active, map, lang, external, onClose, onCandidate, preset }: Props) {
+export default function CorridorScan({ active, map, lang, external, onClose, onCandidate, preset, previewTopN }: Props) {
+  const limited = previewTopN !== undefined
   const copy = use(labels)
   const t = (key: Parameters<TranslateCorridor>[0], value?: number) => copy(key, lang, value)
   const [choice, setChoice] = useState(() => preset ? { ...blankChoice, city: preset.region, track: preset.line } : blankChoice)
@@ -54,6 +70,8 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
   const [sort, setSort] = useState('rank')
   const [count, setCount] = useState(String(PROPOSAL.shortlist))
   const [proposals, setProposals] = useState<Proposal[]>([])
+  const [associated, setAssociated] = useState<Proposal[]>([])
+  const [municipalities, setMunicipalities] = useState<Municipality[]>([])
   const [progress, setProgress] = useState<{ done: number; total: number }>()
   const [assessmentErrors, setAssessmentErrors] = useState<string[]>([])
   const [sheetBusy, setSheetBusy] = useState(false)
@@ -65,13 +83,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
   const previewError = loaded?.key === key ? loaded.error : undefined
   const drawing = track === 'draw'
   const usableDrawnLine = drawing && drawnLine(points)
-  const ranked = useMemo(() => proposals.flatMap(proposal => {
-    const candidate = result?.candidates.find(candidate => candidate.id === proposal.id)
-    return candidate ? [{ candidate, proposal }] : []
-  }).sort((a, b) => compareReuse(a.candidate, b.candidate) || Number(!!a.proposal.rank.constraints.length) - Number(!!b.proposal.rank.constraints.length)
-    || b.proposal.rank.score - a.proposal.rank.score
-    || b.proposal.rank.confidence - a.proposal.rank.confidence || shortlistOrder(a.candidate, b.candidate))
-    .map((row, i): RankedProposal => ({ ...row, rank: i + 1 })), [proposals, result])
+  const ranked = useMemo(() => rankProposals(proposals, result), [proposals, result])
   const rankedById = useMemo(() => new Map(ranked.map(row => [row.candidate.id, row])), [ranked])
   const candidates = useMemo(() => [...(result?.candidates ?? [])].sort((a, b) => {
     const byArea = b.areaM2 - a.areaM2
@@ -82,16 +94,27 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     return byArea
   }), [result, sort, rankedById])
   const clusters = useMemo(() => clusterOpenLand(result?.candidates ?? []), [result])
+  const visibleIds = useMemo(() => previewTopN === undefined ? undefined : disclosedIds(ranked, clusters, previewTopN), [ranked, clusters, previewTopN])
+  const disclosed = useMemo(() => onlyDisclosed(candidates, visibleIds), [candidates, visibleIds])
+  const locked = useMemo(() => visibleIds ? (result?.candidates.filter(candidate => !visibleIds.has(candidate.id)) ?? []) : [], [result, visibleIds])
+  const lockedLocality = useMemo(() => new Map(locked.map(candidate => [candidate.id, municipalities.length ? candidateMunicipality(candidate, municipalities) : undefined])), [locked, municipalities])
+  const summary = useMemo(() => limited && result ? summarizeCorridor(result, clusters, !blocks && !!result.openSources) : undefined, [limited, result, clusters, blocks])
+  const sheets = useMemo(() => {
+    if (!limited) return ranked
+    const additional = new Map(associated.map(proposal => [proposal.id, proposal]))
+    return disclosed.map((candidate): SheetRow => rankedById.get(candidate.id) ?? { candidate, proposal: additional.get(candidate.id), rank: null })
+  }, [limited, ranked, rankedById, associated, disclosed])
+  const sheetById = useMemo(() => new Map(sheets.map(row => [row.candidate.id, row])), [sheets])
   const candidateGroups = useMemo(() => {
     const groups = new Map<number, Candidate[]>()
-    for (const candidate of candidates) {
+    for (const candidate of disclosed) {
       const key = clusters.get(candidate.id) ?? candidate.id
       const group = groups.get(key) ?? []
       group.push(candidate)
       groups.set(key, group)
     }
     return [...groups]
-  }, [candidates, clusters])
+  }, [disclosed, clusters])
   const areaFormat = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 })
   const distance = (metres: number | null) => metres === null ? t('unknown') : `${areaFormat.format(metres)} m`
   const depth = (candidate: Candidate) => floodLabel(candidate, lang, t)
@@ -99,7 +122,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
   const reset = () => {
     scan.current?.abort()
     assess.current?.abort()
-    setBusy(false); setResult(undefined); setError(undefined); setProposals([]); setProgress(undefined); setAssessmentErrors([])
+    setBusy(false); setResult(undefined); setError(undefined); setProposals([]); setAssociated([]); setProgress(undefined); setAssessmentErrors([])
   }
   const change = (patch: Partial<ScanChoice>) => { reset(); setChoice(previous => ({ ...previous, ...patch })) }
   const close = () => {
@@ -111,6 +134,14 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     if (!active) return
     return () => { scan.current?.abort(); assess.current?.abort() }
   }, [active])
+  useEffect(() => {
+    if (!active || !limited || !result) return
+    let current = true
+    void loadCorridorMunicipalities().then(areas => {
+      if (current) setMunicipalities(areas)
+    }, error => console.warn('Corridor municipality boundaries:', error))
+    return () => { current = false }
+  }, [active, limited, result])
   useEffect(() => {
     if (!active) return
     let current = true
@@ -127,7 +158,8 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     change({ points: [...points, point] })
   })
   const openCandidate = (candidate: Candidate) => {
-    const snapped = rankedById.get(candidate.id)?.proposal.registry.snap
+    if (visibleIds && !visibleIds.has(candidate.id)) return
+    const snapped = sheetById.get(candidate.id)?.proposal?.registry.snap
     onCandidate(snapped ? { ...candidate, polygon: snapped } : candidate, Number(minimum), !!snapped)
   }
   const clickMap = useEffectEvent((event: MapMouseEvent) => {
@@ -150,6 +182,8 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     map.addLayer({ id: lineId, type: 'line', source: routeId, paint: { 'line-color': colors.corridor, 'line-width': 2, 'line-opacity': .85 } })
     map.addLayer({ id: dotId, type: 'circle', source: routeId, filter: ['==', ['geometry-type'], 'Point'],
       paint: { 'circle-color': colors.corridor, 'circle-radius': 4 } })
+    if (limited) map.addLayer({ id: lockedId, type: 'circle', source: sourceId, filter: ['==', ['get', 'rating'], 'locked'],
+      paint: { 'circle-color': colors.missing, 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 } })
     const click = (event: MapMouseEvent) => clickMap(event)
     let removed = false
     const remove = () => { removed = true }
@@ -168,15 +202,17 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
       map.off('click', click)
       map.off('remove', remove)
       if (removed) return
-      for (const id of [dotId, lineId, outlineId, fillId]) if (map.getLayer(id)) map.removeLayer(id)
+      for (const id of [lockedId, dotId, lineId, outlineId, fillId]) if (map.getLayer(id)) map.removeLayer(id)
       for (const id of [routeId, sourceId]) if (map.getSource(id)) map.removeSource(id)
     }
-  }, [active, map, drawing])
+  }, [active, map, drawing, limited])
   useEffect(() => {
     if (!active || !map) return
     map.getSource<GeoJSONSource>(routeId)?.setData(routeMap(preview?.lines ?? [], drawing ? points : []))
-    map.getSource<GeoJSONSource>(sourceId)?.setData(result ? scanMap(result) : empty)
-  }, [active, map, drawing, points, preview, result])
+    map.getSource<GeoJSONSource>(sourceId)?.setData(result ? limited
+      ? previewMap(scanMap({ ...result, candidates: disclosed, unsuitable: null }), locked)
+      : scanMap(result) : empty)
+  }, [active, map, drawing, points, preview, result, limited, disclosed, locked])
 
   const focus = (data: FeatureCollection | CorridorResult['corridor']) => {
     if (!map) return
@@ -208,6 +244,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
       const next = await runCorridor(choice, preview, Number(width), Number(minimum), request.signal, blocks)
       if (request.signal.aborted) return
       setResult(next); focus(next.corridor)
+      if (previewTopN && next.candidates.length) assessPreview(next, previewTopN)
     } catch (error) {
       if (!request.signal.aborted) setError(String(error))
     } finally {
@@ -215,29 +252,45 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     }
   }
 
-  async function assessCandidates(list: Candidate[], single = false) {
-    if (!result || progress) return
+  async function assessCandidates(list: Candidate[], single = false, source = result) {
+    if (!source || (!limited && progress)) return
     const controller = new AbortController()
     assess.current = controller
     const { signal } = controller
-    if (!single) { setProposals([]); setAssessmentErrors([]); setSort('rank') }
+    if (!single) { setProposals([]); setAssociated([]); setAssessmentErrors([]); setSort('rank') }
     setProgress({ done: 0, total: list.length })
     let worker: Awaited<ReturnType<typeof proposalWorker>> | undefined
     try {
-      const { current, planning, powerDate, powerCity, utilityArea } = result
-      worker = await proposalWorker([{ current, planning, powerDate, powerCity, utilityArea }, city, Number(minimum), external], signal)
-      for (const [index, candidate] of list.entries()) {
+      const { current, planning, powerDate, powerCity, utilityArea } = source
+      const evaluator = worker = await proposalWorker([{ current, planning, powerDate, powerCity, utilityArea }, city, Number(minimum), external], signal)
+      const evaluate = async (candidate: Candidate) => {
         signal.throwIfAborted()
         try {
-          const proposal = await worker.evaluate(candidate)
+          const proposal = await evaluator.evaluate(candidate)
           signal.throwIfAborted()
-          setProposals(previous => [...previous.filter(row => row.id !== candidate.id), proposal])
           if (proposal.errors.length) setAssessmentErrors(previous => [...previous, `${candidate.id}: ${proposal.errors.join(' / ')}`])
+          return proposal
         } catch (error) {
           signal.throwIfAborted()
           setAssessmentErrors(previous => [...previous, `${candidate.id}: ${String(error)}`])
         }
+      }
+      const rankedInputs: Proposal[] = [], siblings: Proposal[] = []
+      for (const [index, candidate] of list.entries()) {
+        const proposal = await evaluate(candidate)
+        if (proposal && limited) rankedInputs.push(proposal)
+        if (proposal && !limited) setProposals(previous => [...previous.filter(row => row.id !== candidate.id), proposal])
         setProgress({ done: index + 1, total: list.length })
+      }
+      if (previewTopN !== undefined) {
+        const ids = disclosedIds(rankProposals(rankedInputs, source), clusterOpenLand(source.candidates), previewTopN)
+        const assessed = new Set(rankedInputs.map(proposal => proposal.id))
+        for (const candidate of onlyDisclosed(source.candidates, ids)) if (!assessed.has(candidate.id)) {
+          const proposal = await evaluate(candidate)
+          if (proposal) siblings.push(proposal)
+        }
+        signal.throwIfAborted()
+        setAssociated(siblings); setProposals(rankedInputs)
       }
     } catch (error) {
       if (!signal.aborted) setAssessmentErrors(previous => [...previous, String(error)])
@@ -247,6 +300,9 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
     }
   }
 
+  const assessPreview = (source: CorridorResult, topN: number) =>
+    void assessCandidates(shortlist(source, Math.max(PROPOSAL.shortlist, topN)), false, source)
+
   function cancelAssessment() {
     assess.current?.abort()
     assess.current = null
@@ -254,11 +310,11 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
   }
 
   const context = `${t(city)} · ${t(track)}${drawing ? '' : ` · ${t(regional ? 'regional' : 'station')}`} · ±${width} m`
-  async function exportSheets(rows: RankedProposal[], combined: boolean) {
+  async function exportSheets(rows: SheetRow[], combined: boolean) {
     if (!result || sheetBusy) return
     setSheetBusy(true)
     try {
-      downloadFile(await proposalHtml(rows, result, lang, context, combined, t),
+      downloadFile(await proposalHtml(rows, result, lang, context, combined, t, summary),
         `corridor-${city}-${track}-${regional ? 'full' : 'station'}-${combined ? 'proposals' : `area-${rows[0].candidate.id}`}.html`, 'text/html;charset=utf-8')
     } catch (error) {
       setAssessmentErrors(previous => [...previous, String(error)])
@@ -274,15 +330,15 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
       power_retrieved_at: result.powerDate ?? null, power_resource: result.powerResource ?? null, power_osm_base: result.powerSnapshot ?? null,
       missing_fraction: result.missingShare, flood_missing_fraction: result.floodMissingShare,
       mapped_use_source: result.current?.source ?? null, mapped_use_retrieved_at: result.current?.retrievedAt ?? null,
-      mapped_use_osm_base: result.current?.osmBase ?? null, proposal_assumptions: PROPOSAL, assessment_errors: assessmentErrors,
+      mapped_use_osm_base: result.current?.osmBase ?? null, proposal_assumptions: PROPOSAL, assessment_errors: limited ? undefined : assessmentErrors,
       candidate_mode: blocks ? 'blocks' : 'open', open_land_sources: result.openSources, open_land_missing_fraction: result.openMissingShare,
       open_land_cluster_gap_m: blocks ? null : CLUSTER_GAP_M,
       exclusion_counts: blocks || !result.openSources ? null : Object.fromEntries(Object.entries(result.excludedPatches).map(([key, ids]) => [key, ids.length])),
     }
-    const debug = { metadata, excluded_patches: metadata.exclusion_counts ? result.excludedPatches : null }
-    const rows = [...ranked.map(row => row.candidate), ...candidates.filter(candidate => !rankedById.has(candidate.id))]
+    const debug = { metadata, ...(summary ? { summary } : { excluded_patches: metadata.exclusion_counts ? result.excludedPatches : null }) }
+    const rows = limited ? disclosed : [...ranked.map(row => row.candidate), ...candidates.filter(candidate => !rankedById.has(candidate.id))]
     const properties = (candidate: Candidate) => {
-      const row = rankedById.get(candidate.id)
+      const row = sheetById.get(candidate.id)
       const p = row?.proposal
       const constraints = p?.rank.constraints ?? scanConstraints(candidate)
       const land = candidate.openLand
@@ -311,21 +367,22 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
           hazards: p?.hazards ?? null, power: p?.power ?? null, home_m: p?.homeM ?? null, road: p?.road ?? null, frontage: p?.frontage ?? null,
           terrain_known: p?.terrainKnown ?? null, evaluation: p?.evaluation ?? null, center: p?.center ?? null }
     }
-    if (format === 'geojson') downloadFile(JSON.stringify({ type: 'FeatureCollection', ...debug, features: (ranked.length ? rows : candidates).map(candidate => ({
-      ...(rankedById.get(candidate.id)?.proposal.registry.snap ?? candidate.polygon), properties: properties(candidate),
+    if (format === 'geojson') downloadFile(JSON.stringify({ type: 'FeatureCollection', ...debug, features: rows.map(candidate => ({
+      ...(sheetById.get(candidate.id)?.proposal?.registry.snap ?? candidate.polygon), properties: properties(candidate),
     })) }), 'corridor-candidates.geojson', 'application/geo+json')
     else if (format === 'json') downloadFile(JSON.stringify({ ...debug, candidates: rows.map(properties) }), 'corridor-candidates.json', 'application/json')
     else {
       const values = rows.map(properties)
+      const context = JSON.stringify(summary ? { ...metadata, summary } : metadata)
       downloadCsv(spreadsheet([
         [...Object.keys(values[0] ?? {}), t('vintage')],
-        ...(values.length ? values.map(value => [...Object.values(value).map(v => v == null ? t('unknown') : typeof v === 'object' ? JSON.stringify(v) : String(v)), JSON.stringify(metadata)]) : [[JSON.stringify(metadata)]]),
+        ...(values.length ? values.map(value => [...Object.values(value).map(v => v == null ? t('unknown') : typeof v === 'object' ? JSON.stringify(v) : String(v)), context]) : [[context]]),
       ]), 'corridor-candidates.csv')
     }
   }
 
   const candidateCard = (candidate: Candidate) => {
-    const row = rankedById.get(candidate.id)
+    const row = sheetById.get(candidate.id)
     const p = row?.proposal
     const land = candidate.openLand
     const reasons = constraintLabels(candidate, p, lang, t)
@@ -333,7 +390,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
       <button className="corridor-candidate" data-testid="corridor-candidate" onClick={() => openCandidate(candidate)} title={t('evaluation')}>
         <span className="corridor-title"><strong>{t('candidate')} {candidate.id} · {zoneLabel(candidate, lang, t)}</strong><b className={reasons.length ? 'review' : candidate.rating}>{t(reasons.length ? 'constraints' : candidate.rating)}</b></span>
         {candidate.source === 'railway' && <strong>{t('railwayLand')}</strong>}
-        {row && <span>{t('rank')} {row.rank} · {row.proposal.rank.score}/100 · {t('confidence')} {row.proposal.rank.confidence}%{!land && ` · ${t(useLabels[row.proposal.land.currentUse])}`}</span>}
+        {row && <span>{row.rank === null ? t('clusterMember') : `${t('rank')} ${row.rank}`}{p && ` · ${p.rank.score}/100 · ${t('confidence')} ${p.rank.confidence}%`}{p && !land && ` · ${t(useLabels[p.land.currentUse])}`}</span>}
         {land && <span>{t(land.type)}{land.freightYard ? ` · ${t('freightYard')}` : land.attachedParking ? ` · ${t('attachedParking')}` : ''}
           {!land.freightYard && (land.aerial.suggestsBare || land.aerial.suggestsInUse || land.aerial.suggestsStructures || land.aerial.suggestsStorage) && ` · ${photoHint(land, t)}`}</span>}
         {candidate.readjustment && <span>{t('readjustment')}</span>}
@@ -345,7 +402,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
         <span>{t('owner')} <Icon name="arrow" size={15} /></span>
       </button>
       {row ? <details className="corridor-candidate-details"><summary>{t('breakdown')}</summary>
-        <p>{breakdown(row, t)}</p>
+        <p>{p ? breakdown({ candidate, proposal: p }, t) : t('unknown')}</p>
         {land && <figure className="corridor-photo">{land.thumbnail && <img loading="lazy" src={dataUrl(land.thumbnail.path)} alt={t('photoAlt')} />}
           <figcaption>{t('photoSource')} · {photoHint(land, t)}</figcaption></figure>}
         <button className="text-button" disabled={sheetBusy} onClick={() => void exportSheets([row], false)}>{t('sheet')}</button>
@@ -394,6 +451,7 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
       <div className="corridor-legend">
         {(['promising', 'review', 'unsuitable', 'missing'] as const).map(rating =>
           <span key={rating} title={rating === 'unsuitable' ? t('excluded', SCREENING.severeDepthM) : undefined}><i style={{ background: colors[rating] }} />{t(rating)}</span>)}
+        {limited && <span><i className="corridor-locked-dot" />{t('lockedLegend')}</span>}
       </div>
       <p data-testid="corridor-missing" role="status">{t('missing')} · {result.missingShare > 0 ? fraction : '0.0'}%</p>
       {(result.openMissingShare ?? 0) >= .001 && <p role="status">{t('openCoverage')} · {((result.openMissingShare ?? 0) * 100).toFixed(1)}%</p>}
@@ -414,37 +472,44 @@ export default function CorridorScan({ active, map, lang, external, onClose, onC
         })}
         <p>{t('notes')}</p>
       </details>
-      {candidates.length > 0 && <>
-        <form className="corridor-list-tools" onSubmit={event => {
+      {summary && <section aria-label={t('scanSummary')} className="corridor-summary" data-testid="corridor-summary">
+        <dl>{summaryRows(summary, lang, t).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </section>}
+      {!limited && candidates.length > 0 && <form className="corridor-list-tools" onSubmit={event => {
           event.preventDefault()
-          void assessCandidates([...result.candidates].sort(shortlistOrder).slice(0, Number(count)))
+          void assessCandidates(shortlist(result, Number(count)))
         }}>
           <label>{t('shortlist')} <input type="number" min="1" max={PROPOSAL.maximum} step="1" value={count} required
             disabled={!!progress} onChange={event => setCount(event.target.value)} /></label>
           {progress ? <button key="cancel" type="button" className="button secondary" onClick={cancelAssessment}>{t('cancel')}</button>
             : <button key="assess" type="submit" className="button primary">{t('assess')}</button>}
-        </form>
-        <p role="status" data-testid="corridor-progress">{progress ? `${progress.done}/${progress.total}` : ranked.length ? `${t('rank')} · ${ranked.length}` : ''}</p>
-        {!!assessmentErrors.length && <details className="corridor-error"><summary>{t('partial')}</summary>{assessmentErrors.join(' · ')}</details>}
-        <div className="corridor-list-tools">
+        </form>}
+      {!!previewTopN && candidates.length > 0 && !progress && !ranked.length && <button className="button secondary" onClick={() => assessPreview(result, previewTopN)}>{t('assess')}</button>}
+      <p role="status" data-testid="corridor-progress">{progress ? `${progress.done}/${progress.total}` : limited ? `${t('disclosedCount')} · ${disclosed.length}` : ranked.length ? `${t('rank')} · ${ranked.length}` : ''}</p>
+      {!!assessmentErrors.length && (limited ? <p className="corridor-error" role="status">{t('partial')}</p>
+        : <details className="corridor-error"><summary>{t('partial')}</summary>{assessmentErrors.join(' · ')}</details>)}
+      {!limited && candidates.length > 0 && <div className="corridor-list-tools">
           <strong>{t('count')} {candidates.length}</strong>
           <select aria-label={t('sort')} value={sort} onChange={event => setSort(event.target.value)}>
             {(['rank', 'sortArea', 'sortRating', 'sortPower', 'sortResidential'] as const).map(sort => <option key={sort} value={sort}>{t(sort)}</option>)}
           </select>
-        </div>
-      </>}
+        </div>}
       <div className="corridor-export">
         <button className="button secondary" onClick={() => exportCandidates('csv')}>CSV</button>
         <button className="button secondary" onClick={() => exportCandidates('geojson')}>GeoJSON</button>
         <button className="button secondary" onClick={() => exportCandidates('json')}>JSON</button>
-        {ranked.length > 0 && <button className="button secondary" disabled={!!progress || sheetBusy} onClick={() => void exportSheets(ranked, true)}>{t('combined')}</button>}
+        {(summary || ranked.length > 0) && <button className="button secondary" disabled={!!progress || sheetBusy} onClick={() => void exportSheets(sheets, true)}>{t(summary ? 'previewSheets' : 'combined')}</button>}
       </div>
       {candidates.length > 0 ?
         <ul className="corridor-list">{candidateGroups.map(([id, members]) => members.length === 1 ? candidateCard(members[0]) :
           <li key={id}><details className="corridor-cluster" data-cluster={id}>
             <summary><strong>{t('openCluster')}</strong> · {areaFormat.format(members.reduce((sum, lot) => sum + lot.areaM2, 0))} m² · {t('clusterLots', members.length)}</summary>
             <ul className="corridor-list">{members.map(candidateCard)}</ul>
-          </details></li>)}</ul>
+          </details></li>)}
+          {locked.map(candidate => <li key={candidate.id} className="corridor-candidate corridor-locked" data-testid="corridor-locked">
+            <strong>{t('candidate')} #{candidate.id} · {t(sizeBand(candidate.areaM2))} · {lockedLocality.get(candidate.id) ?? t('unknownMunicipality')}</strong>
+            <span>{t('lockedDetails')}</span>
+          </li>)}</ul>
       : result.missingShare < .999 && (result.openMissingShare ?? 0) < .999 && <p role="status">{t('noCandidates')}</p>}
     </section>}
   </aside>

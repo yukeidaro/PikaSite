@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { DOMParser } from '@xmldom/xmldom'
 import type { FeatureCollection } from 'geojson'
 import { PNG } from 'pngjs'
+import { gzipSync } from 'node:zlib'
 import { validateGeoJSON } from './validation'
 
 const index = (tiles: Record<string, [number, string, string | null]> = {}) => new Response(JSON.stringify({ tiles, retrievedAt: '2026-12-04', catalog: '' }))
@@ -93,40 +94,42 @@ describe('shared transport with independent consumers', () => {
     const fetch = vi.fn().mockRejectedValue(new Error('Index unavailable'))
     vi.stubGlobal('fetch', fetch)
     const signal = new AbortController().signal
-    const failed = await Promise.all(Array.from({ length: 40 }, () => fetchDisplayTile('pale', 16, 1, 2, signal)))
+    const failed = await Promise.all(Array.from({ length: 40 }, () => fetchDisplayTile('flood', 16, 1, 2, signal)))
     expect(failed.every(value => value.record.status === 0)).toBe(true)
     expect(fetch).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1000)
-    await Promise.all(Array.from({ length: 40 }, () => fetchDisplayTile('pale', 16, 1, 2, signal)))
+    await Promise.all(Array.from({ length: 40 }, () => fetchDisplayTile('flood', 16, 1, 2, signal)))
     expect(fetch).toHaveBeenCalledTimes(2)
-    fetch.mockResolvedValueOnce(index({ 'pale/16/1/2': record() })).mockResolvedValue(new Response(new Uint8Array([1])))
+    fetch.mockResolvedValueOnce(index({ 'flood/16/1/2': record() })).mockResolvedValue(new Response(new Uint8Array([1])))
     retryTileManifest()
-    expect((await fetchDisplayTile('pale', 16, 1, 2, signal)).buffer).toBeDefined()
+    expect((await fetchDisplayTile('flood', 16, 1, 2, signal)).buffer).toBeDefined()
   })
-  it('never crops a coarse cartographic ancestor into enormous parcel-scale labels', async () => {
+  it('requests no high-zoom background tiles offline, even after using the live map', async () => {
     const { fetchDisplayTile, setExternalServices } = await import('./data')
-    setExternalServices(false)
-    const fetch = vi.fn(() => Promise.resolve(index({ 'pale/12/0/0': record() })))
+    const fetch = vi.fn(() => Promise.resolve(new Response(new Uint8Array([1]))))
     vi.stubGlobal('fetch', fetch)
-    expect((await fetchDisplayTile('pale', 18, 1, 2, new AbortController().signal)).buffer).toBeUndefined()
+    const signal = new AbortController().signal
+    expect((await fetchDisplayTile('pale', 18, 1, 2, signal)).buffer).toBeDefined()
+    setExternalServices(false)
+    expect(await fetchDisplayTile('pale', 18, 1, 2, signal)).toMatchObject({ record: { status: -2 } })
+    expect(await fetchDisplayTile('std', 6, 1, 2, signal)).toMatchObject({ record: { status: -2 } })
     expect(fetch).toHaveBeenCalledTimes(1)
   })
-  it('does not enlarge even the immediate parent into a missing native cartographic tile', async () => {
-    const { fetchDisplayTile, setExternalServices } = await import('./data')
-    setExternalServices(false)
-    const fetch = vi.fn(() => Promise.resolve(index({ 'pale/13/1/2': record() })))
+  it.each([['pale', 'png'], ['std', 'png'], ['seamlessphoto', 'jpg']] as const)('streams the %s basemap without looking up a bundled tile', async (layer, ext) => {
+    const { fetchDisplayTile } = await import('./data')
+    const fetch = vi.fn(() => Promise.resolve(new Response(new Uint8Array([1, 2, 3]))))
     vi.stubGlobal('fetch', fetch)
-    expect((await fetchDisplayTile('pale', 14, 2, 4, new AbortController().signal)).buffer).toBeUndefined()
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect((await fetchDisplayTile(layer, 14, 2, 4, new AbortController().signal)).buffer?.byteLength).toBe(3)
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(`https://cyberjapandata.gsi.go.jp/xyz/${layer}/14/2/4.${ext}`, expect.anything())
   })
-  it('uses verified cartographic fallback without requesting unavailable aerial tiles', async () => {
+  it('uses the live light basemap when GSI has no aerial tile', async () => {
     const { fetchDisplayTile, aerialFallbackTiles } = await import('./data')
-    const fetch = vi.fn((url: string) => Promise.resolve(url.includes('tile-index') ? index({ 'seamlessphoto/16/1/2': record(404), 'pale/16/1/2': record() }) : new Response(new Uint8Array([1, 2, 3]))))
+    const fetch = vi.fn((url: string) => Promise.resolve(url.endsWith('.jpg') ? new Response(null, { status: 404 }) : new Response(new Uint8Array([1, 2, 3]))))
     vi.stubGlobal('fetch', fetch)
     const result = await fetchDisplayTile('seamlessphoto', 16, 1, 2, new AbortController().signal)
     expect(aerialFallbackTiles.has('16/1/2')).toBe(true)
     expect(result.buffer?.byteLength).toBe(3)
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/data/tile-index.json', '/data/tiles/pale/16/1/2.png'])
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/16/1/2.jpg', 'https://cyberjapandata.gsi.go.jp/xyz/pale/16/1/2.png'])
   })
   it('loads bundled manifests, power geometry and tile bytes under the Pages sub-path', async () => {
     vi.stubEnv('BASE_URL', '/sitecheck/')
@@ -134,15 +137,21 @@ describe('shared transport with independent consumers', () => {
     const { rectangle } = await import('./engine/geometry')
     setExternalServices(false)
     const fetch = vi.fn((url: string) => Promise.resolve(
-      url.endsWith('tile-index.json') ? index({ 'pale/16/1/2': record() })
+      url.endsWith('tile-index.json') ? index({ 'pale/7/1/2': record() })
         : url.endsWith('.png') ? new Response(new Uint8Array([1, 2, 3]))
           : new Response(JSON.stringify(url.includes('power-manifest') ? { regions: [{ id: 'test', bbox: [139, 34, 141, 36], file: 'primary.geojson' }] } : { type: 'FeatureCollection', features: [] })),
     ))
     vi.stubGlobal('fetch', fetch)
     expect((await loadPower(rectangle([140, 35], 200, 200))).state).toBe('bundled')
-    expect((await fetchDisplayTile('pale', 16, 1, 2, new AbortController().signal)).buffer?.byteLength).toBe(3)
+    expect((await fetchDisplayTile('pale', 7, 1, 2, new AbortController().signal)).buffer?.byteLength).toBe(3)
     expect(fetch.mock.calls.map(([url]) => url)).toContain('/sitecheck/data/primary.geojson')
     expect(fetch.mock.calls.every(([url]) => url.startsWith('/sitecheck/data/'))).toBe(true)
+  })
+
+  it('reads identical JSON from raw gzip bytes and a response already decoded by the host', async () => {
+    const { readGzipJson } = await import('./data')
+    const json = JSON.stringify({ type: 'FeatureCollection', features: [] })
+    expect(await readGzipJson(new Response(new Uint8Array(gzipSync(json))))).toEqual(await readGzipJson(new Response(json)))
   })
   it('retains primary power and DC evidence when one optional road shard fails', async () => {
     const { loadPower } = await import('./data')

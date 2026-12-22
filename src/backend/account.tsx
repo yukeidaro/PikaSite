@@ -4,14 +4,23 @@ import type { SaveState } from './cloudStore'
 import { backendConfigured, monthlyUsage } from './client'
 import { planLabel } from './model'
 import type { Workspace } from './workspaces'
+import { previewLimit, trialContact, trialUntil, type Membership } from './trials'
 
 export const Account = createContext<{
   id:string; email:string; plan:string; save:SaveState; logout:() => void
-  workspaces: Workspace[]; workspace?: Workspace; switchSpace: (slug: string) => Promise<boolean>
+  workspaces: Workspace[]; workspace?: Workspace; membership?: Membership; trialOnly?: boolean; switchSpace: (slug: string) => Promise<boolean>
 } | null>(null)
 export function WorkspaceChip({lang}: {lang: Lang}) {
   const workspace = useContext(Account)?.workspace
   return workspace && <span className="workspace-chip" title={workspace.name[lang]}>{workspace.name[lang]}</span>
+}
+export function TrialBanner({lang}: {lang: Lang}) {
+  const account = useContext(Account)
+  const membership = account?.membership
+  if (!membership || previewLimit(membership, account?.workspace?.settings.disclosure) === undefined) return null
+  return <aside className="workspace-trial no-print" data-testid="workspace-trial">
+    <span>{trialUntil(membership.expires_at, lang)}</span><span>{trialContact[lang]}</span>
+  </aside>
 }
 const kinds = [text('用地の評価','Site evaluations'),text('用地の読み込み','Site imports'),text('成果表の表示','Survey views'),text('レポートの表示','Report views'),text('書き出し','Exports'),text('照会文のコピー','Inquiry copies')]
 export function AccountHeader({lang}: {lang: Lang}) {
@@ -35,7 +44,7 @@ export function AccountHeader({lang}: {lang: Lang}) {
         setSwitchError(false)
         if (!await account.switchSpace(event.target.value)) { setSwitching(false); setSwitchError(true) }
       }}>
-        <option value="">{text('個人','Personal')[lang]}</option>
+        {!account.trialOnly && <option value="">{text('個人','Personal')[lang]}</option>}
         {account.workspaces.map(space => <option key={space.id} value={space.slug}>{space.name[lang]}</option>)}
       </select>
     </div>}

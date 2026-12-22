@@ -3,7 +3,8 @@ import { loadOverlaySelection, officialLayers, overlayGroups, type OverlayId } f
 import { Feedback, FeedbackView } from './backend/launcher'
 import { backendConfigured, recordEvent, recordUsage } from './backend/client'
 import { cloudAccount, deviceKey } from './backend/cloudStore'
-import { Account, AccountHeader, WorkspaceChip } from './backend/account'
+import { Account, AccountHeader, TrialBanner, WorkspaceChip } from './backend/account'
+import { previewLimit } from './backend/trials'
 import type { WorkspaceTool } from './backend/workspaces'
 import { useLotEvaluation } from './components/useLotEvaluation'
 import { lotCaption, LotSource } from './components/LotSource'
@@ -884,6 +885,7 @@ export default function App() {
   return <FeedbackView.Provider value={{
     page: inquiriesOpen ? 'inquiries' : 'map', siteName: site?.name[lang], position: feedbackPosition,
   }}><main className="app-shell">
+    <TrialBanner lang={lang} />
     {agent && <AgentHome key={agentVersion} lang={lang} onSkip={() => openWorkspace(false)} onOpenSite={(sample, next) => { setAgent(false); chooseSample(sample, next) }} onAddress={(address, target) => { setAssumptions(previous => ({ ...previous, ...target })); openWorkspace(false); setQuery(address); void findAddress(address, true) }} />}
     <header className="app-header" inert={agent || undefined} style={agent ? { display: 'none' } : undefined}><a className="brand" href={import.meta.env.BASE_URL} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong><WorkspaceChip lang={lang} /></a><nav className="workspace-nav" aria-label={lang === 'ja' ? 'ワークスペース' : 'Workspace'}><button data-testid="open-sites" aria-expanded={drawerOpen && leftTab === 'sites'} onClick={() => { if (corridorOpen) setCorridor('closed'); setLeftTab('sites'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="pin" size={17} />{tr('sites', lang)}</button><button data-testid="open-layers" aria-expanded={drawerOpen && leftTab === 'layers'} onClick={() => { setLeftTab('layers'); setParcelToolsOpen(false); setDrawerOpen(true) }}><Icon name="layers" size={17} />{tr('layers', lang)}</button><button className="corridor-nav" ref={corridorToggle} aria-expanded={corridorOpen} onClick={() => {
       if (corridorOpen) { setCorridor('closed'); return }
@@ -1016,7 +1018,7 @@ export default function App() {
         </div>
       </div>
       {corridor && !agent && <SectionBoundary lang={lang}><Suspense fallback={corridorOpen && <p className="evaluation-panel" role="status">{tr('loadingView', lang)}</p>}>
-        <CorridorScan active={corridorOpen} map={corridorMap} lang={lang} external={external} preset={workspaceSettings?.corridor} onClose={() => { setCorridor('closed'); corridorToggle.current?.focus() }} onCandidate={(candidate, minimum, registryBoundary) => {
+        <CorridorScan active={corridorOpen} map={corridorMap} lang={lang} external={external} preset={workspaceSettings?.corridor} previewTopN={previewLimit(account?.membership, workspaceSettings?.disclosure)} onClose={() => { setCorridor('closed'); corridorToggle.current?.focus() }} onCandidate={(candidate, minimum, registryBoundary) => {
           const next = { ...makeCustom(candidate.polygon), municipalityCode: candidate.planning ?? undefined,
             boundaryBasis: registryBoundary
               ? text('沿線候補に重なる登記所備付地図の筆界。測量・現況・所有者は要確認です。', 'Registry map boundaries matched to the corridor candidate. Survey, current use and ownership need verification.')

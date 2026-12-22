@@ -1,5 +1,5 @@
 import { projectRead, projectWrite } from '../backend/cloudStore'
-import { AccountHeader, WorkspaceChip } from '../backend/account'
+import { AccountHeader, TrialBanner, WorkspaceChip } from '../backend/account'
 import { Feedback } from '../backend/launcher'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -107,6 +107,7 @@ export default function Conversation() {
   const stop = () => { controller.current?.abort(); setError(t.interrupted) }
   const reset = () => { controller.current?.abort(); setSession(fresh()); setDraft(''); setError(''); setConfirmNew(false); setMobileView('conversation'); composer.current?.focus() }
   return <main className={`conversation-shell${hasMap ? ' with-research-map' : ''}`}>
+    <TrialBanner lang={lang} />
     <Feedback lang={lang} page="map" position={session.focus?.longitude != null && session.focus.latitude != null ? [session.focus.longitude, session.focus.latitude] : undefined} />
     <header className="pika-header"><AccountHeader lang={lang} />
       <a className="pika-brand" href={import.meta.env.BASE_URL} onClick={event => { event.preventDefault(); if (started) setConfirmNew(true) }} aria-label="PikaSite"><PikaAvatar /><strong>PikaSite</strong><WorkspaceChip lang={lang} /></a>

@@ -1,5 +1,6 @@
 import type { FeedbackRow } from './model'
 import { hashSiteRef } from './model'
+import { readInvitation, readMemberships } from './trials'
 
 type Session = { user: { id: string; email?: string } }
 type Reply<T> = PromiseLike<{data: T; error: {message: string} | null}>
@@ -36,7 +37,21 @@ export const openLoginLink = (code: string) => withClient(async client => {
   await unwrap(client.auth.verifyOtp({token_hash: code, type: 'email'}))
 })
 export const signOut = () => withClient(async client => { const {error} = await client.auth.signOut({scope:'local'}); if (error) throw error })
-export const isAllowed = () => withClient(async client => (await unwrap(client.from('pikasite_allowed_emails').select('plan').maybeSingle()))?.plan ?? null)
+const missingRpc = (error: { code: string }) => error.code === 'PGRST202' || error.code === '42883'
+export const isAllowed = () => withClient(async client => {
+  const { data, error } = await client.rpc('pikasite_invitation_status').abortSignal(AbortSignal.timeout(5000)).maybeSingle()
+  if (!error) return readInvitation(data)
+  // Keep the current invitation check until the trial migration is installed.
+  if (!missingRpc(error)) throw error
+  const row = await unwrap(client.from('pikasite_allowed_emails').select('plan').abortSignal(AbortSignal.timeout(5000)).maybeSingle())
+  return { plan: row?.plan ?? null, expires_at: null, expired: false }
+})
+export const workspaceMemberships = () => withClient(async client => {
+  const { data, error } = await client.rpc('pikasite_workspace_memberships').abortSignal(AbortSignal.timeout(5000))
+  if (!error) return readMemberships(data)
+  if (missingRpc(error)) return []
+  throw error
+})
 export const observeSession = (change: (session: Session | null) => void) => withClient(async client => {
   const {data} = client.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT' || event === 'SIGNED_IN' || event === 'USER_UPDATED') change(session)

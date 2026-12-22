@@ -56,6 +56,11 @@ h1, h2, h3, p { margin: 0 }
 .language-toggle .active { color: var(--gold); font-weight: 700 }
 .language-separator { color: #cbd5e1 }
 .workspace-grid { height: calc(100dvh - 64px); min-height: 536px; display: grid; grid-template-columns: minmax(0, 1fr) }
+.workspace-trial { display: flex; flex: none; gap: 12px; align-items: center; height: 34px; padding-inline: 16px; border-bottom: 1px solid var(--border); background: var(--secondary); color: var(--muted); font-size: 12px; }
+.app-shell:has(> .workspace-trial) > .agent-home { top: 34px; }
+@media screen and (min-width: 1024px) {
+  .app-shell:has(> .workspace-trial) > .workspace-grid { height: calc(100dvh - 98px); min-height: 502px; }
+}
 .sidebar { display: flex; flex-direction: column; min-height: 0; background: #ffffff; border-right: 1px solid var(--line); z-index: 3; overflow: hidden }
 .address-search { display: flex; align-items: center; gap: 7px; margin: 16px 16px 14px; padding: 4px 5px 4px 11px; border: 1px solid #e2e8f0; border-radius: var(--radius-sm); background: #ffffff; color: #475569 }
 .address-search:focus-within { border-color: var(--gold-edge); box-shadow: 0 0 0 2px var(--accent-soft) }

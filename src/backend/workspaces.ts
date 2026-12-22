@@ -3,6 +3,7 @@ import { corridorCities, railOptions, type ScanChoice } from '../engine/corridor
 import { isProfile, type Profile } from '../engine/requirements'
 import { isRecord } from '../validation'
 import type { Text } from '../types'
+import type { Disclosure } from './trials'
 
 const tools = ['bulk', 'corridor', 'matching', 'envelope', 'faults', 'welcome'] as const
 export type WorkspaceTool = typeof tools[number]
@@ -10,6 +11,7 @@ export type WorkspaceSettings = {
   focus?: { center: [number, number]; zoom: number }
   tools?: WorkspaceTool[]
   corridor?: { region: ScanChoice['city']; line: Exclude<ScanChoice['track'], 'draw'> }
+  disclosure: Disclosure
   seed?: { candidatesCsv?: string; requirementProfiles?: Profile[] }
   note?: string
 }
@@ -20,9 +22,13 @@ const inRange = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 
 export function workspaceSettings(value: unknown): WorkspaceSettings {
-  const settings: WorkspaceSettings = {}
+  const settings: WorkspaceSettings = { disclosure: { mode: 'full', previewTopN: 3 } }
   if (!isRecord(value)) return settings
-  const { focus, corridor, seed } = value
+  const { focus, corridor, disclosure, seed } = value
+  if (isRecord(disclosure)) {
+    if (disclosure.mode === 'full' || disclosure.mode === 'preview') settings.disclosure.mode = disclosure.mode
+    if (inRange(disclosure.previewTopN, 0, 20) && Number.isInteger(disclosure.previewTopN)) settings.disclosure.previewTopN = disclosure.previewTopN
+  }
   if (isRecord(focus) && Array.isArray(focus.center) && focus.center.length === 2) {
     const [lon, lat] = focus.center
     if (inRange(lon, -180, 180) && inRange(lat, -85, 85) && inRange(focus.zoom, 3, 19)) {

@@ -1,5 +1,5 @@
 import { bbox, pointOnFeature } from '@turf/turf'
-import type { Feature, LineString, Position } from 'geojson'
+import type { Feature, LineString, Polygon, Position } from 'geojson'
 import { dataUrl, worldPixel } from '../data'
 import { depthRange, jstDate } from '../format'
 import { VERDICTS } from '../i18n'
@@ -10,6 +10,7 @@ import { zoneNames } from './planningData'
 import type { Proposal } from './corridorProposal'
 import { PROPOSAL, scanConstraints, weightsFor } from './corridorRank'
 import type { TranslateCorridor } from './corridorCopy'
+import { summaryRows, type CorridorSummary } from './corridorDisclosure'
 import printStyleUrl from '../components/corridorPrint.css?url&no-inline'
 
 type Copy = (key: Parameters<TranslateCorridor>[0]) => string
@@ -38,7 +39,7 @@ export function constraintLabels(candidate: Candidate, p: Proposal | undefined, 
       hazard?.pl != null && share ? `PL>${PROPOSAL.liquefactionPl}: ${share}` : share].filter(Boolean).join(' · ')
   })
 }
-export function breakdown({ candidate, proposal }: RankedProposal, t: Copy) {
+export function breakdown({ candidate, proposal }: Pick<RankedProposal, 'candidate' | 'proposal'>, t: Copy) {
   const weights = weightsFor(candidate)
   return (Object.keys(pointLabels) as (keyof typeof pointLabels)[]).filter(key => weights[key] > 0)
     .map(key => `${t(candidate.openLand && key === 'vacancy' ? 'openType' : pointLabels[key])} ${proposal.rank.points[key]}/${weights[key]}`).join(' · ')
@@ -49,15 +50,16 @@ export const floodLabel = (candidate: Candidate, lang: Lang, t: Copy) => [
   candidate.flood && candidate.floodKnown < .999 ? t('partialCoverage') : '',
 ].filter(Boolean).join(' · ')
 export type RankedProposal = { candidate: Candidate; proposal: Proposal; rank: number }
+export type SheetRow = { candidate: Candidate; proposal?: Proposal; rank: number | null }
 const html = (value: string | number) => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
 
 const photoZoom = 14
 let photos: Promise<TileManifest> | undefined
 const dataImages = new Map<string, Promise<string | null>>()
-async function aerial(candidate: Candidate, proposal: Proposal) {
+async function aerial(candidate: Candidate, site: Feature<Polygon>) {
   let tile = candidate.openLand?.thumbnail
   if (!tile) {
-    const [x, y] = worldPixel(pointOnFeature(proposal.site).geometry.coordinates, photoZoom).map(p => Math.floor(p / 256))
+    const [x, y] = worldPixel(pointOnFeature(site).geometry.coordinates, photoZoom).map(p => Math.floor(p / 256))
     const manifest = await (photos ??= fetch(dataUrl('corridor/photos.json'), { signal: AbortSignal.timeout(5000) }).then(response => {
       if (!response.ok) throw new Error(`GSI thumbnail manifest HTTP ${response.status}`)
       return response.json() as Promise<TileManifest>
@@ -81,8 +83,7 @@ async function aerial(candidate: Candidate, proposal: Proposal) {
   return { image, retrievedAt: tile.retrievedAt, source: tile.url }
 }
 
-function miniMap(proposal: Proposal, lines: Feature<LineString>[], t: Copy) {
-  const site = proposal.site
+function miniMap(site: Feature<Polygon>, lines: Feature<LineString>[], t: Copy) {
   const [w, s, e, n] = bbox(site)
   const cos = Math.cos((s + n) / 2 * Math.PI / 180)
   const k = Math.min(360 / Math.max(.0001, (e - w) * cos), 200 / Math.max(.0001, n - s)) * .86
@@ -98,8 +99,7 @@ function miniMap(proposal: Proposal, lines: Feature<LineString>[], t: Copy) {
     <text x="10" y="18" font-size="11">↑ N</text><text x="10" y="191" font-size="10">${t('legend')}</text></svg>`
 }
 
-function details(row: RankedProposal, lang: Lang, t: Copy) {
-  const { candidate, proposal: p } = row
+function details(candidate: Candidate, p: Proposal, lang: Lang, t: Copy) {
   const unknown = t('unknown')
   const number = (x: number | null | undefined, unit = '') => x == null ? unknown
     : `${x.toLocaleString(lang, { maximumFractionDigits: 1 })}${unit}`
@@ -127,36 +127,43 @@ function details(row: RankedProposal, lang: Lang, t: Copy) {
   ]
 }
 
-export async function proposalHtml(rows: RankedProposal[], scan: CorridorResult, lang: Lang, context: string, combined: boolean, t: Copy) {
+export async function proposalHtml(rows: SheetRow[], scan: CorridorResult, lang: Lang, context: string, combined: boolean, t: Copy, summary?: CorridorSummary) {
   const response = await fetch(printStyleUrl, { headers: { Accept: 'text/css' }, signal: AbortSignal.timeout(5000) })
   if (!response.ok) throw new Error(`Print style HTTP ${response.status}`)
   const style = await response.text()
   const unknown = t('unknown')
   const sheets = await Promise.all(rows.map(async row => {
     const { candidate, proposal: p, rank } = row
-    const photo = await aerial(candidate, p).catch(error => { console.warn('Corridor aerial:', error); return null })
-    const rankTitle = `${t('rank')} ${rank} · ${t('candidate')} ${candidate.id}`
-    const facts = details(row, lang, t).map(([key, value]) => `<tr><th>${html(key)}</th><td>${html(value)}</td></tr>`).join('')
-    const points = breakdown(row, t)
+    const site = p?.site ?? candidate.polygon
+    const photo = await aerial(candidate, site).catch(error => { console.warn('Corridor aerial:', error); return null })
+    const rankTitle = `${rank === null ? t('clusterMember') : `${t('rank')} ${rank}`} · ${t('candidate')} ${candidate.id}`
+    const fields = p ? details(candidate, p, lang, t) : [
+      [t('areaZone'), `${Math.round(candidate.areaM2).toLocaleString(lang)} m² · ${zoneLabel(candidate, lang, t)}`],
+      [t('floodClass'), floodLabel(candidate, lang, t)],
+      [t('assessment'), unknown],
+    ]
+    const facts = fields.map(([key, value]) => `<tr><th>${html(key)}</th><td>${html(value)}</td></tr>`).join('')
     const { buildings, screening } = scan.openSources ?? {}
     const sources = [...new Map([
       ['https://www.openstreetmap.org/copyright', scan.current?.retrievedAt ?? scan.railDate],
       ...(scan.powerResource && scan.powerDate ? [[scan.powerResource, scan.powerDate]] : []),
       ['https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A55-2024.html', 'FY2024'],
       ...Object.values(screening ?? {}).map(({ source, retrievedAt }) => [source, retrievedAt]),
-      ...p.hazards.flatMap(h => h?.source ? [[h.source, h.retrievedAt]] : []),
-      ...p.registry.sources, ...(photo ? [[photo.source, photo.retrievedAt]] : []),
+      ...(p?.hazards.flatMap(h => h?.source ? [[h.source, h.retrievedAt]] : []) ?? []),
+      ...(p?.registry.sources ?? []), ...(photo ? [[photo.source, photo.retrievedAt]] : []),
     ].map(([url, date]) => [url, date])).entries()]
-    return `<article class="sheet"><h1>${html(rankTitle)}</h1><p>${html(context)} · ${t('score')} ${p.rank.score}/100 · ${t('confidence')} ${p.rank.confidence}%</p>
-      <div class="maps">${miniMap(p, scan.lines, t)}<figure>${photo?.image ? `<img src="${photo.image}" alt="${t('photoAlt')}">` : `<p>${unknown}</p>`}<figcaption>${t('photoSource')}${candidate.openLand ? ` · ${photoHint(candidate.openLand, t)}` : ''}</figcaption></figure></div>
-      <table>${facts}</table><h2>${t('breakdown')}</h2><p>${html(points)}</p>
+    return `<article class="sheet"><h1>${html(rankTitle)}</h1><p>${html(context)}${p ? ` · ${t('score')} ${p.rank.score}/100 · ${t('confidence')} ${p.rank.confidence}%` : ''}</p>
+      <div class="maps">${miniMap(site, scan.lines, t)}<figure>${photo?.image ? `<img src="${photo.image}" alt="${t('photoAlt')}">` : `<p>${unknown}</p>`}<figcaption>${t('photoSource')}${candidate.openLand ? ` · ${photoHint(candidate.openLand, t)}` : ''}</figcaption></figure></div>
+      <table>${facts}</table>${p ? `<h2>${t('breakdown')}</h2><p>${html(breakdown({ candidate, proposal: p }, t))}</p>` : ''}
       <h2>${t('unconfirmed')}</h2><p>${t('limits')}</p><p>${t('safety')}</p>
       <footer>${t('sheetSources')}: ${sources.map(([url, date], i) => `<a href="${html(url)}">${i + 1} · ${html(date?.startsWith('20') && date.length > 4 ? jstDate(date, lang) : date || unknown)}</a>`).join(' / ')}${buildings
         ? ` / <a href="${html(buildings.source)}">${t('gsiBuildings')} · ${html(jstDate(buildings.retrievedAt, lang))}</a>` : ''}${(candidate.publicPlans ?? []).map(plan =>
         ` / <a href="${html(plan.source)}">${t(plan.status)} · ${plan.publishedOn}</a>`).join('')}</footer></article>`
   }))
-  const cover = combined ? `<article class="sheet cover"><h1>${t('sheetTitle')}</h1><p>${html(context)} · ${rows.length} ${t('item')}</p><table>
+  const aggregate = summary ? `<h2>${t('scanSummary')}</h2><table>${summaryRows(summary, lang, t)
+    .map(([label, value]) => `<tr><th>${html(label)}</th><td>${html(value)}</td></tr>`).join('')}</table>` : ''
+  const cover = combined || summary ? `<article class="sheet cover"><h1>${t('sheetTitle')}</h1><p>${html(context)} · ${rows.length} ${t('item')}</p>${aggregate}${rows.length ? `<table>
     <tr><th>${t('rankArea')}</th><th>${t('zoning')}</th><th>${t('area')}</th><th>${t('scoreConfidence')}</th></tr>
-    ${rows.map(({ candidate, proposal: p, rank }) => `<tr><td>${rank} / ${candidate.id}${candidate.source === 'railway' ? ` · ${t('railway')}` : ''}</td><td>${html(zoneLabel(candidate, lang, t))}</td><td>${Math.round(candidate.areaM2).toLocaleString(lang)} m²</td><td>${p.rank.score}/100 · ${p.rank.confidence}%${p.rank.constraints.length ? ` · ${t('constraints')}` : ''}</td></tr>`).join('')}</table><p>${t('limits')}</p></article>` : ''
+    ${rows.map(({ candidate, proposal: p, rank }) => `<tr><td>${rank ?? t('clusterMember')} / ${candidate.id}${candidate.source === 'railway' ? ` · ${t('railway')}` : ''}</td><td>${html(zoneLabel(candidate, lang, t))}</td><td>${Math.round(candidate.areaM2).toLocaleString(lang)} m²</td><td>${p ? `${p.rank.score}/100 · ${p.rank.confidence}%${p.rank.constraints.length ? ` · ${t('constraints')}` : ''}` : unknown}</td></tr>`).join('')}</table>` : ''}<p>${t('limits')}</p></article>` : ''
   return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>${t('sheetTitle')}</title><style>${style}</style><body>${cover}${sheets.join('')}</body></html>`
 }

@@ -10,6 +10,7 @@
     "test:agent": "node --test server/*.test.mjs",
     "build": "tsc -b && vite build",
     "build:pages": "node scripts/prepare-data.mjs && tsc -b && vite build --base=/PikaSite/",
+    "check:site-size": "node scripts/check-site-size.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "test:e2e": "playwright test",
