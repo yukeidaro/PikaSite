@@ -20,8 +20,17 @@ language sql stable security definer set search_path = '' as $$
   )
 $$;
 
-alter policy read_invitation on public.pikasite_allowed_emails
-  using (email = lower(auth.jwt()->>'email') and (expires_at is null or expires_at > now()));
+-- The invitation read policy has a different name in some deployed databases.
+do $$
+declare pol text;
+begin
+  for pol in select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'pikasite_allowed_emails'
+      and policyname in ('read_invitation', 'pikasite_allowed_select_own')
+  loop
+    execute format('alter policy %I on public.pikasite_allowed_emails using (email = lower((select auth.jwt())->>%L) and (expires_at is null or expires_at > now()))', pol, 'email');
+  end loop;
+end $$;
 
 -- Status RPCs return only the caller's invitation/memberships, including expired ones.
 -- They do not expose workspace settings, directory entries or project data.
