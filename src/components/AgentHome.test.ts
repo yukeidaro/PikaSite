@@ -64,4 +64,10 @@ describe('sea and offshore requests', () => {
     expect(sampleFor('北海道石狩市新港南1丁目に5MW', 'ishikari')).toEqual({ address: '北海道石狩市新港南1丁目' })
     expect(sampleFor('北海道に5MWのデータセンターを建てたい', 'ishikari').sample?.id).toBe('ishikari')
   })
+
+  it('sends an address outside the bundled municipalities to the map, even if its prefecture matches a sample region', () => {
+    const prompt = '東京都江東区新木場'
+    expect(sampleFor(prompt, parseRequest(prompt).region)).toEqual({ address: prompt })
+    expect(sampleFor(`${prompt}で20MW`, 'tama')).toEqual({ address: prompt })
+  })
 })

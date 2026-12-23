@@ -142,6 +142,9 @@ export function sampleFor(prompt: string, region: string): { sample?: Sample; ad
     const named = (prompt.split(city)[1].match(/^[^\s\u3000、。,.でにをへとやかもはがの0-9０-９A-Za-z][^\s\u3000、。,.でにをへ]+/)?.[0] ?? '')
       .replace(/の(?:土地|候補地|データセンター|敷地|用地).*$/, '').replace(/^(?:周辺|付近|近辺|近く|郊外|近郊|辺り|市内|町内|エリア).*$/, '')
     if (named && !pool.some(sample => placeWords(sample).some(word => named.includes(word) || word.includes(named)))) return { address: from + named }
+  } else {
+    const address = addressIn(prompt)
+    if (address) return { address }
   }
   return { sample: [...pool].sort((a, b) => score(b) - score(a))[0] }
 }
