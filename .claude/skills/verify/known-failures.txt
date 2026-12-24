@@ -1,0 +1,36 @@
+# Browser tests that already failed on 2026-12-24 (commit 0be2abcb). They guard nothing until they are repaired.
+# "unstable:" marks tests that pass or fail by chance on the same build.
+facility-view.spec.ts › the close-up 3D view opens from 3D equipment, picks equipment and switches viewpoints
+inquiry-workflow.spec.ts › confirmed demo call polls a live transcript and is kept as a call record, not as an office reply
+live-stability.spec.ts › a deploy during a session (old chunk now 404) stays inside 窓口への確認, and Retry recovers once the chunk is back
+live-stability.spec.ts › a dropped download of the survey sheet is retried and the sheet opens
+live-stability.spec.ts › a lasting download failure stays inside the sheet, and Retry recovers
+map-first.spec.ts › address search validates input, reports failure and lets a result define a parcel
+map-first.spec.ts › drawer selection, contrasting evidence, save/compare, and return to the full map
+parcel-map.spec.ts › parcel overlay shows Itano field areas and hazard tiles offline for four cadastral lots
+parcel-map.spec.ts › parcel overlay shows incomplete field data and retries from a phone
+round2.spec.ts › per-yard N+1 capacity and regional bus voltage reach the visible fit and draft
+round2.spec.ts › unbundled offshore coordinates stay unverified and use a flagged flat-site assumption
+round2.spec.ts › unexpected React render failure stays inside the report and leaves the map and saved candidates intact
+round4.spec.ts › a FAR-rejected fit hides every campus affordance without claiming physical impossibility
+round4.spec.ts › invalid drafts reset, AI potential changes, cooling allocation and saved language remain honest
+round4.spec.ts › tile-index outage has bounded retries, no uncaught exceptions, unknown evidence and explicit recovery
+round5.spec.ts › density controls distinguish the capacity-change demo from unchanged AI presets and disclose cooling/access gaps
+round5.spec.ts › malformed successful searches stay in search-specific recovery and recover without workspace errors
+round5.spec.ts › mixed zoning and voltage alternatives are caveated rather than exclusive eligibility filters
+round6.spec.ts › A/B/C differ, a real hall drag and swap succeed, removal lowers MW, and edited save/report/reset retain the same layout
+round6.spec.ts › an offline out-of-coverage block pick visibly explains the failure inside its drawing fallback
+round6.spec.ts › out-of-bundle evaluation shows live loading, zoning unknown and Overpass honest failure / retry
+round6.spec.ts › out-of-bundle evaluation shows live loading, zoning unknown and Overpass success
+site-lens.spec.ts › inspect the Ishikari campus and change the container specification
+site-lens.spec.ts › use the building benchmarks as targets and distinguish fit from design capacity
+sitecheck.spec.ts › neutral map clicks inspect rather than replace the parcel; warm switching keeps 3D framed
+sitecheck.spec.ts › report reframes the evaluated parcel after an unrelated address search and retains all hazards and terrain
+sitecheck.spec.ts › unavailable slow visible flood transport cannot bypass the ten-second evaluation deadline
+stale-tab.spec.ts › a failed download on the current version does not claim an update
+stale-tab.spec.ts › a tab left open across a new version still evaluates a site and says to reload
+survey-maps.spec.ts › survey maps append one printable page without changing saved attachment selections
+survey-maps.spec.ts › survey maps handle a failed forest cell, retry, and keep the same parcel at every layer
+survey-maps.spec.ts › survey maps workflow finds the four Itano lots with external data off and flags incomplete searches
+unstable: demo-accuracy.spec.ts › Hamamatsu address shows sourced evidence and a lawn triangle stays where drawn
+unstable: round2.spec.ts › overview fits both named connection endpoints; flood labels and attribution remain unobscured after resize
