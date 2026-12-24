@@ -5,7 +5,7 @@ import { hasRecordedAnswer, remaining } from './inquiryAnswers'
 import { sitePlace } from './addressLots'
 import type { SurveyRow } from './deliverable'
 import type { Inquiry } from './inquiries'
-import { printedContact } from '../components/InquirySources'
+import { printedContact } from './printedContact'
 export { gmailRaw, validRecipients } from './mailFormat'
 import { text, type Evaluation, type InquiryRecords, type Lang, type Site } from '../types'
 

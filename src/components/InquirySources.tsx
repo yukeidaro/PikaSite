@@ -3,6 +3,7 @@ import fireReview from '../../research/inzai/verification-fire.md?url'
 import utilitiesReview from '../../research/inzai/verification-utilities.md?url'
 import { INQUIRY_UI } from '../engine/inquiries'
 import type { Inquiry } from '../engine/inquiries'
+import { printedContact } from '../engine/printedContact'
 import type { Lang, MunicipalData, MunicipalOffice } from '../types'
 import { text } from '../types'
 
@@ -26,18 +27,6 @@ export function RegulatorySources({ data, lang, expanded = false }: { data: Muni
     {reviews.map(([name, url]) => <p key={name}><a href={url} target="_blank" rel="noreferrer">{name}</a> · {text('引用の検証記録', 'Verification record for the excerpts')[lang]}</p>)}
     {sources.map(source => <p key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a> · {source.retrievedAt}</p>)}
   </details>
-}
-
-export function printedContact(office: MunicipalOffice | undefined, kind: 'phone' | 'email') {
-  const value = office?.[kind]
-  const format = kind === 'phone' ? /^\+?[\d-]+$/ : /^[\w.%+-]+@[\w.-]+\.[a-z]{2,}$/i
-  if (!office || typeof value !== 'string' || !format.test(value)) return null
-  const digits = (value: string) => value.replace(/[^\d]/g, '')
-  const source = office.sources.find(source => source.quotes.some(quote => {
-    const normalized = quote.normalize('NFKC')
-    return kind === 'phone' ? digits(normalized).includes(digits(value)) : normalized.includes(value)
-  }))
-  return source ? { value, source } : null
 }
 
 export function OfficeContact({ office, lang }: { office: MunicipalOffice; lang: Lang }) {

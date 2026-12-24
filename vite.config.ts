@@ -107,6 +107,23 @@ export class WebAuthnApi { constructor() { this.enroll = this.challenge = this.v
         if (total > totalLimit) this.error(`Total JavaScript exceeds its gzip budget: ${total} > ${totalLimit} bytes`)
       },
     }, {
+      // Two files that each need the other first crash when opened ("Cannot access … before initialization").
+      name: 'no-circular-files',
+      generateBundle(_options, bundle) {
+        const imports = (name: string) => {
+          const file = bundle[name]
+          return file?.type === 'chunk' ? file.imports : []
+        }
+        for (const start of Object.keys(bundle)) {
+          const seen = new Set<string>()
+          const queue = [...imports(start)]
+          for (let name = queue.pop(); name; name = queue.pop()) {
+            if (name === start) this.error(`Built files import each other in a circle through ${start}. Move the shared code to its own module.`)
+            if (!seen.has(name)) { seen.add(name); queue.push(...imports(name)) }
+          }
+        }
+      },
+    }, {
       name: 'publish-data',
       async writeBundle(options) {
         const publicDir = resolve('public')
