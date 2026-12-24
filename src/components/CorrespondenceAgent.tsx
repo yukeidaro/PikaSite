@@ -7,7 +7,7 @@ import { validRecipients } from '../engine/mailFormat'
 import { mailto } from '../engine/inquiryEmail'
 import { type InquiryMail, type InquiryRecord, type Lang, type SavedSite, text } from '../types'
 import type { Inquiry } from '../engine/inquiries'
-import { printedContact } from './InquirySources'
+import { printedContact } from '../engine/printedContact'
 import './CorrespondenceAgent.css'
 
 type Props = {
