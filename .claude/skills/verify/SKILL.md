@@ -18,7 +18,7 @@ address, and opens both. It never publishes, pushes, emails, calls or uses a rea
 
 - **Exit 0:** nothing new is broken. **Exit 1:** read the log it names and fix the cause.
 - Finish with a run without `--only`.
-- `known-failures.txt` lists browser tests that already failed on 2026-12-24. They do not fail the run, but they also
+- `known-failures.txt` lists browser tests that failed before your change (none since 2026-12-24). They do not fail the run, but they also
   protect nothing: if your change touches one of those screens, check it by hand. When the script says a listed test
   passes, delete its line. Never add a line to make your own change pass.
   Lines that start with `unstable:` pass or fail by chance.

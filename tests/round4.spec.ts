@@ -9,8 +9,8 @@ const samples: Sample[] = JSON.parse(readFileSync(new URL('../public/data/sample
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('sitecheck:external-services:v1', 'false')) })
 const upland = samples.find(sample => sample.id === 'inzai-upland')!
 const english = (page: Page) => page.getByRole('button', { name: '英語に切り替え' }).click()
-async function sample(page: Page) {
-  await (await sites(page)).getByTestId('sample-inzai-upland').click()
+async function sample(page: Page, id = 'inzai-upland') {
+  await (await sites(page)).getByTestId(`sample-${id}`).click()
   await expect(page.getByTestId('evaluation-result')).toBeVisible()
   await section(page, 'coverage')
 }
@@ -117,9 +117,11 @@ test('tile-index outage has bounded retries, no uncaught exceptions, unknown evi
   await sample(page)
   await expect(page.getByTestId('evaluation-result')).not.toHaveAttribute('data-verdict', 'pass')
   await expect(page.getByTestId('metric-flood')).toContainText('Unknown')
-  // Selecting the sample clears the initial notice; request a fresh basemap before retrying.
+  // Selecting the sample clears the initial notice; request fresh tiles before retrying. Detailed base tiles are not
+  // bundled, so with external services off only the flood overlay still needs the tile index at this zoom.
   await page.getByTestId('open-layers').click()
   await page.getByRole('button', { name: 'Light', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Flood · maximum', exact: true }).check()
   await closeDrawer(page)
   await expect(page.locator('.toast')).toContainText('Some map tiles are unavailable')
   expect(requests).toBeLessThanOrEqual(5)
@@ -183,7 +185,8 @@ test('large accepted drawn parcels retain all evidence on two readable bilingual
 
 test('a FAR-rejected fit hides every campus affordance without claiming physical impossibility', async ({ page }) => {
   const zone = rectangle(upland.center, 3000, 3000)
-  zone.properties = { A29_004: 10, A29_006: 60, A29_007: 60 }
+  // Synthetic limit: 8% of 2.5 ha is less floor than one minimum six-storey hall and its admin block need.
+  zone.properties = { A29_004: 10, A29_006: 60, A29_007: 8 }
   await page.route('**/data/zoning.geojson', route => route.fulfill({ json: { type: 'FeatureCollection', features: [zone] } }))
   await page.goto('/?workspace=map')
   await english(page)
@@ -207,7 +210,8 @@ test('a FAR-rejected fit hides every campus affordance without claiming physical
 test('invalid drafts reset, AI potential changes, cooling allocation and saved language remain honest', async ({ page }) => {
   await page.goto('/?workspace=map')
   await english(page)
-  await sample(page)
+  // Large enough for the 12-slot grid, so a low hall share gives several cooling yards.
+  await sample(page, 'inzai-river')
   await (await sites(page)).getByRole('button', { name: 'Assumptions', exact: true }).click()
   await page.getByTestId('assumption-rackKw').fill('0')
   await page.getByTestId('assumption-pue').fill('')

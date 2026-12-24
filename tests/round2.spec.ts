@@ -1,3 +1,4 @@
+import { builtFile } from './builtFiles'
 import { expect, test } from '@playwright/test'
 import { display, parcelTools, sites } from './drawer'
 import type { Page } from '@playwright/test'
@@ -70,6 +71,7 @@ test('overview fits both named connection endpoints; flood labels and attributio
   await expect(page.getByTestId('supply-endpoint')).toBeVisible()
   await expect(page.getByTestId('tap-endpoint')).toBeVisible()
   await expect(page.locator('.connection-caption')).toContainText('Straight line')
+  await expect(page.getByTestId('map')).toHaveAttribute('data-camera-moving', 'false')
   const frame = await page.getByTestId('map').evaluate(element => {
     const map = element as HTMLElement
     const points = JSON.parse(map.dataset.connectionScreen ?? '[]') as number[][]
@@ -84,7 +86,8 @@ test('overview fits both named connection endpoints; flood labels and attributio
   }
   for (const endpoint of [page.getByTestId('supply-endpoint'), page.getByTestId('tap-endpoint')]) {
     await expect(endpoint).toBeInViewport({ ratio: 1 })
-    expect(await endpoint.evaluate(element => {
+    // The labels are drawn again whenever evidence arrives.
+    await expect.poll(() => endpoint.evaluate(element => {
       const rect = element.getBoundingClientRect()
       return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
     })).toBe(true)
@@ -257,8 +260,7 @@ test('invalid successful GeoJSON keeps the workspace usable; one bad save cannot
 })
 
 test('unexpected React render failure stays inside the report and leaves the map and saved candidates intact', async ({ page }, info) => {
-  await page.route(/\/assets\/(?:Report|survey-reports)-[^/]+\.js$/, async route => {
-    if (route.request().url().includes('/Report-')) return route.fulfill({ contentType: 'text/javascript', body: 'export function Report() { throw new Error("Workspace render regression fixture") }' })
+  await page.route(`**/assets/${await builtFile(page, 'inquiries-tab', 'report-document')}`, async route => {
     const response = await route.fetch(), original = await response.text()
     const body = original.replace('Report:function(', 'Report:function(){throw new Error("Workspace render regression fixture")},unusedReport:function(')
     expect(body).not.toBe(original)
@@ -299,6 +301,7 @@ test('unbundled offshore coordinates stay unverified and use a flagged flat-site
   await page.getByRole('button', { name: 'Tokyo Bay coordinate regression fixture' }).click()
   await (await sites(page)).getByRole('checkbox', { name: 'Enable external public services', exact: true }).uncheck()
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  await (await parcelTools(page)).getByRole('button', { name: 'Place rectangle', exact: true }).click()
   await page.getByRole('button', { name: 'Place at center', exact: true }).click()
   await page.locator('.site-ready-chip').getByRole('button', { name: 'Evaluate this site', exact: true }).click()
   await expect(page.getByTestId('evaluation-result')).not.toHaveAttribute('data-verdict', 'pass')
@@ -329,9 +332,9 @@ test('per-yard N+1 capacity and regional bus voltage reach the visible fit and d
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).first().click()
   await sample(page, 'ishikari')
   await page.getByRole('button', { name: 'Save candidate', exact: true }).click()
-  const { nearest, voltage } = await page.evaluate(() => {
+  const { nearest, voltage, supplyKw } = await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('sitecheck:shortlist:v1')!) as { sites: SavedSite[] }
-    return { nearest: saved.sites[0].evaluation.nearestSupply, voltage: saved.sites[0].evaluation.fit.voltage }
+    return { nearest: saved.sites[0].evaluation.nearestSupply, voltage: saved.sites[0].evaluation.fit.voltage, supplyKw: saved.sites[0].evaluation.fit.supplyKw }
   })
   expect(nearest).not.toBeNull()
   await expect(page.locator('.fit-details')).toContainText(voltage)
@@ -339,9 +342,10 @@ test('per-yard N+1 capacity and regional bus voltage reach the visible fit and d
   await page.getByRole('button', { name: 'Utility draft', exact: true }).click()
   const draft = await page.locator('.draft-text').inputValue()
   const candidate = draft.match(/Nearby substation candidate: .+ \(([\d.]+) kV/)
-  // The fit retains regional alternatives; the draft requests the indicative demand class.
-  expect(voltage).toBe('66 / 77 kV')
-  expect(draft).toContain('Requested voltage: 66 kV')
+  // The whole parcel could take 50 MW or more, which is a 187 kV connection in Hokkaido. No target is stated, so the draft asks for that whole load.
+  expect(supplyKw).toBeGreaterThanOrEqual(50000)
+  expect(voltage).toBe('187 kV')
+  expect(draft).toContain('Requested voltage: 187 kV')
   if (nearest?.voltage) expect(candidate?.[1]).toBe(String(nearest.voltage / 1000))
   else expect(draft).toContain('(voltage unknown,')
   if (nearest?.outsideGuide) expect(draft).toContain('outside the indicative demand-voltage guide, not excluded')

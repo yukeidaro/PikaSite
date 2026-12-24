@@ -98,9 +98,15 @@ test('malformed successful searches stay in search-specific recovery and recover
   }
   payload = [entry]
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await page.getByRole('button', { name: 'Valid result fixture', exact: true }).click()
-  await expect(page.locator('.draw-instructions')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Valid result fixture', exact: true })).toBeVisible()
   expect(seen).toEqual([])
+  // Choosing the result evaluates it with live services, which this test does not serve: only their failed downloads may be logged.
+  await page.getByRole('button', { name: 'Valid result fixture', exact: true }).click()
+  await expect(page.locator('.address-results')).toHaveCount(0)
+  await expect(page.locator('.evaluation-panel')).toContainText('Provisional rectangle at the address')
+  await expect(page.getByTestId('evaluation-result')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.workspace-recovery')).toHaveCount(0)
+  expect(seen.filter(message => !message.includes('Failed to load resource'))).toEqual([])
 })
 
 test('reverse geocoder rejects empty and wrongly typed successful payloads without locality verification', async ({ page }) => {
@@ -168,6 +174,10 @@ test('native cartographic camera is 2D north-up and notifications never cover ma
 test('slow-tile warning remains visible while camera controls are actionable', async ({ page }) => {
   await page.route('**/data/tiles/**', async route => { await new Promise(resolve => setTimeout(resolve, 12000)); await route.continue().catch(() => {}) })
   await start(page, 'inzai-river')
+  // At this zoom only an overlay still asks for bundled tiles when external services are off.
+  await page.getByTestId('open-layers').click()
+  await page.getByRole('checkbox', { name: 'Flood · maximum', exact: true }).check()
+  await closeDrawer(page)
   await expect(page.locator('.toast')).toContainText('Some map tiles are unavailable')
   await (await display(page)).getByRole('button', { name: 'Switch to 2D', exact: true }).click()
   await expect(page.getByTestId('map')).toHaveAttribute('data-camera-pitch', '0')
@@ -245,8 +255,8 @@ test('mixed zoning and voltage alternatives are caveated rather than exclusive e
   const zone = (left: number, right: number, code: number) => ({ type: 'Feature', properties: { A29_004: code }, geometry: { type: 'Polygon', coordinates: [[[left, sw[1]], [right, sw[1]], [right, ne[1]], [left, ne[1]], [left, sw[1]]]] } })
   await page.route('**/data/zoning.geojson', route => route.fulfill({ json: { type: 'FeatureCollection', features: [zone(sw[0], edge, 1), zone(edge, se[0], 10)] } }))
   await page.route('**/data/inzai.geojson', route => route.fulfill({ json: { type: 'FeatureCollection', features: [
-    { type: 'Feature', properties: { power: 'substation', voltage: '66000', name: 'Alternative 66kV fixture' }, geometry: { type: 'Point', coordinates: upland.center } },
-    { type: 'Feature', properties: { power: 'line', voltage: '66000' }, geometry: { type: 'LineString', coordinates: [sw, ne] } },
+    { type: 'Feature', properties: { power: 'substation', voltage: '154000', name: 'Alternative 154kV fixture' }, geometry: { type: 'Point', coordinates: upland.center } },
+    { type: 'Feature', properties: { power: 'line', voltage: '154000' }, geometry: { type: 'LineString', coordinates: [sw, ne] } },
   ] } }))
   await start(page)
   await expect(page.getByTestId('evaluation-result')).toHaveAttribute('data-verdict', 'caution')
@@ -260,7 +270,7 @@ test('mixed zoning and voltage alternatives are caveated rather than exclusive e
   await expect(page.getByTestId('metric-route')).toContainText('Candidate outside the indicative receiving voltage')
   // Candidate names now live in substation evidence; the shared voltage policy is in Layout plan.
   await page.getByTestId('metric-substation66').locator('summary').click()
-  await expect(page.getByTestId('metric-substation66')).toContainText('Alternative 66kV fixture')
+  await expect(page.getByTestId('metric-substation66')).toContainText('Alternative 154kV fixture')
   await page.getByRole('button', { name: 'Layout plan', exact: true }).click()
   await expect(page.locator('.fit-details')).toContainText('Nearby assets outside the guide / unknown voltage remain consultation candidates')
 })
@@ -269,10 +279,16 @@ test('density controls distinguish the capacity-change demo from unchanged AI pr
   await start(page)
   await (await sites(page)).getByRole('button', { name: 'Assumptions', exact: true }).click()
   await expect(page.getByTestId('density-demo')).toContainText('Start here to see capacity change')
-  await expect(page.getByTestId('density-no-change')).toBeVisible()
-  const before = await page.getByTestId('headline-mw').textContent()
+  // Denser racks mainly add rack-side potential; capacity follows only as far as a smaller hall frees plant space.
+  await expect(page.getByTestId('density-no-change')).toContainText('mainly raise rack-side potential')
+  const mw = async (id: string) => Number((await page.getByTestId(id).innerText()).match(/([\d.]+)(?: MW)?$/)![1])
+  const before = await mw('headline-mw'), rackBefore = await mw('scenario-rack-mw')
   await page.getByRole('button', { name: 'AI · 30 kW', exact: true }).click()
-  await expect(page.getByTestId('headline-mw')).toHaveText(before!)
+  await expect.poll(() => mw('scenario-rack-mw')).toBeGreaterThan(rackBefore)
+  const dense = await mw('headline-mw')
+  expect(dense).toBeGreaterThanOrEqual(before)
+  expect(dense - before).toBeLessThan((await mw('scenario-rack-mw') - rackBefore) / 2)
+  await expect(page.getByTestId('density-no-change')).toBeVisible()
   await page.getByRole('button', { name: '1. Rack-limited baseline · 1 kW', exact: true }).click()
   const low = Number(await page.getByTestId('headline-mw').textContent())
   await page.getByRole('button', { name: '2. Higher density · 10 kW', exact: true }).click()

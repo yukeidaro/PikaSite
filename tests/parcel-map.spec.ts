@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { serveBasemap } from './basemap'
 
 test.beforeEach(async({page})=>{
   await page.route('https://**/*',route=>route.abort())
+  await serveBasemap(page)
   await page.addInitScript(()=>{
-    localStorage.setItem('sitecheck:external-services:v1','false')
+    localStorage.setItem('sitecheck:external-services:v1','true')
     localStorage.setItem('sitecheck:language:v1','ja')
   })
 })
@@ -66,7 +68,7 @@ test('parcel overlay shows incomplete field data and retries from a phone',async
   await expect(map).toHaveCount(0)
 })
 
-test('parcel overlay shows Itano field areas and hazard tiles offline for four cadastral lots',async({page})=>{
+test('parcel overlay shows Itano field areas and bundled hazard tiles for four cadastral lots',async({page})=>{
   await page.goto('/?workspace=map')
   const input=page.locator('.address-search input')
   await input.fill('徳島県板野郡板野町大寺字郡頭84-1、84-2、85-1、85-2')

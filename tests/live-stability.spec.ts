@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { builtFile } from './builtFiles'
 
 // Live 2026-12-11/12: opening 調査成果表 sometimes replaced the whole workspace with
 // 「画面を復旧できませんでした」. Its code is a separate chunk downloaded on first open; one failed
@@ -11,9 +12,12 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+// The file that holds 調査成果表, 検討書 and 窓口への確認.
+const reports = async (page: import('@playwright/test').Page) => `**/assets/${await builtFile(page, 'inquiries-tab', 'report-document')}`
+
 async function openSheet(page: import('@playwright/test').Page, failures: number) {
   let failed = 0
-  await page.route(/\/assets\/survey-reports-[^/]+\.js$/, route => failed++ < failures ? route.abort('connectionreset') : route.continue())
+  await page.route(await reports(page), route => failed++ < failures ? route.abort('connectionreset') : route.continue())
   await page.goto('/?workspace=map&site=osaka')
   const open = page.locator('.panel-actions').getByRole('button', { name: /調査成果表/ })
   await expect(open).toBeEnabled({ timeout: 30_000 })
@@ -43,7 +47,7 @@ test('a lasting download failure stays inside the sheet, and Retry recovers', as
 // finished: the open page asked for the old chunk name of 窓口への確認 / the sheet's report tabs and got a 404.
 test('a deploy during a session (old chunk now 404) stays inside 窓口への確認, and Retry recovers once the chunk is back', async ({ page }) => {
   let gone = true, asked = 0
-  await page.route(/\/assets\/survey-reports-[^/]+\.js$/, route => { asked++; return gone ? route.fulfill({ status: 404, contentType: 'text/html', body: 'Not Found' }) : route.continue() })
+  await page.route(await reports(page), route => { asked++; return gone ? route.fulfill({ status: 404, contentType: 'text/html', body: 'Not Found' }) : route.continue() })
   await page.goto('/?workspace=map&site=osaka')
   const tab = page.getByTestId('open-inquiries')
   await expect(tab).toBeVisible({ timeout: 30_000 })
