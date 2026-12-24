@@ -28,6 +28,7 @@ PikaSite helps people who want to build a data center in Japan screen candidate 
 
 ## Rules
 
-- Ask Yu before creating a pull request, publishing to production or sending email. A push to `main` publishes the site.
+- Ask Yu before sending email. Once the change is verified, pull requests, merging and deploying need no separate OK (Yu, 2026-12-24).
+  A push to `main` publishes the site.
 - This repository is public. Do not commit keys, customer or prospect names, or descriptions of unfixed weaknesses.
 - Never call or email a real institution while testing.

@@ -28,7 +28,7 @@ protect the data.
 ## What needs a person
 - Sending an inquiry: the user sees the text and confirms.
 - Applying an AI suggestion to a draft.
-- Turning on any automatic email, creating a pull request, or publishing to production: ask Yu first (2026-12-24).
+- Turning on any automatic email: ask Yu first (2026-12-24).
 
 ## Privacy
 - Usage events are first-party only, with no outside analytics tags. The login screen says what is recorded

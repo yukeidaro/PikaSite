@@ -49,4 +49,5 @@ Say, in this order: what you ran and what it showed, what you tried by hand, wha
 numbers from the output. Treat Copilot's findings as leads: confirm each in the code before repeating or fixing it.
 Never write "should work".
 
-Ask Yu before creating a pull request, publishing or sending email. A push to `main` publishes.
+Ask Yu before sending email. Once the change is verified, pull requests, merging and deploying need no separate OK (Yu, 2026-12-24). A push to
+`main` publishes.
