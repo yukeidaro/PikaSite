@@ -1,4 +1,4 @@
-import { area, booleanIntersects, booleanWithin, buffer, centroid, distance, featureCollection, intersect, lineString, polygon, transformRotate, transformTranslate } from '@turf/turf'
+import { area, bbox, booleanIntersects, booleanWithin, buffer, centroid, distance, featureCollection, intersect, lineString, polygon, transformRotate, transformTranslate } from '@turf/turf'
 import type { Feature, MultiPolygon, Polygon, Position } from 'geojson'
 import type { Assumptions, LayoutInput, LayoutProperties, TestFit, Text as Label, UtilityArea } from '../types'
 import { text } from '../types'
@@ -388,14 +388,32 @@ function pack(site: Feature<Polygon>, assumptions: Assumptions, officialCoverage
     }
     return null
   }
+  /** Option C: of the four mirror images of a compact plant that stay inside the buildable area, the one with its receiving yard nearest the grid. */
+  const gridSide = (plant: { slots: Feature<Polygon>[]; roads: Feature<Polygon>[] }) => {
+    if (options.option !== 'C' || !options.gridSide) return plant
+    const all = [...plant.slots, ...plant.roads].map(f => boxes.get(f)!)
+    const left = Math.min(...all.map(b => b.x)), right = Math.max(...all.map(b => b.x + b.w))
+    const low = Math.min(...all.map(b => b.y)), high = Math.max(...all.map(b => b.y + b.h))
+    const toGrid = (slots: Feature<Polygon>[]) => distance(centroid(slots[1]), options.gridSide!)
+    let nearest = plant
+    for (const [flipX, flipY] of [[true, false], [false, true], [true, true]]) {
+      const mirror = (f: Feature<Polygon>) => {
+        const b = boxes.get(f)!
+        return makeRectangle(flipX ? left + right - b.x - b.w : b.x, flipY ? low + high - b.y - b.h : b.y, b.w, b.h)
+      }
+      const slots = plant.slots.map(mirror), roads = plant.roads.map(mirror)
+      if (toGrid(slots) < toGrid(nearest.slots) - 1e-6 && [...slots, ...roads].every(f => booleanWithin(f, inner))) nearest = { slots, roads }
+    }
+    return nearest
+  }
   const finalize = options.finalize ?? (fit => fit)
   let best: TestFit | undefined
   function* attempts() {
     if (slots.length >= 5) yield { slots, roads, compact: false }
     if (options.targetOnly && (best?.itMw ?? 0) > 0) return
     const fixed = fixedCompact()
-    if (fixed) yield { ...fixed, compact: true }
-    for (const found of inscribedCompact(inner as Feature<Polygon>)) yield { ...found, compact: true }
+    if (fixed) yield { ...gridSide(fixed), compact: true }
+    for (const found of inscribedCompact(inner as Feature<Polygon>)) yield { ...gridSide(found), compact: true }
   }
   for (const candidate of attempts()) {
     const built = build(candidate.slots, candidate.roads, candidate.compact)
@@ -524,6 +542,11 @@ export function separationBands(features: TestFit['features'], a: Assumptions, s
   }
   return featureCollection(bands)
 }
+/** Shapes whose bounding boxes are apart cannot overlap: skips the exact (slow) intersection for most pairs of a large container layout. */
+function boxesApart(p: number[], q: number[]) {
+  return p[2] < q[0] || q[2] < p[0] || p[3] < q[1] || q[3] < p[1]
+}
+
 function separationViolation(site: Feature<Polygon>, a: Assumptions, features: TestFit['features']) {
   const buildings = features.features.filter(f => ['hall', 'admin'].includes(f.properties.role))
   for (const f of features.features) {
@@ -532,7 +555,9 @@ function separationViolation(site: Feature<Polygon>, a: Assumptions, features: T
     const building = f.properties.role === 'battery' ? a.batteryBuildingM : a.fuelBuildingM
     const inner = boundary ? buffer(site, -boundary, { units: 'meters' }) : site
     const band = building ? buffer(f, Math.max(0, building - .01), { units: 'meters' }) : f
+    const bandBox = band && bbox(band)
     if (!inner || !booleanWithin(f, inner) || band && buildings.some(b => {
+      if (boxesApart(bandBox!, bbox(b))) return false
       const clip = intersect(featureCollection([band, b]))
       return clip && area(clip) > .01
     })) return text('蓄電池・燃料の建物/境界離隔の仮定を満たしません。配置・離隔を調整してください。', 'Battery / fuel building or boundary separation assumptions are not met. Adjust layout / separation.')
@@ -540,10 +565,12 @@ function separationViolation(site: Feature<Polygon>, a: Assumptions, features: T
   if (a.facilityType === 'container') {
     const spec = a.modules.find(m => m.id === a.moduleId)
     if (!spec) return text('モジュール仕様がありません。', 'Module specifications missing.')
+    const others = features.features.filter(f => f.properties.role !== 'road').map(feature => ({ feature, box: bbox(feature) }))
     for (const module of features.features.filter(f => f.properties.role === 'hall')) {
       const band = spec.clearanceM ? buffer(module, Math.max(0, spec.clearanceM - .01), { units: 'meters' }) : module
-      if (!band || !booleanWithin(band, site) || features.features.some(other => {
-        if (other.properties.role === 'road' || other === module) return false
+      const bandBox = band && bbox(band)
+      if (!band || !booleanWithin(band, site) || others.some(({ feature: other, box }) => {
+        if (other === module || boxesApart(bandBox!, box)) return false
         const clip = intersect(featureCollection([band, other]))
         return clip && area(clip) > .01
       })) return text('メーカー置換用のモジュール離隔を満たしません。', 'Required module clearance (replace with manufacturer specification) is not met.')
@@ -662,7 +689,9 @@ export function validateLayout(site: Feature<Polygon>, a: Assumptions, features:
   const roads = features.features.filter(f => f.properties.role === 'road')
   if (!inner || modules.some(f => !booleanWithin(f, inner))) return text('敷地・セットバック・既存道路コリドーの外です。元の位置に戻しました。', 'Outside parcel / setback or in an existing corridor. Snapped back.')
   if (roads.some(f => !booleanWithin(f, site) || available && !booleanWithin(f, available))) return text('構内道路が敷地外・既存コリドーと重なります。', 'Internal road leaves the parcel or crosses an existing corridor.')
+  const extents = features.features.map(f => bbox(f))
   for (let i = 0; i < features.features.length; i++) for (let j = i + 1; j < features.features.length; j++) {
+    if (boxesApart(extents[i], extents[j])) continue
     const clip = intersect(featureCollection([features.features[i], features.features[j]]))
     if (clip && area(clip) > .5) return text('モジュール・構内道路が重なります。元の位置に戻しました。', 'Modules / internal roads overlap. Snapped back.')
   }

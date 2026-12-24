@@ -38,6 +38,14 @@ async function draw(page: Page) {
 
 async function mapProjection(page: Page) {
   const map = page.getByTestId('map')
+  // Status rows above the map come and go while late evidence arrives and change its height: measure once it has stopped changing.
+  let last = ''
+  await expect.poll(async () => {
+    const now = JSON.stringify([await map.getAttribute('data-camera-bounds'), await map.boundingBox()])
+    const same = now === last
+    last = now
+    return same
+  }, { intervals: [700] }).toBe(true)
   const bounds = JSON.parse((await map.getAttribute('data-camera-bounds'))!) as [[number, number], [number, number]]
   const box = (await map.boundingBox())!
   const y = (lat: number) => Math.asinh(Math.tan(lat * Math.PI / 180))
@@ -81,9 +89,11 @@ test('Hamamatsu address shows sourced evidence and a lawn triangle stays where d
   const overview = await mapProjection(page)
   // Representative point of public OSM way 768786458.
   const [stationX, stationY] = overview.project([137.70302, 34.6931775])
-  const marker = (await station.boundingBox())!
-  expect(Math.abs(marker.x + marker.width / 2 - stationX)).toBeLessThan(3)
-  expect(Math.abs(marker.y - stationY - 7)).toBeLessThan(3)
+  // The label is drawn again whenever evidence arrives.
+  await expect.poll(async () => {
+    const marker = await station.boundingBox()
+    return marker && Math.max(Math.abs(marker.x + marker.width / 2 - stationX), Math.abs(marker.y - stationY - 7))
+  }).toBeLessThan(3)
   if (reports) await page.screenshot({path:join(reports, 'E-grid.png')})
 
   await page.getByRole('button', { name: '敷地', exact: true }).click()
@@ -118,8 +128,11 @@ test('changing to draw cancels an in-flight automatic site selection', async ({ 
   const blocked = new Promise<void>(resolve => { release = resolve })
   await page.route('**/data/features/hamamatsu-window.geojson', async route => { await blocked; await route.continue() })
   await open(page)
+  // Draw only once the download is really in flight: drawing earlier cancels the selection before it asks for the file.
+  const inFlight = page.waitForRequest('**/data/features/hamamatsu-window.geojson')
   await pick(page)
   await expect(page.locator('.block-message')).toBeVisible()
+  await inFlight
   await draw(page)
   const map = page.getByTestId('map')
   await map.locator('canvas').click({ position: { x: 400, y: 205 } })

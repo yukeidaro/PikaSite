@@ -31,7 +31,7 @@ test('the close-up 3D view opens from 3D equipment, picks equipment and switches
   await picker.selectOption({ label: 'Standby generator 1' })
   await expect(dialog.getByTestId('facility-card')).toContainText('Standby generator 1')
   await expect(dialog.getByTestId('facility-card')).toContainText(' m')
-  await picker.selectOption({ label: 'Data hall 1' })
+  await picker.selectOption({ label: 'Data hall' })
   await expect(dialog.getByTestId('facility-card')).toContainText('IT ')
 
   const eye = dialog.getByTestId('facility-eye')

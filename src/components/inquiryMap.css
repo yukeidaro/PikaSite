@@ -65,6 +65,8 @@
   .app-shell:has(.inquiry-call-dock) .brand { flex: 1; }
   .workspace-grid:has(.inquiry-call-dock) { display: block; min-width: 0; }
   .workspace-grid:has(.inquiry-call-dock) .map-column { height: calc(100dvh - 64px); }
+  /* The search row is hidden during a call: give its height to the map, not to the parcel row. */
+  .workspace-grid:has(.inquiry-call-dock) .map-workspace { grid-template-rows: auto minmax(0, 1fr); }
   .workspace-grid:has(.inquiry-call-dock) .evaluation-panel { position: static; }
   .dialog.inquiry-call-dock { top: auto; bottom: 0; height: 31dvh; width: 100%; border-top: 1px solid #cbd5e1; }
   .inquiry-call-dock .dialog-heading { padding: 8px 16px; }

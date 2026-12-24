@@ -27,6 +27,8 @@ async function open(page: Page) {
   }
 }
 
+const openReport = (page: Page) => page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
+
 test('a tab left open across a new version still evaluates a site and says to reload', async ({ page }) => {
   const stale = await open(page)
   await stale(true)
@@ -34,20 +36,29 @@ test('a tab left open across a new version still evaluates a site and says to re
   await expect(page.getByTestId('evaluation-result')).toBeVisible()
   await expect(page.getByTestId('updated-notice')).toContainText('PikaSite has been updated. Reload the page')
   await expect(page.getByTestId('updated-notice').getByRole('button', { name: 'Reload' })).toBeVisible()
+  // The feedback form is downloaded with the page, so it still opens.
   await page.locator('.feedback-launch').first().click()
-  await expect(page.getByTestId('feedback-failed')).toContainText('The feedback form could not be opened')
+  await expect(page.locator('.feedback-panel')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.feedback-panel')).toHaveCount(0)
+  // The report is not: its failure stays in its own window and says to reload.
+  await openReport(page)
+  await expect(page.getByRole('dialog').getByTestId('sheet-error')).toContainText('The map and your saved data are unchanged')
+  await expect(page.getByRole('dialog').getByTestId('sheet-error')).toContainText('reload the page')
   await expect(page.locator('.workspace-recovery')).toHaveCount(0)
   await expect(page.getByTestId('map')).toBeVisible()
-  await page.getByTestId('feedback-failed').getByRole('button', { name: 'Close' }).click()
-  await expect(page.getByTestId('feedback-failed')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog').getByTestId('sheet-error')).toHaveCount(0)
   await expect(page.getByTestId('evaluation-result')).toBeVisible()
 })
 
 test('a failed download on the current version does not claim an update', async ({ page }) => {
   const stale = await open(page)
+  await (await sites(page)).getByTestId('sample-inzai-upland').click()
+  await expect(page.getByTestId('evaluation-result')).toBeVisible()
   await stale(false)
-  await page.locator('.feedback-launch').first().click()
-  await expect(page.getByTestId('feedback-failed')).toBeVisible()
+  await openReport(page)
+  await expect(page.getByRole('dialog').getByTestId('sheet-error')).toBeVisible()
   await expect(page.locator('.workspace-recovery')).toHaveCount(0)
   await expect(page.getByTestId('updated-notice')).toHaveCount(0)
 })

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { serveBasemap } from './basemap'
 
 test.beforeEach(async ({page})=>{
   await page.route('https://**/*',route=>route.abort())
@@ -34,11 +35,15 @@ test('survey maps workflow finds the four Itano lots with external data off and 
   const location=page.locator('.evidence-map')
   await expect(location.locator('header')).toContainText('字郡頭 84-1')
   await expect(location).not.toContainText('9999999')
-  await expect(button(page,'この図を印刷')).toBeEnabled()
+  // No detailed basemap is published, so without external services the map says so and cannot be printed.
+  await expect(location).toContainText('斜線')
+  await expect(button(page,'この図を印刷')).toBeDisabled()
   expect(remote).toEqual([])
 })
 
 async function openSheet(page:Page) {
+  await serveBasemap(page)
+  await page.addInitScript(()=>localStorage.setItem('sitecheck:external-services:v1','true'))
   await page.goto('/?workspace=map&site=inzai-kaguro')
   await button(page,'調査成果表・用地調査票').click()
   await expect(page.locator('.survey-sheet')).toBeVisible()

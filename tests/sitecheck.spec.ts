@@ -284,7 +284,8 @@ async function framed(page: Page) {
     return width / Math.min(usableWidth, usableHeight)
   })
   expect(ratio).toBeGreaterThan(.38)
-  expect(ratio).toBeLessThan(.62)
+  // One large hall with its yards covers more of the parcel than the 12-slot grid; leave a quarter of the view as surroundings.
+  expect(ratio).toBeLessThan(.75)
   expect(Number(await map.getAttribute('data-camera-pitch'))).toBeCloseTo(58)
 }
 
@@ -373,16 +374,22 @@ async function compactResultsAndLabels(page: Page, knockedOut: boolean) {
   }
 }
 
-test('report reframes the evaluated parcel after an unrelated address search and retains all hazards and terrain', async ({ page }, testInfo) => {
-  await page.route('https://msearch.gsi.go.jp/**', route => route.fulfill({ json: [{ geometry: { coordinates: [135.55, 34.854] }, properties: { title: 'Osaka search fixture', addressCode: '' } }] }))
+test('report reframes the evaluated parcel after the map was moved away and retains all hazards and terrain', async ({ page }, testInfo) => {
   await page.goto('/?workspace=map')
   await english(page)
   await sample(page)
-  await externalServices(page, true)
-  await page.getByRole('textbox', { name: 'Search an address or place' }).fill('Osaka')
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await page.getByRole('button', { name: 'Osaka search fixture' }).click()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  const map = page.getByTestId('map')
+  await expect(map).toHaveAttribute('data-camera-moving', 'false')
+  await page.locator('.maplibregl-canvas').focus()
+  // Move until the parcel is outside the visible map: how far one key press goes depends on how fast the map draws.
+  await expect(async () => {
+    for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight')
+    await expect(map).toHaveAttribute('data-camera-moving', 'false')
+    expect(await map.evaluate(element => {
+      const points = JSON.parse(element.dataset.parcelScreen ?? '[]') as number[][]
+      return points.length > 0 && points.every(([x]) => x < 0 || x > element.clientWidth)
+    })).toBe(true)
+  }).toPass({ timeout: 15_000 })
   await page.locator('.panel-actions').getByRole('button', { name: 'Open report', exact: true }).click()
   await expect(page.locator('.report-map')).toHaveAttribute('data-site-id', 'inzai-upland')
   for (const id of ['flood', 'surge', 'tsunami', 'debris', 'steep', 'landslip', 'terrain']) await expect(page.locator(`[data-metric-id="${id}"]`)).toBeVisible()
@@ -429,11 +436,9 @@ test('unavailable slow visible flood transport cannot bypass the ten-second eval
   await closeDrawer(page)
   await page.getByRole('textbox', { name: 'Search an address or place' }).fill('River')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
+  const start = Date.now()
   await page.getByRole('button', { name: 'River deadline fixture' }).click()
   await expect.poll(() => pending).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Place at center', exact: true }).click()
-  const start = Date.now()
-  await page.locator('.site-ready-chip').getByRole('button', { name: 'Evaluate this site' }).click()
   await expect(page.getByTestId('evaluation-result')).toBeVisible({ timeout: 9500 })
   expect(Date.now() - start).toBeLessThan(10_000)
   await expect(page.getByTestId('metric-flood')).toContainText('Unknown')

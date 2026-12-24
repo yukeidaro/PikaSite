@@ -75,6 +75,8 @@ test('drawer selection, contrasting evidence, save/compare, and return to the fu
   await expect(page.locator('.comparison-dialog')).toBeVisible()
   await expect(page.locator('.comparison-dialog')).toContainText('Inzai')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
+  // Opening the hazard evidence also opened its overlay; the map commands come back with the map.
+  await page.locator('.comparison-view').getByRole('button', { name: /Back to map/ }).click()
   await page.getByRole('button', { name: '← All Japan', exact: true }).click()
   await expect(page.locator('.evaluation-panel')).toHaveCount(0)
   await expect(page.getByTestId('map')).toHaveAttribute('data-camera-moving', 'false')
@@ -102,10 +104,9 @@ test('address search validates input, reports failure and lets a result define a
   await page.route('https://msearch.gsi.go.jp/**', route => route.fulfill({ json: [{ geometry: { coordinates: [140.12, 35.8] }, properties: { title: 'Inzai search fixture', addressCode: '12231' } }] }))
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByRole('button', { name: 'Inzai search fixture', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Place at center', exact: true })).toBeVisible()
-  await expect(page.getByTestId('map')).toHaveAttribute('data-camera-moving', 'false')
-  await page.getByRole('button', { name: 'Place at center', exact: true }).click()
-  await expect(page.locator('.evaluation-panel')).toContainText('Parcel')
+  // Choosing a result evaluates a parcel there at once.
+  await expect(page.getByTestId('evaluation-result')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.evaluation-panel')).toContainText('Inzai')
   await expect(page.locator('.address-results')).toHaveCount(0)
 })
 

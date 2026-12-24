@@ -238,6 +238,8 @@ test('A/B/C differ, a real hall drag and swap succeed, removal lowers MW, and ed
   await offline(page); await sample(page)
   await (await sites(page)).getByRole('button', { name: 'Assumptions', exact: true }).click()
   await page.getByRole('button', { name: '1. Rack-limited baseline · 1 kW', exact: true }).click()
+  // A very small target is met by the 12-slot grid, whose several halls the swap and removal below need.
+  await page.getByTestId('assumption-targetMw').fill('0.1')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Layout plan', exact: true }).click()
   await (await layout(page)).getByRole('checkbox', { name: 'Edit layout', exact: true }).check()
@@ -384,7 +386,7 @@ test('a busy Overpass round is retried automatically, without pressing Retry', a
   await expect(page.getByTestId('metric-substation66')).not.toContainText('Unknown')
   expect(calls).toBe(5)
 })
-for (const success of [true, false]) test(`out-of-bundle evaluation shows live loading, zoning unknown and Overpass ${success ? 'success' : 'honest failure / retry'}`, async ({ page }) => {
+for (const success of [true, false]) test(`out-of-bundle evaluation shows live loading, no mapped use zone and Overpass ${success ? 'success' : 'honest failure / retry'}`, async ({ page }) => {
   const pageErrors: string[] = [], requests: string[] = []
   page.on('pageerror', e => pageErrors.push(e.message))
   let available = success, release!: () => void
@@ -396,14 +398,15 @@ for (const success of [true, false]) test(`out-of-bundle evaluation shows live l
       : { status: 200, contentType: 'text/html', body: '<html>Public Overpass server database unavailable</html>' })
   })
   await outsideParcel(page)
+  // Choosing the address already started an evaluation there; count only the requests for the placed parcel.
+  requests.length = 0
   await page.locator('.site-ready-chip').getByRole('button', { name: 'Evaluate this site' }).click()
   await expect(page.locator('.live-osm-loading')).toBeVisible()
   release()
   await expect(page.getByTestId('evaluation-result')).toBeVisible()
   await openEvidence(page, 'regulation')
-  await expect(page.getByTestId('metric-zoning')).toContainText('No public data for 100% of the site')
-  await page.getByTestId('metric-zoning').locator('summary').click()
-  await expect(page.getByTestId('metric-zoning')).toContainText('No intersecting zone in the bundled data')
+  await expect(page.getByTestId('metric-zoning')).toContainText('No use zone in public data')
+  await expect(page.getByTestId('metric-zoning')).toContainText('Unknown')
   await openEvidence(page, 'site')
   await expect(page.getByTestId('metric-terrain')).not.toContainText('No valid elevation')
   if (!success) {
@@ -480,7 +483,7 @@ test('an offline out-of-coverage block pick visibly explains the failure inside 
   await page.getByTestId('map').click({ position: { x: box.width * .6, y: box.height * .5 } })
   const reason = page.locator('.draw-instructions .block-message')
   await expect(reason).toBeVisible()
-  await expect(reason).toHaveText('Could not retrieve the block. Switched to drawing the parcel.')
+  await expect(reason).toHaveText('Could not propose a block (Power, roads and buildings are not bundled here. Layout capacity is provisional.) Switched to drawing the parcel.')
   await expect(page.getByRole('button', { name: 'Add vertex at center', exact: true })).toBeEnabled()
   expect(await reason.evaluate(e => {
     const b = e.getBoundingClientRect()
