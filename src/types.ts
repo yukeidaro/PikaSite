@@ -10,9 +10,11 @@ export type PowerAnswer = { capacityKw?: number; energizationDate?: string; util
 export type PoleNumbers = { line1?: string; line2?: string }
 export type Site = { registryRetrievedAt?:string; registryParts?: import('./engine/lotSearch').RegistryLot[]; addressFromFile?: boolean; addressText?: string; lotText?: string; id: string; name: Text; location: Text; polygon: Feature<Polygon>; parentSiteId?: string; boundaryBasis?: Text; municipality?: Text; municipalityCode?: string; localityVerified?: boolean; reverseLocality?: string; utilityArea?: UtilityArea; ocean?: boolean; powerAnswer?: PowerAnswer; poleNumbers?: PoleNumbers; importNotes?: string }
 export type FacilityType = 'campus' | 'small' | 'container'
-export type ModuleSpec = { heightM?: number; manufacturer?: string; model?: string; id: string; name: Text; lengthM: number; widthM: number; itKw: number; clearanceM: number; cooling: 'air' | 'water' }
+export type ModuleSpec = { heightM?: number; /** Operating weight per module (t), from the vendor sheet. */ weightT?: number; manufacturer?: string; model?: string; id: string; name: Text; lengthM: number; widthM: number; itKw: number; clearanceM: number; cooling: 'air' | 'water' }
 export type Sample = { id: string; region: string; center: number[]; width: number; height: number; ja: string; en: string; locationJa: string; locationEn: string; coordinates?: Position[]; rings?: Position[][]; boundaryBasis?: string; roadCrossing?: boolean; kind?: string }
 export type Assumptions = {
+  /** Rough rent per IT kW per month (JPY), entered by the user, for an indicative revenue figure only. */
+  rentYenPerKwMonth?: number
   powerAnswerMaxMonths?: number
   residenceSeparationM?: number
   scoringPriority?: 'standard' | 'power' | 'hazards'

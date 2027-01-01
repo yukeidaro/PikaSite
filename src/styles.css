@@ -1588,3 +1588,15 @@ a.button, .feedback-link { text-decoration: none }
 /* Corridor scan is a desktop tool; keep the header within phone widths. */
 @media (max-width: 760px) { .workspace-nav .corridor-nav { display: none } }
 .fiber-reply .stale-answer { color: #b45309 }
+.container-plan { display: grid; gap: 6px; margin: 8px 0; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc }
+.container-plan > div { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px }
+.container-plan dt { color: #475569; font-size: 12px }
+.container-plan dd { margin: 0; font-size: 13px; font-weight: 600 }
+.container-plan dd small { display: block; font-weight: normal; color: #64748b; font-size: 11px }
+.container-plan dd.heavy { color: #b45309 }
+.container-plan .rent-input { display: flex; gap: 6px; align-items: center; font-weight: normal; font-size: 12px; margin-top: 4px }
+.container-plan .rent-input input { width: 7em }
+.container-presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 }
+.container-presets button { border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 10px; background: #fff; cursor: pointer }
+.container-presets button[aria-pressed="true"] { border-color: #0f172a; font-weight: 600 }
+.container-presets small { color: #64748b }

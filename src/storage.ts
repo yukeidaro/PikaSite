@@ -192,9 +192,11 @@ function isAssumptions(assumptions: unknown): assumptions is SavedSite['assumpti
     && typeof assumptions.moduleId === 'string' && Array.isArray(assumptions.modules) && assumptions.modules.length > 0
     && assumptions.modules.every(m => isRecord(m) && typeof m.id === 'string' && isText(m.name)
       && (m.heightM === undefined || finite(m.heightM) && m.heightM > 0 && m.heightM <= 30)
+      && (m.weightT === undefined || finite(m.weightT) && m.weightT > 0 && m.weightT <= 1000)
       && ['manufacturer', 'model'].every(key => m[key] === undefined || (typeof m[key] === 'string' && m[key].length <= 100))
       && ['lengthM', 'widthM', 'itKw'].every(key => finite(m[key]) && m[key] > 0) && finite(m.clearanceM) && m.clearanceM >= 0 && ['air', 'water'].includes(String(m.cooling)))
     && assumptions.modules.some(m => isRecord(m) && m.id === assumptions.moduleId)
+    && (assumptions.rentYenPerKwMonth === undefined || finite(assumptions.rentYenPerKwMonth) && assumptions.rentYenPerKwMonth >= 0)
     && ['batteryKwh', 'fuelLitres', 'cutHeightM', 'fillHeightM'].every(key => assumptions[key] === undefined || finite(assumptions[key]) && assumptions[key] >= 0)
 }
 const isOutcome = (value: unknown) => value === 'ok' || value === 'conditional' || value === 'ng'
