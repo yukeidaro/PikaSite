@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 import httpx2
 
@@ -41,8 +42,65 @@ class VoiceContract(unittest.IsolatedAsyncioTestCase):
         self.transport = httpx2.ASGITransport(app=service.app)
 
     async def test_local_contract(self):
+        os.environ["VOICE_LOCAL_OPEN"] = "1"
         async with service.lifespan(service.app):
             await verify(transport=self.transport, calls_dir=self.calls)
+
+    async def check_access(self, *, required, status, code=None):
+        """Check what /health reports and how creating and ending a call answer."""
+        body = {
+            "office": "Demo",
+            "topic": "Demo",
+            "questions": [{"id": "q", "text": "Question?"}],
+        }
+        headers = {} if code is None else {"X-Pika-Access-Code": code}
+        async with (
+            service.lifespan(service.app),
+            httpx2.AsyncClient(
+                transport=self.transport, base_url="http://127.0.0.1:8787"
+            ) as client,
+        ):
+            health = (await client.get("/health")).json()
+            self.assertIs(health["accessCodeRequired"], required)
+            created = await client.post("/calls", json=body, headers=headers)
+            self.assertEqual(created.status_code, status)
+            known = created.status_code == 201
+            call_id = created.json()["callId"] if known else str(uuid4())
+            ended = await client.post(f"/calls/{call_id}/end", headers=headers)
+            self.assertEqual(ended.status_code, 200 if known else status)
+            self.assertEqual(len(service.states), 1 if known else 0)
+
+    async def test_missing_code_refuses_everyone(self):
+        for code in (None, "", "guess"):
+            with self.subTest(code=code):
+                await self.check_access(required=True, status=503, code=code)
+
+    async def test_empty_code_refuses_everyone(self):
+        os.environ["VOICE_ACCESS_CODE"] = ""
+        await self.check_access(required=True, status=503, code="")
+
+    async def test_local_open_needs_the_exact_setting(self):
+        for value in ("", "0", "false", "true"):
+            with self.subTest(value=value):
+                os.environ["VOICE_LOCAL_OPEN"] = value
+                await self.check_access(required=True, status=503)
+
+    async def test_local_open_allows_calls_without_a_code(self):
+        os.environ["VOICE_LOCAL_OPEN"] = "1"
+        await self.check_access(required=False, status=201)
+
+    async def test_local_open_is_ignored_in_the_cloud(self):
+        os.environ["VOICE_LOCAL_OPEN"] = "1"
+        self.enterContext(patch.object(service, "CLOUD", True))
+        await self.check_access(required=True, status=503)
+
+    async def test_code_wins_over_local_open(self):
+        os.environ.update(VOICE_LOCAL_OPEN="1", VOICE_ACCESS_CODE="test-code")
+        await self.check_access(required=True, status=401)
+
+    async def test_correct_code_allows_calls(self):
+        os.environ["VOICE_ACCESS_CODE"] = "test-code"
+        await self.check_access(required=True, status=201, code="test-code")
 
     async def test_cloud(self):
         origin = "https://cloneisjun.github.io"

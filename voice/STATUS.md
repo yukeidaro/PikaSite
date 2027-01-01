@@ -55,7 +55,7 @@ the passing calls still returned complete audio/transcript/result evidence.
 ## Run the delivered demo
 
 ```sh
-./voice/start.sh
+VOICE_LOCAL_OPEN=1 ./voice/start.sh
 # Open http://localhost:8787/test; confirm the call, then Answer in the office page.
 ./voice/stop.sh
 ```

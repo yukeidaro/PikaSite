@@ -269,10 +269,27 @@ async def internal(request: Request) -> None:
         raise HTTPException(403, "Internal endpoint")
 
 
+def open_without_code() -> bool:
+    """Only an explicit local-development setting opens calls without a code."""
+    return (
+        not CLOUD
+        and not os.getenv("VOICE_ACCESS_CODE")
+        and os.getenv("VOICE_LOCAL_OPEN") == "1"
+    )
+
+
 def require_code(request: Request) -> None:
+    if open_without_code():
+        return
     expected = os.getenv("VOICE_ACCESS_CODE", "")
+    if not expected:
+        raise HTTPException(
+            503,
+            "VOICE_ACCESS_CODE is not set, so calls are refused; "
+            "see voice/README.md for local development",
+        )
     supplied = request.headers.get("x-pika-access-code", "")
-    if expected and not secrets.compare_digest(expected.encode(), supplied.encode()):
+    if not secrets.compare_digest(expected.encode(), supplied.encode()):
         raise HTTPException(401, "access code incorrect")
 
 
@@ -281,7 +298,7 @@ async def health():
     return {
         "ok": True,
         "livekitUrl": LIVEKIT_URL,
-        "accessCodeRequired": bool(os.getenv("VOICE_ACCESS_CODE")),
+        "accessCodeRequired": not open_without_code(),
     }
 
 
