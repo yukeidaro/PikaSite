@@ -154,6 +154,7 @@ function ReplyDialog({item,initial,lang,onSave,onClose}: {
           {Object.entries(COMPARISONS).map(([key, label]) => <option key={key} value={key}>{label[lang]}</option>)}
         </select></label>
         <label>{text('理由・根拠','Reason given')[lang]}<textarea rows={2} value={record.reason ?? ''} onChange={event => update({ reason: event.target.value })} /><small>{text('類似案件で回答を再利用するため、窓口がその結論に至った理由を記録してください。','Record why the office reached its conclusion so colleagues can reuse the answer in similar cases.')[lang]}</small></label>
+        <label>{text('証跡（メール・通話メモ・資料のリンクなど）','Evidence (links to the email, call notes or documents)')[lang]}<input data-testid={`inquiry-evidence-${item.id}`} value={record.evidence ?? ''} onChange={event => update({ evidence: event.target.value })} /></label>
         <div className="inquiry-fields">
           {record.sentRecipient && <p>{text('送信した宛先','Sent to')[lang]} · {record.sentRecipient}</p>}
           <label>{text('確認先（部署・担当者・電話）','Office, contact and phone')[lang]}<input value={record.who} onChange={event => update({ who: event.target.value })} /></label>

@@ -30,7 +30,11 @@ test('an office result, next action and due date show on the card, the cross-sit
   await page.getByTestId('inquiry-due-planning').fill('2020-01-15')
   // The prefecture is recorded on its own line and can disagree with the city.
   await page.getByTestId('prefecture-outcome-planning').selectOption('ng')
+  await page.getByTestId('inquiry-evidence-planning').fill('Synthetic call memo 2020-01-10')
   await page.getByRole('button', { name: 'Save reply' }).click()
+  // The top of the site says how many checks are done and that the two offices disagree.
+  await expect(page.getByTestId('check-line')).toContainText('Prefecture and municipality disagree on 1')
+  await expect(page.getByTestId('check-line')).toContainText(/Office checks 1\/\d+ done/)
 
   await expect(planning.locator('> summary .outcome-chip')).toHaveText(['Overdue', 'Not allowed'])
   await expect(planning.locator('> summary .reply-status')).toHaveText('Answered')

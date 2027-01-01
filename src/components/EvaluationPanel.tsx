@@ -7,6 +7,7 @@ import { fittingTarget } from '../engine/project'
 import { sitePlace } from '../engine/addressLots'
 import { lotText, lotNote } from '../engine/lots'
 import { isInzai } from '../engine/inquiryState'
+import { checkLine, countProgress, itemProgress } from '../engine/officeProgress'
 import { RouteCandidates } from './RouteCandidates'
 import { FiveQuestions } from './FiveQuestions'
 import { FiberReply } from './FiberReply'
@@ -182,6 +183,7 @@ export function EvaluationPanel({ comparison,sectionRequest,jump,evaluationPendi
     </div> : !result || !decision ? <div className="not-evaluated"><Icon name="draw" size={36} /><h2>{tr(boundaryEdited ? 'boundaryChanged' : 'parcelReady', lang)}</h2>{drawing && <button className="button primary wide" onClick={onEvaluate}>{tr('evaluate', lang)}<Icon name="arrow" /></button>}</div> : <>
         <div className={`result-overview ${decision.verdict}`} data-testid="evaluation-result" data-verdict={decision.verdict}>
           <div className="result-line" title={`${tr('evaluated', lang)} · ${jstDate(result.evaluatedAt, lang)} JST`}><span className={`verdict-label ${decision.verdict}`}><span className="status-dot" />{[decision.label, fittingTarget(result, assumptions, lang), capacityNote(result, lang)].filter(Boolean).join(' · ')}</span></div>
+          {items.length > 0 && <button type="button" className="check-line" data-testid="check-line" onClick={() => openInquiry()}>{checkLine(countProgress(itemProgress(items, records, jstDate(new Date().toISOString()))), lang)}</button>}
           {result.powerAnswer && <p className="small" data-testid="imported-power-answer">{powerAnswerSummary(result.powerAnswer, assumptions.powerAnswerMaxMonths, lang)}</p>}
           {result.separation && <p className="small"><strong>{separationTitle[lang]}</strong> · {separationValue(result.separation, lang)}</p>}
           {site.importNotes && <p className="small"><strong>{text('取込メモ', 'Import notes')[lang]}</strong> · {site.importNotes}</p>}

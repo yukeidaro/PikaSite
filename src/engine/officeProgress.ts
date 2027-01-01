@@ -21,6 +21,31 @@ export { hasPrefectureRow, officeOutcome, prefectureOutcome, overallOutcome }
 export const emptyLevel = (): LevelReply => ({ date: '', who: '', note: '' })
 const answered = (record?: InquiryRecord) => !!record && hasRecordedAnswer(record) && !record.beforeBoundary
 /** A passed date matters while something is still to be done: no reply yet, or a next step written down. */
+/** The prefecture and the municipality both answered and did not reach the same result. */
+export function isSplit(id: string, record?: InquiryRecord) {
+  const city = officeOutcome(record), prefecture = prefectureOutcome(id, record)
+  return !!city && !!prefecture && city !== prefecture
+}
+/** One line for the top of a site: how many checks are done and where the offices disagree. */
+export function checkLine(counts: ProgressCounts, lang: Lang) {
+  const t = (ja: string, en: string) => text(ja, en)[lang]
+  return [
+    t(`窓口確認 ${counts.answered}/${counts.total} 完了`, `Office checks ${counts.answered}/${counts.total} done`),
+    counts.split > 0 && t(`県と市町村で食い違い ${counts.split}件`, `Prefecture and municipality disagree on ${counts.split}`),
+    counts.ng > 0 && t(`不可 ${counts.ng}件`, `Not allowed ${counts.ng}`),
+    counts.overdue > 0 && t(`期日超過 ${counts.overdue}件`, `Overdue ${counts.overdue}`),
+  ].filter(Boolean).join(t('・', ' · '))
+}
+/** Where the reply can be checked again: what the user wrote down, plus the email and call records PikaSite kept. */
+export function evidenceText(record: InquiryRecord, lang: Lang) {
+  const t = (ja: string, en: string) => text(ja, en)[lang]
+  return [
+    record.evidence?.trim(),
+    record.mailThreadId && t(`Gmailスレッド ${record.mailThreadId}`, `Gmail thread ${record.mailThreadId}`),
+    record.mailReply && t(`返信メール ${record.mailReply.from} ${record.mailReply.at.slice(0, 10)}`, `Reply email ${record.mailReply.from} ${record.mailReply.at.slice(0, 10)}`),
+    record.agentCalls?.length && t(`通話記録 ${record.agentCalls.length}件`, `${record.agentCalls.length} call record(s)`),
+  ].filter(Boolean).join(' / ')
+}
 export function isOverdue(record: InquiryRecord | undefined, today: string) {
   return !!record?.dueDate && record.dueDate < today && (!answered(record) || !!record.nextAction?.trim())
 }
@@ -58,13 +83,14 @@ export function eventLabel(event: InquiryEvent, lang: Lang): string {
   return (level === 'prefecture' ? t('県の結果：', 'Prefecture result: ') : t('結果：', 'Result: ')) + (isOutcome(outcome) ? OUTCOME_LABELS[outcome][lang] : outcome)
 }
 
-export type ProgressItem = { item: Inquiry; record: InquiryRecord; outcome?: InquiryOutcome; overdue: boolean; stuck: boolean }
-export type ProgressCounts = { total: number; answered: number; asked: number; notAsked: number; blocked: number; ng: number; conditional: number; ok: number; overdue: number }
+export type ProgressItem = { item: Inquiry; record: InquiryRecord; outcome?: InquiryOutcome; overdue: boolean; stuck: boolean; split?: boolean }
+export type ProgressCounts = { total: number; answered: number; asked: number; notAsked: number; blocked: number; ng: number; conditional: number; ok: number; overdue: number; split: number }
 export type SiteProgress = { candidate: SavedSite; items: ProgressItem[]; counts: ProgressCounts; stuck: ProgressItem[] }
 
-export function countProgress(items: Pick<ProgressItem, 'record' | 'outcome' | 'overdue'>[]): ProgressCounts {
-  const counts: ProgressCounts = { total: items.length, answered: 0, asked: 0, notAsked: 0, blocked: 0, ng: 0, conditional: 0, ok: 0, overdue: 0 }
-  for (const { record, outcome, overdue } of items) {
+export function countProgress(items: Pick<ProgressItem, 'record' | 'outcome' | 'overdue' | 'split'>[]): ProgressCounts {
+  const counts: ProgressCounts = { total: items.length, answered: 0, asked: 0, notAsked: 0, blocked: 0, ng: 0, conditional: 0, ok: 0, overdue: 0, split: 0 }
+  for (const { record, outcome, overdue, split } of items) {
+    if (split) counts.split++
     if (answered(record)) counts.answered++
     else if (record.status === 'asked') counts.asked++
     else if (record.status === 'blocked') counts.blocked++
@@ -79,7 +105,8 @@ export function itemProgress(items: Inquiry[], records: InquiryRecords = {}, tod
     const record = records[item.id] ?? emptyRecord()
     const outcome = overallOutcome(item.id, record)
     const overdue = isOverdue(record, today)
-    return { item, record, outcome, overdue, stuck: outcome === 'ng' || overdue || record.status === 'blocked' || !!record.beforeBoundary || mailNeedsAttention(record) }
+    const split = isSplit(item.id, record)
+    return { item, record, outcome, overdue, split, stuck: outcome === 'ng' || overdue || split || record.status === 'blocked' || !!record.beforeBoundary || mailNeedsAttention(record) }
   })
 }
 /** Sites with a refusal or a missed date come first, so the list opens on what needs attention. */
@@ -95,6 +122,7 @@ export function stuckReason(entry: ProgressItem, lang: Lang): string {
     entry.outcome === 'ng' && OUTCOME_LABELS.ng[lang],
     entry.overdue && t(`期日超過（${entry.record.dueDate}）`, `Overdue (${entry.record.dueDate})`),
     entry.record.status === 'blocked' && STATUS_LABELS.blocked[lang],
+    entry.split && t('県と市町村で結果が違う', 'Prefecture and municipality disagree'),
     entry.record.beforeBoundary && t('境界変更前の回答', 'Answered before the boundary change'),
     mailNeedsAttention(entry.record) && mailReason(entry.record, lang),
   ].filter(Boolean).join(' · ')
@@ -116,10 +144,13 @@ export function progressCsv(rows: SiteProgress[], lang: Lang) {
   const label = (outcome?: InquiryOutcome) => outcome ? OUTCOME_LABELS[outcome][lang] : ''
   return spreadsheet([
     [t('候補地', 'Site'), t('所在地', 'Location'), t('確認事項', 'Topic'), t('窓口', 'Office'), t('状況', 'Status'), t('結果', 'Result'), t('県の結果', 'Prefecture result'),
-      t('照会・回答日', 'Inquiry / answer date'), t('確認先', 'Contact'), t('次にやること', 'Next action'), t('期日', 'Due'), t('要対応', 'Needs attention')],
+      t('照会・回答日', 'Inquiry / answer date'), t('確認先', 'Contact'), t('県の回答日', 'Prefecture answer date'), t('県の確認先', 'Prefecture contact'),
+      t('理由・根拠', 'Reason'), t('証跡', 'Evidence'), t('次にやること', 'Next action'), t('期日', 'Due'), t('要対応', 'Needs attention')],
     ...rows.flatMap(row => row.items.map(entry => [
       row.candidate.site.name[lang], sitePlace(row.candidate.site, lang), entry.item.topic[lang], entry.item.office[lang], contactState(entry, lang),
       label(officeOutcome(entry.record)), label(prefectureOutcome(entry.item.id, entry.record)), entry.record.date, entry.record.who,
+      hasPrefectureRow(entry.item.id) ? entry.record.prefecture?.date ?? '' : '', hasPrefectureRow(entry.item.id) ? entry.record.prefecture?.who ?? '' : '',
+      entry.record.reason ?? '', evidenceText(entry.record, lang),
       entry.record.nextAction ?? '', entry.record.dueDate ?? '', stuckReason(entry, lang),
     ])),
   ])
