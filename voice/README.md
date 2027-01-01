@@ -10,12 +10,16 @@ or utility. There is no SIP client, telephone number, or dial-out code.
 From the repository root:
 
 ```sh
-./voice/start.sh
+VOICE_LOCAL_OPEN=1 ./voice/start.sh
 # Open http://localhost:8787/test in Chrome.
 # Confirm "Call Inzai fire department", then open the office invitation in
 # another Chrome tab/window and click Answer. Allow microphone access.
 ./voice/stop.sh
 ```
+
+`VOICE_LOCAL_OPEN=1` lets anyone who can reach the service create and end calls
+without an access code, so use it only on your own computer. Without it, set
+`VOICE_ACCESS_CODE`; with neither, creating and ending calls is refused.
 
 Use headphones, particularly with two pages on the same machine. The test page
 joins as a **listen-only** participant; only the office page publishes microphone
@@ -57,14 +61,17 @@ For a public or properly trusted HTTPS endpoint, set `VOICE_PUBLIC_URL` to its
 origin and configure a reverse proxy to port 8787, or provide your own
 `VOICE_TLS_CERT`/`VOICE_TLS_KEY`. This build does **not** automatically publish a
 public tunnel. Local LiveKit mode is intentionally same-machine only.
-Local mode leaves call creation open unless you set `VOICE_ACCESS_CODE`.
+Local mode also refuses calls unless you set `VOICE_ACCESS_CODE`, or
+`VOICE_LOCAL_OPEN=1` for development on your own computer. When other devices can
+reach the service, set a code instead.
 
 ## Cloud (Fly.io)
 
 From the repository root, use an authenticated Fly CLI and an environment with
 the named values already provided by your secret manager. Use a LiveKit Cloud
-`wss://` origin without embedded credentials. Set a nonempty demo access code
-for the public deployment. ElevenLabs is optional.
+`wss://` origin without embedded credentials. Set a nonempty demo access code:
+without it the deployment refuses every call, and `VOICE_LOCAL_OPEN` is ignored.
+ElevenLabs is optional.
 
 ```sh
 cd voice
@@ -84,8 +91,8 @@ startup. The worker, its health listener and its authenticated callbacks use
 loopback. The container generates the internal callback credential on startup.
 
 Public routes include `/health`, the demo `/test` page, browser assets, and the
-call API. Creating and ending a call requires `X-Pika-Access-Code` when
-configured. Anyone holding the random call UUID can read its results.
+call API. Creating and ending a call requires `X-Pika-Access-Code`.
+Anyone holding the random call UUID can read its results.
 Office participants use their signed invitation to answer and hang up.
 Cloud calls last at most five minutes from creation, including ringing.
 The API accepts three active calls and 30 creations per rolling hour on the
@@ -119,6 +126,8 @@ variables below win over those files. Shell tracing is disabled.
 | `OPENAI_STT_MODEL` | Default `gpt-4o-mini-transcribe`, with call language |
 | `OPENAI_LLM_MODEL` | Pipeline default `gpt-4.1-mini` |
 | `OPENAI_TTS_MODEL`, `OPENAI_TTS_VOICE` | Pipeline/fallback defaults `gpt-4o-mini-tts`, `coral` |
+| `VOICE_ACCESS_CODE` | Code callers send as `X-Pika-Access-Code` to create or end a call. Unset or empty: those requests are refused |
+| `VOICE_LOCAL_OPEN` | Local development only: `1` allows calls without a code when `VOICE_ACCESS_CODE` is unset. Any other value, or the cloud deployment, ignores it |
 | `VOICE_PUBLIC_URL` | Public HTTPS origin for office invitations, if configured |
 | `VOICE_HTTPS` | Cloud mode defaults to `1`; `0` disables the additional LAN HTTPS listener |
 | `VOICE_TLS_CERT`, `VOICE_TLS_KEY` | Optional existing TLS certificate/private-key paths for port 8789 |
@@ -145,8 +154,11 @@ Mutating requests with an unrelated browser Origin are rejected.
 ### `GET /health`
 
 ```json
-{"ok":true,"livekitUrl":"ws://localhost:7880","accessCodeRequired":false}
+{"ok":true,"livekitUrl":"ws://localhost:7880","accessCodeRequired":true}
 ```
+
+`accessCodeRequired` is `false` only when `VOICE_LOCAL_OPEN=1` is in effect. It is
+`true` even when no code is configured, because calls are then refused.
 
 This is API liveness; call creation also checks the agent worker's health.
 
@@ -246,6 +258,7 @@ minutes.
 
 Validation errors: HTTP 422; unknown call: 404; invalid office invitation or
 untrusted browser Origin: 403; max active calls: 429; unavailable worker: 503;
+incorrect or missing access code: 401; no access code configured: 503;
 LiveKit dispatch/cleanup failure: 502.
 
 ### Pages/assets and persistence
@@ -278,7 +291,7 @@ Run `cd voice && .venv/bin/python test_cloud.py` for in-process local contract,
 cloud access, CORS, office invitation, rate-limit and deadline checks. The tests
 simulate the worker and LiveKit RPCs.
 
-With the local services running and the optional access code unset:
+With the local services started with `VOICE_LOCAL_OPEN=1` and no access code:
 
 ```sh
 cd voice
