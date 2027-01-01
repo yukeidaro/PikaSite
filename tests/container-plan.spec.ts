@@ -1,0 +1,36 @@
+import { expect, test } from '@playwright/test'
+import { layout, sites } from './drawer'
+
+test('a 40 ft container with weight and rent gives count, IT load, receiving power, a foundation flag and revenue; moving it off the parcel is refused', async ({ page }, info) => {
+  await page.route('https://**/*', route => route.abort())
+  await page.addInitScript(() => {
+    localStorage.setItem('sitecheck:external-services:v1', 'false')
+    localStorage.setItem('sitecheck:language:v1', 'ja')
+  })
+  await page.goto('/?workspace=map')
+  await (await sites(page)).getByTestId('sample-inzai-upland').click()
+  await expect(page.getByTestId('evaluation-result')).toBeVisible()
+  await page.getByRole('button', { name: '配置案', exact: true }).click()
+  await page.getByTestId('facility-type').selectOption('container')
+  await expect(page.getByTestId('module-count')).toContainText('台が設備一式と収まる')
+  await page.getByText('モジュール仕様を編集', { exact: true }).click()
+  await page.getByTestId('preset-40ft').click()
+  await expect(page.getByTestId('preset-40ft')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('module-lengthM')).toHaveValue('12.19')
+  await page.getByTestId('module-weightT').fill('32')
+  await page.getByTestId('plan-rent').fill('20000')
+  const count = Number((await page.getByTestId('plan-count').innerText()).replace(/\D/g, ''))
+  expect(count).toBeGreaterThan(0)
+  await expect(page.getByTestId('plan-it')).toHaveText(`${(count * 250).toLocaleString('ja')} kW`)
+  await expect(page.getByTestId('plan-receiving')).toContainText('IT × PUE')
+  await expect(page.getByTestId('plan-foundation')).toContainText('基礎が大掛かり')
+  await expect(page.getByTestId('plan-revenue')).toContainText(`約 ${(count * 250 * 20000 * 12 / 1e8).toFixed(2)} 億円`)
+  if (info.project.name === '1440x900' && process.env.CONTAINER_SHOT) await page.getByTestId('container-plan').screenshot({ path: process.env.CONTAINER_SHOT })
+  // Free placement: push one module 5 m at a time until the parcel edge refuses it.
+  const editor = await layout(page)
+  await editor.getByRole('checkbox', { name: '配置を編集', exact: true }).check()
+  const feedback = page.getByTestId('layout-feedback')
+  for (let i = 0; i < 60 && !(await feedback.isVisible()); i++) await editor.getByRole('button', { name: 'グリッドX +5 m', exact: true }).click()
+  await expect(feedback).toContainText('元の位置に戻しました')
+  await expect(page.getByTestId('layout-state')).toContainText('編集')
+})

@@ -14,6 +14,8 @@ import './survey.css'
 const ScreeningReport = lazyRetry(() => import('./ScreeningReport'))
 const OfficeMailList = lazyRetry(() => import('./OfficeMailList'))
 const SurveyMaps = lazyRetry(() => import('./SurveyMaps'))
+/** Rows whose map is shown inside the row itself: zoning, farmland, forest and hazards. */
+const evidenceRows = [1,3,4,11]
 export type SurveyTab = 'results' | 'form' | 'screening' | 'mail' | 'maps'
 const SurveyForm = lazyRetry(() => import("./SurveyForm"))
 export type SurveyState = {forest?:import('../engine/forest').ForestResult;prefecture?:string;offline?:boolean;allLoading:boolean;pending:string[];roadLoading:boolean;failed:boolean;failedParts?:import('../types').Text[];retry:()=>void}
@@ -23,6 +25,7 @@ export function SurveyDeliverable({ initialMap, state,onForm,onInquiry,assumptio
   const t = (ja: string, en: string) => text(ja, en)[lang]
   const [form,setForm] = useState<SurveyTab>(initialMap?'maps':'results')
   const [mapRow,setMapRow] = useState(initialMap??0)
+  const [opened,setOpened] = useState<number[]>([])
   const sources:Record<string,number[]> = {forest:[4],landUse:[3,8],planning:[1,9],fill:[6],route:[12],offices:rows.map(r=>r.no),power:[3,12,13],roads:[3,10,12],hazards:[11],activeFault:[11],regulation:[1,9],site:[10]}
   const pendingRows = (state.allLoading ? rows.map(r=>r.no) : [...(state.roadLoading ? [10] : []),...state.pending.flatMap(s=>sources[s] ?? [])]).filter(no=>rows[no-1].status !== 'answered')
   const counts = (Object.keys(statuses) as (keyof typeof statuses)[]).map(status => ({status, count: rows.filter(r => !pendingRows.includes(r.no) && r.status === status).length}))
@@ -63,11 +66,15 @@ export function SurveyDeliverable({ initialMap, state,onForm,onInquiry,assumptio
       try { await navigator.clipboard.writeText(exportSurvey(rows, lang, false)); void recordUsage('export', site.id); setFeedback(t('コピーしました', 'Copied')) }
       catch { setFeedback(t('コピーできません。CSVで保存してください。', 'Copy failed. Use CSV export.')) }
     }}>{t('コピー','Copy')}</button><button disabled={busy} className="button secondary" onClick={() => { downloadCsv(exportSurvey(rows, lang, true, metadata), surveyFilename(site.name[lang])); setFeedback(t('CSVを書き出しました','CSV exported')); void recordUsage('export', site.id) }}>{t('CSVで書き出す','Export CSV')}</button>{standalone && <button disabled={busy} className="button secondary" onClick={() => { void recordUsage('export', site.id); window.print() }}>{t('印刷','Print')}</button>}<small role="status">{feedback}</small></div>
-    {rows.map(r => <details className={'survey-row'+(r.status === 'answered' ? ' answered' : '')} key={r.no}><summary>
+    {rows.map(r => <details className={'survey-row'+(r.status === 'answered' ? ' answered' : '')} key={r.no}
+      onToggle={e => {const open=e.currentTarget.open; setOpened(list => open ? [...new Set([...list,r.no])] : list.filter(n => n !== r.no))}}><summary>
       <b className="survey-no">{r.no}</b><strong>{r.label}</strong><span className="survey-chip" data-status={r.status}>{pendingRows.includes(r.no) ? t('取得中…','Loading…') : statuses[r.status][lang]}</span>
       <span className="survey-value">{r.no!==10 && !pendingRows.includes(r.no) && r.note && r.note+' · '}{!pendingRows.includes(r.no) && r.value.replaceAll('\n', ' / ')}</span>{r.date && (usesPublicData(r) || r.status==='answered') && <small>{r.status==='answered' ? [r.replyOffice,t('回答日','Reply date')].filter(Boolean).join(' · ') : t('公開データ（窓口未確認） · データ取得日','Public data (office unverified) · Retrieved')} · {jstDate(r.date)}</small>}{r.status !== 'answered' && <small>{t('次に聞く相手','Next contact')} · {r.askWho}</small>}
     </summary><div className="survey-detail" hidden={pendingRows.includes(r.no)}>{[...new Set([r.status === 'answered' ? '' : r.value, r.note, r.basis, r.source])].filter(Boolean).map(v => <p key={v}>{v}</p>)}
       {r.status !== 'answered' && ([3,8].includes(r.no) && result.landUse?.state==='failed' || r.no === 6 && result.fill?.state === 'failed' || [1,9].includes(r.no) && result.planning?.state==='failed') && <button onClick={state.retry}>{t('再試行','Retry')}</button>}
+      {standalone && evidenceRows.includes(r.no) && opened.includes(r.no) && !pendingRows.includes(r.no) && <SectionBoundary lang={lang}><Suspense fallback={null}>
+        <SurveyMaps key={site.id+r.no} site={site} result={result} rows={rows} lang={lang} state={state} row={r.no} compact/>
+      </Suspense></SectionBoundary>}
       {standalone && [1,3,4,11,15].includes(r.no) && <button className="button secondary" onClick={()=>maps(r.no)}>{t('根拠図で照合','Check evidence map')}</button>}
       {r.links.map(url => <a key={url} href={url} target="_blank" rel="noreferrer">{new URL(url).hostname} ↗ </a>)}
       {r.inquiryId && <button className="button secondary" onClick={() => open(r.inquiryId!)}>{t('確認項目を見る','View confirmation items')}</button>}

@@ -80,3 +80,8 @@
  .evidence-frame {border-radius:0}
  .evidence-map header,.evidence-frame,.evidence-legend {break-inside:avoid}
 }
+.evidence-tools>span {display:flex;gap:8px}
+.evidence-thumb {margin:6px 0 10px;max-width:640px;white-space:normal}
+.evidence-thumb figcaption {display:grid;gap:2px;margin-top:6px;font-size:11px;color:#475569}
+.evidence-thumb .evidence-legend {margin:0 0 4px}
+.evidence-thumb [role=status] {color:#b45309}

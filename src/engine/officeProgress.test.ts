@@ -5,7 +5,7 @@ import { text, type Evaluation, type InquiryRecord, type SavedSite, type Site } 
 import { rectangle } from './geometry'
 import { emptyRecord } from './inquiries'
 import { createTestFit } from './layout'
-import { addEvent, applyThreadStatus, countProgress, eventLabel, isOverdue, itemProgress, overallOutcome, progressCsv, siteProgress, siteStatus, todoReason, waitingDays, withHistory } from './officeProgress'
+import { addEvent, applyThreadStatus, checkLine, countProgress, evidenceText, isSplit, eventLabel, isOverdue, itemProgress, overallOutcome, progressCsv, siteProgress, siteStatus, todoReason, waitingDays, withHistory } from './officeProgress'
 import { generateInquiries } from './inquiries'
 
 const site = (id: string): Site => ({ id, name: text(id, id), location: text('千葉県印西市', 'Inzai, Chiba'), polygon: rectangle([140.12, 35.8], 600, 400) })
@@ -79,6 +79,21 @@ describe('office check progress', () => {
     expect(withHistory(undefined, mailed, at).history).toHaveLength(1)
     expect(eventLabel(mailed.history![0], 'ja')).toBe('メールを送信 · office@example.invalid')
     expect(eventLabel(replied.history![3], 'ja')).toBe('県の結果：可')
+  })
+  it('counts a topic where the prefecture and the municipality disagree, and says so in one line', () => {
+    const split = answered({ outcome: 'ok', reason: '市は区域外と判断', evidence: 'https://mail.example/1', prefecture: { outcome: 'ng', date: '2026-12-11', who: '県 開発指導課', note: '区域内' } })
+    expect(isSplit('development', split)).toBe(true)
+    expect(isSplit('development', answered({ outcome: 'ok', prefecture: { outcome: 'ok', date: '', who: '', note: '' } }))).toBe(false)
+    // Only one side has answered: nothing to compare yet.
+    expect(isSplit('development', { ...emptyRecord(), prefecture: { outcome: 'ng', date: '', who: '', note: '' } })).toBe(false)
+    const [row] = siteProgress([candidate('split', { development: split, planning: answered({ outcome: 'ok' }) })], TODAY)
+    expect(row.counts).toMatchObject({ answered: 2, split: 1 })
+    expect(checkLine(row.counts, 'ja')).toBe(`窓口確認 2/${row.counts.total} 完了・県と市町村で食い違い 1件・不可 1件`)
+    expect(checkLine({ ...row.counts, split: 0, ng: 0 }, 'en')).toBe(`Office checks 2/${row.counts.total} done`)
+    expect(row.stuck.map(entry => entry.item.id)).toContain('development')
+    const csv = progressCsv([row], 'ja')
+    for (const value of ['県の回答日', '県の確認先', '理由・根拠', '証跡', '県 開発指導課', '市は区域外と判断', 'https://mail.example/1', '県と市町村で結果が違う']) expect(csv).toContain(value)
+    expect(evidenceText({ ...split, mailThreadId: 't1', agentCalls: [] }, 'ja')).toBe('https://mail.example/1 / Gmailスレッド t1')
   })
   it('puts the site with a refusal first and lists what is stuck', () => {
     const clear = candidate('clear', { planning: answered({ outcome: 'ok' }) })

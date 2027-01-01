@@ -208,3 +208,65 @@ export function drawBoundary(ctx:CanvasRenderingContext2D,frame:Frame,site:Site,
   ctx.lineWidth=4
   ctx.stroke()
 }
+
+export type SheetCaption = {title:string;place:string;legend:Swatch[];credits:string[]}
+
+/**
+ * One image that stands on its own once pasted into a report: the map with the red site outline, and the title,
+ * legend, sources and dates drawn below it. Nothing is left to a separate caption that could get lost.
+ */
+export function composeSheetImage(map:HTMLCanvasElement,{title,place,legend,credits}:SheetCaption,boundary:string) {
+  const pad=24, line=18, head=64
+  const measure=document.createElement('canvas').getContext('2d')!
+  measure.font='12px sans-serif'
+  const wrap=(value:string)=>{
+    const out:string[]=[]
+    let current=''
+    for (const char of value) {
+      if (measure.measureText(current+char).width>width-2*pad && current) { out.push(current); current='' }
+      current+=char
+    }
+    return current ? [...out,current] : out
+  }
+  const lines=credits.flatMap(wrap)
+  const swatches=[{label:boundary,color:''},...legend]
+  const rows:Swatch[][]=[[]]
+  let x=pad
+  for (const swatch of swatches) {
+    const w=28+measure.measureText(swatch.label).width+18
+    if (x+w>width-pad && rows.at(-1)!.length) { rows.push([]); x=pad }
+    rows.at(-1)!.push(swatch)
+    x+=w
+  }
+  const canvas=document.createElement('canvas')
+  canvas.width=width
+  canvas.height=head+height+14+rows.length*line+10+lines.length*line+pad
+  const ctx=canvas.getContext('2d')!
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.fillStyle='#0f172a'
+  ctx.textBaseline='top'
+  ctx.font='600 18px sans-serif'
+  ctx.fillText(title,pad,14,width-2*pad)
+  ctx.font='13px sans-serif'
+  ctx.fillStyle='#334155'
+  ctx.fillText(place,pad,40,width-2*pad)
+  ctx.drawImage(map,0,head)
+  let y=head+height+14
+  ctx.font='12px sans-serif'
+  for (const row of rows) {
+    x=pad
+    for (const {label,color} of row) {
+      if (color) { ctx.fillStyle=color; ctx.fillRect(x,y+2,18,11) }
+      else { ctx.strokeStyle='#e11d48'; ctx.lineWidth=2; ctx.strokeRect(x+1,y+3,16,9) }
+      ctx.fillStyle='#0f172a'
+      ctx.fillText(label,x+24,y)
+      x+=28+ctx.measureText(label).width+18
+    }
+    y+=line
+  }
+  y+=10
+  ctx.fillStyle='#475569'
+  for (const value of lines) { ctx.fillText(value,pad,y); y+=line }
+  return canvas
+}

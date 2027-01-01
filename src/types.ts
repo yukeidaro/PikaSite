@@ -10,9 +10,11 @@ export type PowerAnswer = { capacityKw?: number; energizationDate?: string; util
 export type PoleNumbers = { line1?: string; line2?: string }
 export type Site = { registryRetrievedAt?:string; registryParts?: import('./engine/lotSearch').RegistryLot[]; addressFromFile?: boolean; addressText?: string; lotText?: string; id: string; name: Text; location: Text; polygon: Feature<Polygon>; parentSiteId?: string; boundaryBasis?: Text; municipality?: Text; municipalityCode?: string; localityVerified?: boolean; reverseLocality?: string; utilityArea?: UtilityArea; ocean?: boolean; powerAnswer?: PowerAnswer; poleNumbers?: PoleNumbers; importNotes?: string }
 export type FacilityType = 'campus' | 'small' | 'container'
-export type ModuleSpec = { heightM?: number; manufacturer?: string; model?: string; id: string; name: Text; lengthM: number; widthM: number; itKw: number; clearanceM: number; cooling: 'air' | 'water' }
+export type ModuleSpec = { heightM?: number; /** Operating weight per module (t), from the vendor sheet. */ weightT?: number; manufacturer?: string; model?: string; id: string; name: Text; lengthM: number; widthM: number; itKw: number; clearanceM: number; cooling: 'air' | 'water' }
 export type Sample = { id: string; region: string; center: number[]; width: number; height: number; ja: string; en: string; locationJa: string; locationEn: string; coordinates?: Position[]; rings?: Position[][]; boundaryBasis?: string; roadCrossing?: boolean; kind?: string }
 export type Assumptions = {
+  /** Rough rent per IT kW per month (JPY), entered by the user, for an indicative revenue figure only. */
+  rentYenPerKwMonth?: number
   powerAnswerMaxMonths?: number
   residenceSeparationM?: number
   scoringPriority?: 'standard' | 'power' | 'hazards'
@@ -240,7 +242,7 @@ export type WaterCheck = {
 }
 /** Manually checked sources, independent of any office reply or suitability score. */
 export type MapCheck = { date: string; source: string; memo: string; water?: WaterCheck }
-export type InquiryRecord = { mapCheck?: MapCheck; mailAgent?: boolean; mailDraft?: InquiryMail; sentMail?: InquiryMail; askedDate?: string; replies?: QuestionReply[]; /** When a follow-up for the unanswered questions went out. Cleared once more of the reply is recorded. */ reAskedAt?: string; outcome?: InquiryOutcome; nextAction?: string; dueDate?: string; prefecture?: LevelReply; history?: InquiryEvent[]; sentRecipient?: string; mailThreadId?: string; mailMessageId?: string; mailFrom?: string; mailReply?: { at: string; from: string; snippet: string }; mailBounced?: boolean; mailCheckedAt?: string; registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
+export type InquiryRecord = { mapCheck?: MapCheck; mailAgent?: boolean; mailDraft?: InquiryMail; sentMail?: InquiryMail; askedDate?: string; replies?: QuestionReply[]; /** When a follow-up for the unanswered questions went out. Cleared once more of the reply is recorded. */ reAskedAt?: string; outcome?: InquiryOutcome; nextAction?: string; dueDate?: string; prefecture?: LevelReply; history?: InquiryEvent[]; sentRecipient?: string; mailThreadId?: string; mailMessageId?: string; mailFrom?: string; mailReply?: { at: string; from: string; snippet: string }; mailBounced?: boolean; mailCheckedAt?: string; registryChecked?: boolean; appliesTo?: number[]; beforeBoundary?: boolean; reason?: string; /** Links or notes that back the reply: an email, a call memo, a file. */ evidence?: string; lots?: string; owners?: string; status: InquiryStatus; date: string; who: string; answer: string; gap: string; capacityKva: string; energizationDate: string; contributionYen: string; comparison?: AnswerComparison; agentCalls?: InquiryCall[] }
 export type InquiryRecords = Record<string, InquiryRecord>
 export type RegulatorySource = { url: string; title: string; section: string; quotes: string[]; retrievedAt: string }
 export type MunicipalRule = { id: string; topic: string; excerpt: Text; sources: RegulatorySource[] }

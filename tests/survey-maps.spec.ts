@@ -120,3 +120,35 @@ test('survey maps workflow copies only the edited inquiry body for web forms',as
   await first.getByRole('button',{name:'問い合わせフォーム用に本文をコピー'}).click()
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('対象地の指定について確認させてください。')
 })
+
+test('survey maps show the parcel map inside the farmland row and save a captioned image',async({page})=>{
+  await openSheet(page)
+  const farm=page.locator('.survey-row').nth(2)
+  await farm.locator('summary').click()
+  const thumb=farm.locator('.evidence-thumb')
+  await expect(thumb.locator('.evidence-frame')).toHaveAttribute('aria-busy','false')
+  await expect(thumb).toContainText('対象地')
+  await expect(thumb).toContainText('取得日')
+  const outline=await thumb.locator('canvas').evaluate((canvas:HTMLCanvasElement)=>{
+    const data=canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height).data
+    let n=0
+    for(let i=0;i<data.length;i+=4) if(data[i]===225 && data[i+1]===29 && data[i+2]===72) n++
+    return n
+  })
+  expect(outline).toBeGreaterThan(500)
+  // Closing the row removes the map so a long table does not keep drawing every layer.
+  await farm.locator('summary').click()
+  await expect(thumb).toHaveCount(0)
+  await farm.locator('summary').click()
+  await farm.getByRole('button',{name:'根拠図で照合'}).click()
+  const sheet=page.locator('.evidence-map')
+  await expect(sheet.locator('.evidence-frame')).toHaveAttribute('aria-busy','false')
+  const [download]=await Promise.all([page.waitForEvent('download'),button(page,'画像で保存').click()])
+  const file=await download.path()
+  const {readFileSync}=await import('node:fs')
+  const png=readFileSync(file)
+  expect(png.subarray(1,4).toString()).toBe('PNG')
+  // The caption is drawn below the 1000×550 map, so the image is taller than the map alone.
+  expect(png.readUInt32BE(16)).toBe(1000)
+  expect(png.readUInt32BE(20)).toBeGreaterThan(650)
+})

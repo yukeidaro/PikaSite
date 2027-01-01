@@ -31,7 +31,7 @@ import { coordinates, jstDate, planSummary } from '../format'
 import { emptyRecord, generateInquiries, inquiryProgress, INQUIRY_UI, STATUS_LABELS } from '../engine/inquiries'
 import { OfficeContact, RegulatorySources, SiteRuleChecks } from './InquirySources'
 import { InquiryAnswerEvidence } from './InquiryAnswerEvidence'
-import { addEvent, countProgress, itemProgress, officeOutcome, OUTCOME_LABELS, prefectureOutcome, progressSummary, PROGRESS_TITLE, stuckReason } from '../engine/officeProgress'
+import { addEvent, checkLine, countProgress, evidenceText, itemProgress, officeOutcome, OUTCOME_LABELS, prefectureOutcome, PROGRESS_TITLE, stuckReason } from '../engine/officeProgress'
 import { BEFORE_BOUNDARY, hasRecordedAnswer, hasRecordedUtilityValues, PUBLIC_PREDICTIONS } from '../engine/inquiryAnswers'
 
 function subscribeDraft(refresh: () => void) {
@@ -157,7 +157,7 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
         <h2>{INQUIRY_UI.title[lang]} · {inquiryProgress(items, inquiries, lang)}</h2><p>{INQUIRY_UI.mock[lang]}</p><p>{INQUIRY_UI.power[lang]}</p>
         {!municipal && <p>{INQUIRY_UI.generic[lang]}</p>}
         <div className="report-progress" data-testid="report-progress">
-          <h3>{PROGRESS_TITLE[lang]} · {progressSummary(countProgress(progress), lang)}</h3>
+          <h3>{PROGRESS_TITLE[lang]} · {checkLine(countProgress(progress), lang)}</h3>
           {progress.some(entry => entry.stuck) && <ul>{progress.filter(entry => entry.stuck).map(entry => <li key={entry.item.id}><strong>{entry.item.topic[lang]}</strong> · {entry.item.office[lang]} — {stuckReason(entry, lang)}</li>)}</ul>}
         </div>
         <p>{lang === 'ja' ? '離隔は仮定 — 消防協議で確認' : 'Separation assumptions — confirm with fire HQ'}: {lang === 'ja' ? '蓄電池' : 'Battery'} {assumptions.batteryBuildingM}/{assumptions.batteryBoundaryM}m · {lang === 'ja' ? '燃料' : 'Fuel'} {assumptions.fuelBuildingM}/{assumptions.fuelBoundaryM}m ({lang === 'ja' ? '建物/境界' : 'building/boundary'})</p>
@@ -171,6 +171,8 @@ export function Report({ updateInquiry, surveyState,frontage, onInquiry, inquiri
             <p>{STATUS_LABELS[record?.status ?? 'not-asked'][lang]} · {record?.date || '—'} · {record?.who || '—'}{outcomeText(item.id, record)}</p>
             {(record?.nextAction || record?.dueDate) && <p>{lang === 'ja' ? '次にやること' : 'Next action'}: {record.nextAction || '—'}{record.dueDate && ` · ${lang === 'ja' ? '期日' : 'Due'} ${record.dueDate}`}</p>}
             <InquiryAnswerEvidence record={record} lang={lang} report />
+            {record?.reason && <p>{lang === 'ja' ? '理由・根拠' : 'Reason'}: {record.reason}</p>}
+            {record && evidenceText(record, lang) && <p>{lang === 'ja' ? '証跡' : 'Evidence'}: {evidenceText(record, lang)}</p>}
             {hasRecordedAnswer(record) && <>{(record?.answer || !record?.replies?.length) && <p>{record?.answer || '—'}</p>}{record?.gap && <p>{record.gap}</p>}</>}
           </section>
         })}
