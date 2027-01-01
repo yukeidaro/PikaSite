@@ -10,8 +10,23 @@ import { lotText } from './lots'
 import { capacityNote, projectDecision, targetMiss } from './project'
 import { spreadsheet } from './deliverable'
 import { isOverdue, overallOutcome } from './officeProgress'
+import { fillPrefecture } from '../data'
+import { areas, prefectures } from './requirements'
+import { answerAge, oldAnswer } from './powerAnswer'
 
 type Cell = {label:string; value:string; notes?:string[]; details?:string[]; className?:string}
+
+/** Region of a candidate, e.g. 関東 · 千葉県, from its municipality code or address. */
+export function regionOf(s:SavedSite,lang:Lang) {
+  const code = fillPrefecture(s.site.municipalityCode, s.site.location.ja) ?? fillPrefecture(undefined, s.site.addressText ?? '')
+  if (!code) return ''
+  const area = areas.find(a=>Number(code) >= a.from && Number(code) <= a.to)
+  const prefecture = prefectures.find(p=>p.id === code)
+  return [area?.label[lang], prefecture?.label[lang]].filter(Boolean).join(' · ')
+}
+
+/** Earliest energization the utility offered, for sorting: yyyy-mm(-dd), or '' when unknown. */
+export const energizationOf = (s:SavedSite) => s.site.powerAnswer?.energizationDate || s.inquiries?.utility?.energizationDate || ''
 
 export function comparisonCells(s:SavedSite,lang:Lang,showUtility:boolean):Cell[] {
   const t = (ja:string,en:string) => text(ja,en)[lang]
@@ -25,7 +40,22 @@ export function comparisonCells(s:SavedSite,lang:Lang,showUtility:boolean):Cell[
   const ids = inquiryIds(e,a), today = jstDate(new Date().toISOString())
   const refused = ids.filter(id=>overallOutcome(id,s.inquiries?.[id]) === 'ng').length
   const overdue = ids.filter(id=>isOverdue(s.inquiries?.[id],today)).length
+  const power = s.site.powerAnswer, maxMonths = a.powerAnswerMaxMonths
+  const powerAge = answerAge(power?.answeredOn, maxMonths, today)
+  const facts = s.matchFacts, fiber = s.inquiries?.fiber
+  const fiberDate = fiber?.status === 'answered' || fiber?.answer ? fiber?.date : undefined
+  const fiberAge = answerAge(fiberDate, maxMonths, today)
+  const fiberValue = [facts?.fiberGbps != null && `${facts.fiberGbps} Gbps`, facts?.fiberRoutes != null && t(`${facts.fiberRoutes}経路`,`${facts.fiberRoutes} route${facts.fiberRoutes>1?'s':''}`)].filter(Boolean).join(' · ')
   return [
+    cell(t('地域','Region'),regionOf(s,lang) || t('不明','Unknown')),
+    cell(t('電力回答：容量 / 受電時期 / 回線','Power answer: capacity / energization / lines'),power
+      ? [power.capacityKw != null ? power.capacityKw.toLocaleString(lang)+' kW' : '—',power.energizationDate || '—',power.lines != null ? t(`${power.lines}回線`,`${power.lines} line${power.lines>1?'s':''}`) : '—'].join(' / ')
+      : t('回答なし','No answer'),{notes:power ? [power.answeredOn ? t(`回答日 ${power.answeredOn}`,`Answered ${power.answeredOn}`) : t('回答日不明','Answer date unknown'),
+        powerAge.stale && oldAnswer[lang],
+        power.lines === 2 && !s.site.poleNumbers?.line2 && t('2回線目の電柱番号が未入力','Pole number for line 2 missing')].filter((note):note is string=>!!note) : [],
+        className:powerAge.stale ? 'stale-answer' : undefined}),
+    cell(t('通信：帯域 / 経路','Fiber: bandwidth / routes'),fiberValue || t('未確認','Not confirmed'),{notes:[fiberDate && t(`回答日 ${fiberDate}`,`Answered ${fiberDate}`),fiberAge.stale && oldAnswer[lang]].filter((note):note is string=>!!note),
+      className:fiberAge.stale ? 'stale-answer' : undefined}),
     cell(t('希望の規模が入るか','Fits target'),target),
     cell(priorityLabel[lang],PRIORITIES[a.scoringPriority ?? 'standard'][lang]),
     cell(lotsLabel[lang],lotText(e.siteLots)[lang]),

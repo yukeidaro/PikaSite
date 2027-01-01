@@ -260,11 +260,27 @@ it('compares and exports the explicitly saved scenario after working assumptions
   expect(snapshotDiffers(saved,working)).toBe(true)
   const cells = comparisonCells(saved,'ja',false)
   const csv = comparisonCsv([saved],[cells],'ja')
-  expect(cells[0].value).toBe('希望の IT 30 MW は入りません（配置の上限 4.6 MW）')
+  expect(cells.find(cell=>cell.label === '希望の規模が入るか')?.value).toBe('希望の IT 30 MW は入りません（配置の上限 4.6 MW）')
   expect(csv).toContain('"希望IT(MW)","配置の上限(MW)"')
   expect(csv).toContain('"30","4.6"')
   for (const cell of cells) expect(csv).toContain('"'+cell.label+'"')
   expect(csv).toContain(' JST"')
+})
+
+it('compares region, the power answer and fiber side by side and flags old answers',async()=>{
+  const {comparisonCells,regionOf} = await import('./engine/comparison')
+  const saved = valid()
+  saved.site.municipalityCode = '12231'
+  saved.site.powerAnswer = { capacityKw: 20000, energizationDate: '2028-04', lines: 2, answeredOn: '2020-01-10' }
+  saved.matchFacts = { fiberGbps: 400, fiberRoutes: 2 }
+  expect(regionOf(saved,'ja')).toBe('関東 · 千葉県')
+  const cells = comparisonCells(saved,'ja',false)
+  const power = cells.find(cell=>cell.label.startsWith('電力回答'))!
+  expect(power.value).toBe('20,000 kW / 2028-04 / 2回線')
+  expect(power.notes).toEqual(['回答日 2020-01-10','古い回答・再確認','2回線目の電柱番号が未入力'])
+  expect(cells.find(cell=>cell.label.startsWith('通信'))?.value).toBe('400 Gbps · 2経路')
+  saved.site.powerAnswer = undefined
+  expect(comparisonCells(saved,'ja',false).find(cell=>cell.label.startsWith('電力回答'))?.value).toBe('回答なし')
 })
 
 it('round trips selected plant and manufacturer dimensions and rejects invalid quantities',()=>{
