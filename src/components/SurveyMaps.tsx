@@ -11,14 +11,15 @@ import { landSources, okayamaNote } from '../engine/landUseData'
 import { planningSource } from '../engine/planningData'
 import { eadas, forestCredit, forestSource } from '../engine/forest'
 import { FLOOD_LEGEND } from '../engine/raster'
-import { drawSheet, height, hazardNames, rasterSurface, sheetLayers, surveyFrame, vectorSurface, width, type Background, type Surface } from '../engine/surveyMap'
+import { composeSheetImage, drawSheet, height, hazardNames, rasterSurface, sheetLayers, surveyFrame, vectorSurface, width, type Background, type Surface } from '../engine/surveyMap'
 import type { SurveyRow } from '../engine/deliverable'
 import type { SurveyState } from './SurveyDeliverable'
 import './surveyMaps.css'
 
 const PublicCheck = lazyRetry(()=>import('./PublicCheck'))
 type Props = {records?:InquiryRecords;onInquiry?:(id:string,record:InquiryRecord)=>void;site:Site; result:Evaluation; state:SurveyState; rows:SurveyRow[]; lang:Lang} &
-  ({row:number;select:(row:number)=>void;onReady?:never} | {row:0;select?:never;onReady:(ready:boolean)=>void})
+  ({row:number;select:(row:number)=>void;onReady?:never;compact?:never} | {row:0;select?:never;onReady:(ready:boolean)=>void;compact?:never}
+  | {row:number;compact:true;select?:never;onReady?:never})
 const gsi='https://maps.gsi.go.jp/development/ichiran.html'
 const portal='https://disaportal.gsi.go.jp/hazardmap/copyright/opendata.html'
 
@@ -40,7 +41,7 @@ export function useSurface(request:(signal:AbortSignal)=>Promise<Surface|null>) 
   return ready?.request===request ? ready : undefined
 }
 
-export default function SurveyMaps({site,lang,row,select,state,result,rows,onReady,records,onInquiry}:Props) {
+export default function SurveyMaps({site,lang,row,select,state,result,rows,onReady,records,onInquiry,compact}:Props) {
   const t=(ja:string,en:string)=>text(ja,en)[lang]
   const [hazard,setHazard]=useState<HazardKey>('flood')
   const [background,setBackground]=useState<Background>('seamlessphoto')
@@ -97,15 +98,56 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
   const ready=!loading && base?.surface && base.surface.count>base.surface.missing
   useLayoutEffect(()=>{onReady?.(!!ready && !baseMissing)},[onReady,ready,baseMissing])
   const warning=hazardMetric?.knownVerdict==='caution' || hazardMetric?.knownVerdict==='fail'
+  const boundaryNote=site.boundaryBasis?.[lang] || t('対象地は地図上の概略範囲です。測量した境界ではありません。','Approximate map boundary, not a survey.')
+  const credits=[
+    t('国土地理院 地理院タイル','GSI tiles')+' · '+backgroundName+(base?.surface?.dates.length ? ' · '+t('取得日 ','Retrieved ')+dateRange(base.surface.dates,lang) : ''),
+    ...source ? [source[0]+(overlay?.dates.length ? ' · '+t('取得日 ','Retrieved ')+dateRange(overlay.dates,lang) : '')] : [],
+  ]
+  const saveImage=()=>{
+    const canvas=target.current
+    if (!canvas) return
+    const place=sitePlace(site,lang) || site.name[lang]
+    const image=composeSheetImage(canvas,{
+      title:(row>0?'№'+row+' ':'')+title, place:place+' · '+Math.round(result.areaM2).toLocaleString(lang)+' m²',
+      legend:legend??[], credits:[
+        ...item && detail ? [t('調査成果表 №','Survey results №')+row+' · '+detail] : [],
+        ...overlay?.empty ? [t('表示範囲に着色された図形はありません。未収録の可能性もあります。','No mapped shapes in this view. Coverage may be incomplete.')] : [],
+        ...credits.map(c=>c+' ('+(source && c.startsWith(source[0])?source[1]:gsi)+')'),boundaryNote,t('作成日 ','Made ')+jstDate(new Date().toISOString(),lang)+' · PikaSite'],
+    },t('対象地','Site boundary'))
+    image.toBlob(blob=>{
+      if (!blob) return
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(blob)
+      link.download=[t('根拠図','evidence-map'),'No'+row,sheetLayers[row as keyof typeof sheetLayers][lang]+(row===11?'_'+hazardTitle:''),place].join('_').replace(/[\\/:*?"<>|\s]+/g,'_')+'.png'
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(()=>URL.revokeObjectURL(link.href),60_000)
+    },'image/png')
+  }
   const detail = row!==11 ? item?.value
     : hazardMetric?.knownFraction && (warning || !missing && !overlay?.empty)
       ? (hazardMetric.surveyValue ?? hazardMetric.value)[lang] : t('この図では敷地内の指定を確認できません','Parcel designation unverified on this map')
+  if (compact) return <figure className="evidence-thumb">
+    <div className="evidence-frame" aria-busy={!!loading}>
+      <canvas width={width} height={height} ref={target} role="img" aria-label={title+' · '+site.name[lang]} hidden={!!loading || !base?.surface}/>
+      {loading ? <span role="status">{t('図面を読み込み中…','Loading map…')}</span> : base?.surface && <span className="evidence-scale" style={{width:frame.bar/width*100+'%'}}>{frame.metres} m</span>}
+    </div>
+    {!loading && <figcaption>
+      <span className="evidence-legend"><span><i className="evidence-outline"/>{t('対象地','Site boundary')}</span>{legend?.map(({color,label})=><span key={label}><i style={{background:color}}/>{label}</span>)}</span>
+      {(baseMissing || missing) && <span role="status">{t('一部の図を取得できていません。根拠図で確認してください。','Part of the map is missing. Open the evidence map.')}</span>}
+      {credits.map(c=><small key={c}>{c}</small>)}
+    </figcaption>}
+  </figure>
   return <article className="evidence-map" ref={article}>
     {select && <div className="evidence-tools no-print">
       <div role="group" aria-label={t('根拠図の種類','Map type')}>
         {Object.entries(sheetLayers).map(([id,name])=><button key={id} aria-pressed={row===+id} onClick={()=>select(+id)}>{name[lang]}</button>)}
       </div>
-      <button className="button secondary" disabled={!ready || hasOverlay && (!overlay || overlay.missing===overlay.count)} onClick={()=>window.print()}>{t('この図を印刷','Print this map')}</button>
+      <span>
+        <button className="button secondary" disabled={!ready || hasOverlay && (!overlay || overlay.missing===overlay.count)} onClick={saveImage}>{t('画像で保存','Save as image')}</button>
+        <button className="button secondary" disabled={!ready || hasOverlay && (!overlay || overlay.missing===overlay.count)} onClick={()=>window.print()}>{t('この図を印刷','Print this map')}</button>
+      </span>
     </div>}
     <header><div>
       <h1>{row>0 && <small>№{row} </small>}{title}</h1>
@@ -164,7 +206,7 @@ export default function SurveyMaps({site,lang,row,select,state,result,rows,onRea
         record={records?.[checkId]} onRecord={onInquiry && (record=>onInquiry(checkId,record))}/></Suspense>
     </>}
     <footer>
-      <p>{site.boundaryBasis?.[lang] || t('対象地は地図上の概略範囲です。測量した境界ではありません。','Approximate map boundary, not a survey.')}</p>
+      <p>{boundaryNote}</p>
       <p><a href={gsi} target="_blank" rel="noreferrer">{t('国土地理院 地理院タイル','GSI tiles')} · {backgroundName}</a>{!!base?.surface?.dates.length && ' · '+t('取得日 ','Retrieved ')+dateRange(base.surface.dates,lang)}</p>
       {source && <p><a href={source[1]} target="_blank" rel="noreferrer">{source[0]}</a>{!!overlay?.dates.length && ' · '+t('取得日 ','Retrieved ')+dateRange(overlay.dates,lang)}</p>}
     </footer>
